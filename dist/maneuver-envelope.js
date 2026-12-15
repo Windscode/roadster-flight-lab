@@ -1,7 +1,66 @@
 import {sampleRollManeuver} from './vehicle-models.js';
+import {valveSlice} from './nozzle-supply.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DT=1/240;
+
+// Auxiliary power alone. Stock and extreme mirror-mounted test runs take
+// up to 6.69 s on a level road. Keep 8 s at minimum plus any longer model
+// prediction. Motor work and wind can still invalidate this necessary check.
+export function maneuverPowerHorizonS(launchS,rotationS,arrestS){
+  return Math.max(8,launchS+rotationS+arrestS+1.5);
+}
+
+// Predict the vertical impulse of the differential lift that produces a
+// roll/pitch torque. The inverted coast gets gravity only. The old launch
+// speed used only the coast time and could drive the wheels into the road
+// after an otherwise successful turn at high g or with long lift arms.
+export function planRotationLaunch(sim,{profile,pitch,below,grounded,netAccel,minimumRotationClearanceM}){
+  const {params:p,body:b}=sim,duration=profile.durationS;
+  // With zero net side and axial force, the opposing jets also act on
+  // the roll lever. Pitch compensation passes through the centre of mass.
+  // Lever is moment per body-Y newton, not the outlet's projected radius.
+  const jet=sim._nozzles[0],axis=pitch?'z':'x',arm=jet.position[axis];
+  const offset=(pitch?0:sim._nozzles[4].position.y)-jet.position.y;
+  const cant=jet.direction[axis],lever=Math.abs(arm+offset*cant/jet.direction.y);
+  // Gas impulse for the main jet plus the lateral or axial counter-thrust.
+  // The available budget is already measured in useful vertical impulse.
+  const counterFlow=1+Math.abs(cant);
+  const inertia=pitch?b.inertia.x:b.inertia.z;
+  const n=pitch?240:200,dt=duration/n,upper=[];
+  let y=0,v=0,topY=0,topV=0;
+  for(let i=0;i<n;i++){
+    const sample=sampleRollManeuver(profile,(i+.5)*dt);
+    const vertical=inertia*Math.abs(sample.accelerationRadS2)*Math.cos(sample.angleRad)/(b.mass*lever);
+    const accel=vertical-p.gravity,positiveOnly=Math.max(0,vertical)-p.gravity;
+    y+=(v+.5*accel*dt)*dt;v+=accel*dt;
+    topY+=(topV+.5*positiveOnly*dt)*dt;topV+=positiveOnly*dt;
+    upper.push(topY);
+  }
+  // Project the current road plane along actual horizontal velocity.
+  // Use the controller's acceleration cap, two valve time constants, and
+  // the turn-exit attitude tolerance as an explicit braking allowance.
+  const normal=below?.normal,roadMps=normal?.y>.7?-(normal.x*b.velocity.x+normal.z*b.velocity.z)/normal.y:0;
+  const startHeight=grounded?minimumRotationClearanceM:Math.max(minimumRotationClearanceM,below?.distance??b.position.y);
+  const decel=Math.min(netAccel,2*p.gravity),clearance=.60+minimumRotationClearanceM*Math.sin(.35);
+  const margin=speed=>{
+    const closing=Math.max(0,roadMps-v-speed);
+    return startHeight+y+(speed-roadMps)*duration-clearance-2*p.valveRiseTime*closing-closing**2/(2*decel);
+  };
+  const nominal=p.gravity*profile.cruiseS*.5+(pitch?1.8:1.55);
+  let launchVelocity=nominal;
+  if(margin(nominal)<0){
+    let lo=nominal,hi=nominal-margin(nominal)/duration;
+    for(let k=0;k<22;k++){
+      const mid=(lo+hi)/2;
+      if(margin(mid)<0)lo=mid;else hi=mid;
+    }
+    launchVelocity=hi;
+  }
+  const rotationPeak=upper.reduce((peak,base,i)=>Math.max(peak,base+launchVelocity*dt*(i+1)),0);
+  return {lever,counterFlow,launchVelocity,estimatedVy:v+launchVelocity,estimatedY:y+launchVelocity*duration,rotationPeak,
+    braking:{roadMps,decelerationMps2:decel,nominalMarginM:margin(nominal),plannedMarginM:margin(launchVelocity),extraLaunchMps:launchVelocity-nominal}};
+}
 
 export function maneuverLaunchForce(mass,gravity,verticalSpeed,launchVelocity,launchAcceleration,forceLimit){
   return Math.min(forceLimit,mass*(gravity+clamp((launchVelocity-verticalSpeed)*8,0,launchAcceleration)));
@@ -25,6 +84,12 @@ export function createManeuverEnvelope(sim,plan,defaultParameters){
   // kernel defaults, instead of an expanding list of special allowed cases.
   const differences=Object.entries(defaultParameters??{}).filter(([key,value])=>p[key]!==value)
     .map(([key,expected])=>({key,expected,actual:p[key]}));
+  // Configurable actuation and payload also change the climb and recovery
+  // trajectories. The calibrated roof corridor applies only to the stock car.
+  for(const [key,expected] of [['liftArmX',.59],['liftArmZ',1.42],['liftCantXDeg',0],['liftCantZDeg',0],['payloadKg',0]]){
+    const actual=p[key]??expected;
+    if(actual!==expected&&!differences.some(d=>d.key===key))differences.push({key,expected,actual});
+  }
   const parameterDomain={policy:'default-physics-only',differences};
   if(!defaultParameters)reasons.push('default-parameter-baseline-required');
   else if(differences.length)reasons.push('custom-physics-parameters-outside-validated-domain');
@@ -46,7 +111,7 @@ export function createManeuverEnvelope(sim,plan,defaultParameters){
   const groundY=b.position.y-below.distance,restHeight=Math.max(.52,b.position.y-groundY),mass=b.mass;
   const inertia=plan.name==='pitch'?b.inertia.x:b.inertia.z,lever=plan.name==='pitch'?Math.abs(sim._nozzles[0].position.z):Math.abs(sim._nozzles[0].position.x);
   const maxForce=sim._availableLiftForce(),samples=[],transitions={launchS:0};
-  let height=b.position.y-groundY,velocity=b.velocity.y,force=sim._nozzles.filter(n=>n.kind==='lift').reduce((a,n)=>a+n.force,0),phase='climb',phaseTime=0,angle=0;
+  let height=b.position.y-groundY,velocity=b.velocity.y,force=sim._nozzles.filter(n=>n.kind==='lift').reduce((a,n)=>a+(n.valveEndN??n.force),0),phase='climb',phaseTime=0,angle=0;
   const upperExtent=angle=>{
     const sin=Math.sin(angle),cos=Math.cos(angle),axis=plan.name==='pitch'?{x:0,y:cos,z:sin}:{x:sin,y:cos,z:0};
     let top=0;
@@ -82,9 +147,10 @@ export function createManeuverEnvelope(sim,plan,defaultParameters){
       desired=mass*(p.gravity+clamp((descent-velocity)*8,-p.gravity*.95,p.gravity*2));
     }
     desired=clamp(desired,0,maxForce);
-    const tau=desired>force?p.valveRiseTime:p.valveFallTime;
-    force+=(desired-force)*(1-Math.exp(-DT/tau));
-    velocity+=(force*Math.cos(angle)/mass-p.gravity)*DT;height+=velocity*DT;
+    const valve=valveSlice(force,desired,maxForce,DT,p);
+    force=valve.endN;
+    const dv=(valve.meanN*Math.cos(angle)/mass-p.gravity)*DT;
+    height+=(velocity+.5*dv)*DT;velocity+=dv;
     // Unilateral ground support in this prediction. Real suspension and
     // contact still decide the actual landing, including bounce or failure.
     if(height<restHeight){height=restHeight;velocity=Math.max(0,velocity);if(phase==='land')transitions.supportS??=i*DT;}

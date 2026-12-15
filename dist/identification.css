@@ -1,0 +1,151 @@
+#identification-lab {
+  --orange:#ff8b51;--cyan:#71e5df;--rule:#2b3c4c;--dim:#abc0ce;
+  position:fixed;inset:0;z-index:104;padding:clamp(10px,2vw,28px);
+  display:grid;place-items:center;color:#ebf4fa;color-scheme:dark;
+  background:radial-gradient(ellipse at 45% 10%,#1a2b3be6,#050910f5 80%);
+  backdrop-filter:blur(8px);text-align:left;font:14px/1.45 var(--sans);
+}
+#identification-lab[hidden],#identification-lab [hidden]{display:none!important}
+#identification-lab .id-shell{
+  width:min(1230px,100%);height:min(880px,100%);min-width:0;min-height:0;overflow:hidden;
+  display:grid;grid-template-rows:auto minmax(0,1fr);
+  border:1px solid #415268;border-radius:13px;background:#101923;box-shadow:0 25px 95px #0009
+}
+#identification-lab :is(button,select,input){
+  min-width:0;min-height:36px;padding:8px 12px;color:inherit;line-height:1.35;background:#1b2938;
+  border:1px solid #3a4f62;border-radius:5px;font:inherit;cursor:pointer
+}
+#identification-lab input{cursor:text}
+#identification-lab :is(input,select){width:100%;margin-top:6px;color:white}
+#identification-lab :is(button,select):hover{border-color:var(--cyan)}
+#identification-lab :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+#identification-lab :is(#ident-config,#ident-output):focus{outline:none}
+#identification-lab button:disabled{opacity:.43;cursor:default}
+#identification-lab button.id-link{min-height:28px;border:none;padding:3px 0;background:none;color:var(--cyan);font-size:13px}
+#identification-lab button.id-link:hover{text-decoration:underline}
+#identification-lab :is(.id-nav,.id-actions,.id-brand,.id-line,.id-tabs,.id-runline,.id-result-head,.id-plot-head,.id-legend){
+  display:flex;align-items:center;gap:10px
+}
+#identification-lab :is(.id-line,.id-result-head,.id-plot-head){justify-content:space-between}
+#identification-lab .id-nav{background:#111d29;padding:15px 24px;border-bottom:1px solid var(--rule)}
+#identification-lab .id-brand{margin-right:auto;gap:16px}
+#identification-lab .id-brand svg{width:46px;height:34px;stroke-width:2;stroke:var(--orange)}
+#identification-lab .id-brand svg :first-child{stroke:var(--cyan);stroke-width:1.4}
+#identification-lab .id-brand small{font:11px var(--mono);letter-spacing:.12em;color:var(--dim)}
+#identification-lab h2{font-size:clamp(18px,1.55vw,23px);font-weight:660;margin:2px 0 0;line-height:1.32}
+#identification-lab h3{margin:0;font-size:18px}
+#ident-close{order:3}
+#ident-close span{font-size:17px;margin-left:5px}
+#identification-lab .id-mobile{display:none}
+#identification-lab .id-scroll{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#50677e transparent}
+#identification-lab .id-grid{min-height:100%;display:grid;grid-template-columns:minmax(280px,27%) minmax(0,1fr)}
+#ident-config{padding:22px clamp(17px,1.7vw,27px);background:#0e161f;border-right:1px solid var(--rule)}
+#ident-config fieldset{border:none;padding:0;margin:17px 0 0;min-width:0}
+#ident-config :is(legend,label){display:block;margin:15px 0 0;padding:0;font-size:13px;color:#bfd1e2}
+#ident-config legend{margin-bottom:6px}
+#identification-lab .id-tabs{gap:2px;padding:3px;background:#09121a;border-radius:6px;border:1px solid var(--rule)}
+#identification-lab .id-tabs button{padding:6px 15px;font-size:13px;min-height:32px;background:none;border:1px solid transparent;color:var(--dim)}
+#identification-lab .id-tabs [aria-pressed=true]{background:#233a49;color:#bbfff9;border-color:#40777b}
+#ident-config .id-tabs button{flex:1;padding:6px 0}
+#identification-lab .id-pair{display:grid;grid-template-columns:1.32fr 1fr;gap:12px}
+#identification-lab .id-runline{margin-top:20px}
+#identification-lab #ident-run{flex:1;color:#17100d;background:var(--orange);border:1px solid var(--orange);font-weight:670;padding:10px 6px}
+#identification-lab #ident-run:hover{background:#ffa271}
+#identification-lab p{font-size:13px;color:var(--dim);line-height:1.65;margin:9px 0 0}
+#identification-lab #ident-draft{color:#ffb391}
+#ident-draft:empty{display:none}
+#identification-lab .id-protocol{padding-top:18px;margin-top:23px;border-top:1px solid var(--rule)}
+#identification-lab .id-protocol strong{color:var(--cyan);font-size:13px}
+#ident-output{padding:16px clamp(19px,2.3vw,35px);min-width:0}
+#ident-output[aria-busy=true]{background:repeating-linear-gradient(90deg,#11212c33 0 1px,transparent 1px 36px)}
+#ident-state{color:var(--cyan);font-weight:640;font-size:16px}
+#ident-state:before{content:'✓';display:inline-block;margin-right:9px}
+#ident-state:not([data-status=identified]){color:#ffb894}
+#ident-state:not([data-status=identified]):before{content:'!'}
+#ident-state[data-status=running]:before{content:'…'}
+#ident-report.id-stale{opacity:.59}
+#ident-reveal[aria-pressed=true]{color:var(--orange)}
+#identification-lab :is(#ident-alert,#ident-warnings){padding:10px 14px;background:#39271c;border-left:3px solid var(--orange);color:#ffcea6;margin:12px 0}
+#ident-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0 17px;padding:12px 0 14px;border-block:1px solid var(--rule)}
+#ident-metrics>div{padding-left:clamp(9px,1.5vw,27px);border-left:1px solid var(--rule);font-size:13px;color:var(--dim)}
+#ident-metrics>div:first-child{padding-left:0;border:none}
+#ident-metrics b{display:block;color:#f0f6ff;font:600 clamp(22px,2vw,30px)/1.5 var(--mono);letter-spacing:-.035em}
+#ident-metrics small{font:13px var(--mono);letter-spacing:0;color:var(--dim)}
+#ident-metrics em{font:12px var(--mono);color:var(--cyan)}
+#ident-rmse{font:600 14px var(--mono);text-align:right}
+#identification-lab .id-legend{min-height:30px;gap:20px;color:var(--dim);font-size:12px;margin:9px 0 0;flex-wrap:wrap}
+#identification-lab .id-legend span{display:flex;align-items:center;gap:6px}
+#identification-lab .id-legend span:before{content:'';display:inline-block;width:19px;border-top:2px solid #a7bbd8}
+#identification-lab .id-legend span:nth-of-type(2):before{border-color:var(--cyan)}
+#identification-lab .id-legend span:nth-of-type(3):before{border-color:var(--orange);border-top-style:dashed}
+#identification-lab .id-legend span:nth-of-type(4):before{border-color:#c4a3f5}
+#ident-equivalent{margin-left:auto}
+#ident-trace{width:100%;height:clamp(255px,34dvh,356px);background:#0b141e;cursor:crosshair;touch-action:pan-y;user-select:none;margin-top:5px;overflow:hidden}
+#ident-trace svg{display:block;stroke-linejoin:round}
+#ident-trace text{fill:var(--dim);stroke:none;font:11px var(--mono)}
+#ident-trace .id-gridline{stroke:#253546;stroke-width:1}
+#ident-trace .id-command{stroke:#a7bbd8;stroke-width:1.5}
+#ident-trace .id-observed{stroke:var(--cyan);stroke-width:1.65}
+#ident-trace .id-model{stroke:var(--orange);stroke-width:2.1;stroke-dasharray:6 5}
+#ident-trace .id-error{stroke:#c4a3f5;stroke-width:1.25}
+#ident-trace .id-pointer{stroke:#e4eefa;stroke-width:.9;opacity:.75}
+#ident-trace .id-sample{fill:var(--cyan);stroke:#061519}
+#ident-trace .id-estimate{fill:var(--orange);stroke:#261908}
+#ident-reading{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:11px;font-size:12px;color:var(--dim)}
+#ident-reading b{display:block;color:#eef6ff;font:600 14px/1.6 var(--mono)}
+#identification-lab #ident-tip{font-size:12px;line-height:1.4;margin:4px 0 14px}
+#identification-lab details{border-top:1px solid var(--rule);padding-bottom:4px}
+#identification-lab summary{cursor:pointer;padding:10px 0 6px;font-size:13px;color:#d4e2ef}
+#identification-lab details p{margin-bottom:10px;overflow-wrap:anywhere}
+#ident-profile table{border-collapse:collapse;width:100%;font:13px var(--mono)}
+#ident-profile :is(th,td){text-align:right;border-bottom:1px solid var(--rule);height:30px}
+#ident-profile th{font-weight:400;color:var(--dim)}
+#ident-profile .id-chosen{color:var(--cyan);background:#172c37}
+@media(max-width:980px){
+  #identification-lab{padding:9px}
+  #identification-lab .id-nav{padding:11px 16px}
+  #identification-lab .id-brand svg{display:none}
+  #identification-lab :is(.id-actions,.id-legend){gap:8px}
+  #ident-metrics b{font-size:21px}
+  #ident-metrics small{font-size:11px}
+  #ident-reading b{font-size:12px}
+}
+@media(max-width:799px){
+  #identification-lab{padding:0}
+  #identification-lab .id-shell{height:100%;border:none;border-radius:0}
+  #identification-lab .id-grid{display:flex;flex-direction:column}
+  #ident-output{order:-1;padding:16px clamp(12px,3.5vw,26px)}
+  #ident-config{border-right:none;border-top:1px solid var(--rule);padding:19px clamp(16px,4vw,28px)}
+  #identification-lab .id-mobile{display:block;margin-right:auto}
+  #identification-lab .id-nav{flex-wrap:wrap;padding:9px 14px;gap:8px}
+  #identification-lab .id-actions{flex-basis:100%;gap:6px;order:4}
+  #identification-lab .id-actions button{min-height:35px;padding:7px 9px;font-size:12px}
+  #identification-lab .id-brand small{font-size:10px}
+  #ident-metrics{grid-template-columns:1fr 1fr;row-gap:12px;margin:8px 0 12px}
+  #ident-metrics>div:nth-child(3){padding-left:0;border:none}
+  #ident-metrics b{font-size:22px;line-height:1.4}
+  #ident-metrics em{font-size:11px}
+  #ident-metrics>div{font-size:12px}
+  #identification-lab .id-tabs button{padding:6px 10px}
+  #ident-rmse{font-size:12px}
+  #identification-lab .id-legend{gap:10px;min-height:25px}
+  #identification-lab .id-legend span{gap:4px}
+  #identification-lab .id-legend span:before{width:12px}
+  #ident-trace{height:clamp(235px,32dvh,305px)}
+  #ident-reading{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  #ident-profile table{font-size:11px}
+  #identification-lab #ident-equivalent{font-size:12px}
+}
+@media(max-width:380px){
+  #identification-lab .id-actions button{padding:7px 5px;font-size:11px}
+  #identification-lab h2{font-size:16px}
+  #identification-lab .id-tabs button{padding:6px}
+  #identification-lab .id-legend{font-size:11px}
+  #ident-reading b{font-size:11px}
+  #identification-lab #ident-close{padding:5px 8px}
+}
+
+/* The shared download receipt normally folds over the top of the viewport.
+   Keep the close and export controls accessible on the two-row phone bar. */
+body:has(>#identification-lab:not([hidden]))>.export-job-card[data-folded=true]{top:auto;bottom:10px}
+body:has(>.export-job-card[data-folded=true]:not([hidden])) #identification-lab .id-scroll{padding-bottom:72px}

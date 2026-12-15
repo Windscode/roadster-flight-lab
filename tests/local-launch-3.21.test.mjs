@@ -14,7 +14,7 @@ let child;
 try{
   put('package.json',{type:'module'});
   mkdirSync(join(root,'scripts'));
-  for(const name of ['serve.mjs','prepare-dependencies.mjs','publication-contract.mjs','repository-payloads.mjs'])copyFileSync(new URL('../scripts/'+name,import.meta.url),join(root,'scripts',name));
+  for(const name of ['serve.mjs','prepare-dependencies.mjs'])copyFileSync(new URL('../scripts/'+name,import.meta.url),join(root,'scripts',name));
   put('dist/vehicle-models.js',"export const MODEL_VERSION='3.21.0';");
   put('dist/model-build.js',"export const MODEL_BUILD_ID='fixture-current';");
   put('dist/index.html','<!doctype html><title>Local development</title>');
@@ -47,6 +47,8 @@ try{
   assert.ok(health.instanceId);assert.equal(health.instanceId,JSON.parse(readFileSync(join(root,'.runtime/server.json'))).instanceId);
   assert.equal(health.version,'3.21.0');assert.equal(health.modelBuildId,'fixture-current');
   assert.match(await (await fetch(url)).text(),/Local development/);
+  const preview=await (await fetch(url+'deployment.json')).json();
+  assert.equal(preview.preview,true);assert.equal(preview.sourceCommit,null);assert.equal(preview.modelBuildId,health.modelBuildId);
   const range=await fetch(url+'assets/fixture.bin',{headers:{Range:'bytes=0-6'}});
   assert.equal(range.status,206);assert.equal(await range.text(),'fixture');
   assert.equal((await fetch(url,{method:'HEAD'})).status,200);

@@ -1,3 +1,4 @@
+import {historyFixture} from './history-fixture.mjs';
 import {REPORT_VERSION} from '../scripts/qa-report-version.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -11,7 +12,7 @@ import {setLanguage} from '../dist/i18n.js';
 import {MODEL_VERSION} from '../dist/vehicle-models.js';
 import {MODEL_BUILD_ID} from '../dist/model-build.js';
 import {awaitExport} from '../qa/await-export.mjs';
-const require=createRequire(import.meta.url),{JSDOM}=require(process.argv[2]||process.env.JSDOM_MODULE_PATH||'jsdom'),sourcePath='qa/height-study-fixtures-3.15.json',raw=readFileSync(sourcePath,'utf8'),fixture=JSON.parse(raw),checks=[];
+const require=createRequire(import.meta.url),{JSDOM}=require(process.argv[2]||process.env.JSDOM_MODULE_PATH||'jsdom'),sourcePath='qa/height-study-fixtures-3.15.json',raw=historyFixture(sourcePath).toString('utf8'),fixture=JSON.parse(raw),checks=[];
 const dom=new JSDOM('<!doctype html><body><div id="research"></div></body>',{url:'https://fixture.invalid/'}),doc=dom.window.document;
 dom.window.HTMLCanvasElement.prototype.getContext=()=>new Proxy({measureText:text=>({width:text.length*8})},{get:(t,k)=>k in t?t[k]:()=>{},set:()=>true});dom.window.HTMLElement.prototype.scrollIntoView=()=>{};dom.window.HTMLAnchorElement.prototype.click=()=>{};
 const globals={document:globalThis.document,create:URL.createObjectURL,revoke:URL.revokeObjectURL};let blob;globalThis.document=doc;URL.createObjectURL=b=>{blob=b;return'blob:workspace-test';};URL.revokeObjectURL=()=>{};

@@ -1,19 +1,14 @@
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
-import {readGitObject} from './git-object-read.mjs';
+import {historicalModules} from './git-object-read.mjs';
 import {RoadsterSim} from '../dist/physics.js';
 import {ExperimentRecorder} from '../dist/experiment-records.js';
 import {estimateLandingReserve} from '../dist/landing-reserve.js';
 import {hoverBudget} from '../dist/vehicle-models.js';
 import {REPORT_VERSION} from '../scripts/qa-report-version.mjs';
 
-const baseline='9eda86e9d8687feec9245609282b8b568370927b',links=new Map();
-for(const name of ['nozzle-supply.js','vehicle-models.js','physics-kernel-319.js','physics.js','landing-reserve.js']){
-  const url=new URL('../dist/'+name,import.meta.url);
-  const source=readGitObject(baseline+':dist/'+name).toString().replaceAll('import.meta.url',JSON.stringify(url.href))
-    .replace(/from '\.\/([^']+)'/g,(_,dep)=>"from '"+(links.get(dep)??new URL(dep,url).href)+"'");
-  links.set(name,'data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
-}
+const baseline='9eda86e9d8687feec9245609282b8b568370927b';
+const links=historicalModules(baseline,['physics.js','landing-reserve.js']);
 const {RoadsterSim:Prior}=await import(links.get('physics.js'));
 const {estimateLandingReserve:oldForecast}=await import(links.get('landing-reserve.js'));
 const dt=1/120,close=(a,b,eps=1e-8)=>assert.ok(Math.abs(a-b)<=eps,a+' differs from '+b);
@@ -45,7 +40,7 @@ for(const kind of ['closed','opposed longitudinal','vertical']){
   const t=structuredClone(base);
   // Controlled adviser input: same stored state and 20 kN scalar valve load,
   // split over two opposing horizontal or four upward valves.
-  for(const n of t.nozzles)n.force=kind==='opposed longitudinal'&&n.kind==='longitudinal'?10000:kind==='vertical'&&n.kind==='lift'?5000:0;
+  for(const n of t.nozzles)n.valveEndN=n.force=kind==='opposed longitudinal'&&n.kind==='longitudinal'?10000:kind==='vertical'&&n.kind==='lift'?5000:0;
   const result=estimateLandingReserve(t,sim.params,surface),old=oldForecast(t,sim.params,surface);
   advisory.push({kind,oldContact:old.landing.contactVerticalMps,contact:result.landing.contactVerticalMps,arrestDistance:result.arrest.heightRequiredM,throughput:result.landing.throughputKg});
 }

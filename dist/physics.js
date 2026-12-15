@@ -1,16 +1,19 @@
-// 3.21 is a new implementation on the recovered 3.19 kernel, not recovered 3.20.
-// The original rigid-body/contact/control model is retained, with bounded
-// fixes documented in the current release.
+import {usesIsolation,validateTankModel,isolatedMassKg,chargedMassKg} from './tank-state.js';
+import {ASSEMBLY_LIMITS,MOUNT_DEFAULTS,assemblyInertia,assemblyNozzles,validateMounts} from './assembly.js';
 import {RoadsterSim as Kernel,DEFAULT_PARAMS as KERNEL_PARAMS} from './physics-kernel-319.js';
-import {applyResourceWheels} from './resource-wheels.js';
 import {AUXILIARY_POWER_W,RESOURCE_DEFAULTS,validateResourceParams,createEnergyLedger,validateEnergyLedger,energySummary} from './energy-model.js';
 import {resetSafetyJournal} from './simulation-safety.js';
 export {PHYSICS_HZ,TELEMETRY_HZ,SCENARIOS} from './physics-kernel-319.js';
-export const DEFAULT_PARAMS=Object.freeze({...KERNEL_PARAMS,...RESOURCE_DEFAULTS});
+export const DEFAULT_PARAMS=Object.freeze({...KERNEL_PARAMS,...RESOURCE_DEFAULTS,...MOUNT_DEFAULTS});
 const clone=value=>structuredClone(value);
 export class RoadsterSim extends Kernel{
-  constructor(params={},options={}){super(validateResourceParams({...DEFAULT_PARAMS,...params}),options);}
+  constructor(params={},options={}){super(validateTankModel(validateMounts(validateResourceParams({...DEFAULT_PARAMS,...params}))),options);}
+  _setInertia(mass){
+    const i=assemblyInertia(mass,this.params);
+    this.body.inertia.set(i.x,i.y,i.z);
+  }
   reset(scenario='free'){
+    this._nozzles=assemblyNozzles(this,this.params);
     const result=super.reset(scenario);
     if(!Object.hasOwn(this,'_resourceLedger')){
       Object.defineProperty(this,'_resourceLedger',{value:null,writable:true});
@@ -19,7 +22,41 @@ export class RoadsterSim extends Kernel{
     this._resourceLedger=createEnergyLedger(this.params.batteryKWh*3.6e6);
     this._resourceSlice=null;resetSafetyJournal(this);return result;
   }
+  // Structural edits are applied together at a fresh initial state. In
+  // particular, never change lever arms while the valves are delivering gas.
+  configureAssembly(changes,scenario=this.scenario){
+    const next={...this.params,...changes};
+    validateResourceParams(next);
+    validateMounts(next);validateTankModel(next);
+    for(const [key,v] of Object.entries(changes)){
+      if(key==='gasModel')continue;
+      if(key==='supplyMode'){if(!['bench','finite'].includes(v))throw RangeError('Invalid supply');continue;}
+      if(Object.hasOwn(MOUNT_DEFAULTS,key))continue;
+      if(!Object.hasOwn(ASSEMBLY_LIMITS,key))throw Error('Unknown assembly field '+key);
+      const [lo,hi]=ASSEMBLY_LIMITS[key];
+      if(!Number.isFinite(v)||v<lo||v>hi)throw RangeError('Invalid assembly field '+key);
+    }
+    this.params=next;
+    return this.reset(scenario);
+  }
   setParam(key,value,options){
+    if(key==='gasModel'&&(usesIsolation(value)||usesIsolation(this.params.gasModel))){
+      if(value===this.params.gasModel)return;
+      if(this.simTime!==0)throw Error('Changing the storage equation requires a new initial charge');
+      validateTankModel({...this.params,gasModel:value});
+      this.params.gasModel=value;this._resetMass();
+      return;
+    }
+    if(usesIsolation(this.params.gasModel)&&['initialPressureBar','gasTemperatureK','regulatorBar','tankLitres','gasGamma'].includes(key)){
+      validateTankModel({...this.params,[key]:Number(value)});
+      if(options?.refillGas===false&&this.params[key]!==Number(value))throw Error('Changing an isolated charge requires a refill');
+    }
+    if(Object.hasOwn(MOUNT_DEFAULTS,key)){
+      if(this.params[key]===value)return;
+      if(this.simTime!==0)throw Error('Mount edits require a reset');
+      this.configureAssembly({[key]:value});
+      return;
+    }
     if(key in RESOURCE_DEFAULTS){
       const next={...this.params,[key]:value};validateResourceParams(next);this.params[key]=value;return;
     }
@@ -33,7 +70,6 @@ export class RoadsterSim extends Kernel{
     this._resourceLedger=createEnergyLedger(remainingKWh*3.6e6,(this._resourceLedger?.revision??0)+1);
     resetSafetyJournal(this);
   }
-  _wheels(dt,input){return applyResourceWheels.call(this,dt,input);}
   _suction(dt){
     // Reserve the wheel work already solved plus the 800 W auxiliary load.
     // When the battery runs out the fan force cannot spend unprovided energy.
@@ -63,12 +99,12 @@ export class RoadsterSim extends Kernel{
     super._advanceContactSlice(dt,raw,observation);
     this._settleEnergySlice();
   }
-  _sanity(normalize=true,phase='after-fixed-step'){
+  _sanity(phase='after-fixed-step'){
     // The kernel captures the failed terminal state before resetting it. Book
     // the completed slice first so that snapshot carries the same energy as
     // its body/actuator state, then allow the original failure lifecycle to run.
     if(phase==='after-fixed-step'||phase==='after-contact-substep')this._settleEnergySlice();
-    return super._sanity(normalize,phase);
+    return super._sanity(phase);
   }
   _settleEnergySlice(){
     if(!this._resourceSlice)return;
@@ -94,6 +130,7 @@ export class RoadsterSim extends Kernel{
     // cross-version execution and to validate every original physical field.
     const ledger=validateEnergyLedger(snapshot?.resourceAccounting);
     validateResourceParams(snapshot.params);
+    validateMounts(snapshot.params);validateTankModel(snapshot.params);
     const remaining=(snapshot.params.batteryKWh-snapshot.state?._energyUsed)*3.6e6;
     const summary=energySummary(ledger,remaining,snapshot.params.batteryKWh*3.6e6);
     if(!Number.isFinite(remaining)||remaining<-.01||remaining>snapshot.params.batteryKWh*3.6e6+.01||Math.abs(summary.balanceErrorJ)>.02)throw Error('Battery snapshot does not close');
@@ -102,6 +139,15 @@ export class RoadsterSim extends Kernel{
   telemetry(){
     const result=super.telemetry();
     const remaining=Math.max(0,this.params.batteryKWh-this._energyUsed)*3.6e6;
+    const {payloadKg,payloadArmX,payloadArmZ,liftArmX,liftArmZ,liftCantXDeg,liftCantZDeg}=this.params;
+    const isolated=isolatedMassKg(this.params);
+    const usable=Math.max(0,result.gasMass-isolated);
+    if(this._traffic)result.traffic=this._traffic.summary();
+    result.tankModel=this.params.gasModel;
+    result.trappedGasKg=isolated;
+    result.usableGasKg=usable;
+    result.usableGasFraction=isolated>0?usable/Math.max(.001,chargedMassKg(this.params)-isolated):result.gasFraction;
+    result.mounts={payloadKg,payloadArmX,payloadArmZ,liftArmX,liftArmZ,liftCantXDeg,liftCantZDeg};
     result.energyAccounting=energySummary(this._resourceLedger??createEnergyLedger(remaining),remaining,this.params.batteryKWh*3.6e6,this._driveAccounting);
     result.electricalSupply={controlPowered:this._hasPower,auxiliaryDemandW:AUXILIARY_POWER_W,fanSpinFraction:this._fanLevel,
       policy:'reserve-full-auxiliary-slice-before-powered-actuation',scope:'Lumped auxiliary supply; cutoff is conservative within one integration slice.'};

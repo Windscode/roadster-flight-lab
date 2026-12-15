@@ -11,6 +11,15 @@ export class DriverHeadFeedback {
   constructor({enabled=true}={}){this.enabled=enabled;this.reset();}
   reset(){this.previous=null;this.acceleration={x:0,y:0,z:0};this.offset={x:0,y:0,z:0};}
   setEnabled(enabled){this.enabled=!!enabled;this.reset();}
+  // Private to the local scene handoff. These short filter histories do
+  // not enter recordings, physics snapshots or uploaded experiments.
+  checkpoint(){
+    return structuredClone({enabled:this.enabled,previous:this.previous,acceleration:this.acceleration,offset:this.offset});
+  }
+  restore(checkpoint){
+    const {enabled,previous,acceleration,offset}=structuredClone(checkpoint);
+    this.enabled=enabled;this.previous=previous;this.acceleration=acceleration;this.offset=offset;
+  }
   update(t,{active=true,paused=false}={}){
     if(!active||!this.enabled){this.reset();return {...this.offset};}
     if(paused)return {...this.offset};

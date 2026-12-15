@@ -1,14 +1,22 @@
-// 3.21 wheel integration: extracted from the verified 3.19 _wheels method.
-// Contact geometry, friction circle, steering, ABS/TCS and inertia are retained.
+// The one wheel/contact solver used by driving, flight, and research fixtures.
+// The mount coordinates are also used for the bump stops and nozzle datum.
 import * as CANNON from './vendor/cannon-es.js';
+import {axleWork,projectAxles} from './wheel-work.js';
 import {roadWheelAngle,frontWheelSteer} from './vehicle-models.js';
 import {circularWheelSupport} from './wheel-contact-envelope.js';
-import {integrateWheel,lateralTireForce} from './tire-dynamics.js';
+import {predictContactSlip} from './contact-friction.js';
+import {constrainSteering} from './wheel-stop.js';
+import {integrateWheel,lateralTireForce,limitLateralReturn,lateralElasticLimit,lateralWork,parkingReaction} from './tire-dynamics.js';
 import {AUXILIARY_POWER_W,regenerationAcceptance,brakeBlend} from './energy-model.js';
 const V=(x=0,y=0,z=0)=>new CANNON.Vec3(x,y,z),Y=V(0,1,0),Z=V(0,0,1);
-const WHEEL_LOCATIONS=[[-.89,.06,1.42],[.89,.06,1.42],[-.89,.06,-1.42],[.89,.06,-1.42]];
+export const WHEEL_LOCATIONS=Object.freeze([
+  [-.89,.06,1.42],[.89,.06,1.42],[-.89,.06,-1.42],[.89,.06,-1.42]
+].map(Object.freeze));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),plain=v=>({x:v.x,y:v.y,z:v.z});
-export function applyResourceWheels(dt,input) {
+const PARKING_SPEED_MPS=.18;
+// A separate support query lets the regression compare contact geometry
+// while running exactly the same suspension, brake, tyre and energy laws.
+export function applyResourceWheels(dt,input,support=circularWheelSupport,deferPark=false) {
     const b=this.body,p=this.params,up=b.quaternion.vmult(Y);
     // Lateral sliding does not make a fast car slow: using only body-forward
     // speed made the steering envelope grow as beta grew. Use the complete
@@ -17,7 +25,8 @@ export function applyResourceWheels(dt,input) {
     const previousLoad=this.wheelStates.reduce((sum,w)=>sum+(w.contact?w.normalLoadN:0),0);
     const steeringMu=previousLoad>1?this.wheelStates.reduce((sum,w)=>sum+(w.contact?this._surfaceMu(w.contactPointWorld||b.position,w.contactNormalWorld?.y??1)*w.normalLoadN:0),0)/previousLoad:this._surfaceMu(b.position);
     const steerTarget=roadWheelAngle(input.steer,planarSpeed,p,steeringMu);
-    this._steerCentre+=clamp((steerTarget-this._steerCentre)*(1-Math.exp(-dt/.10)),-1.8*dt,1.8*dt);
+    const requested=this._steerCentre+clamp((steerTarget-this._steerCentre)*(1-Math.exp(-dt/.10)),-1.8*dt,1.8*dt);
+    this._steerCentre=constrainSteering(this,requested,frontWheelSteer);
     const contacts=[],contactOnsets=[];
     for(let i=0;i<4;i++) {
       const mount=V(...WHEEL_LOCATIONS[i]),from=b.pointToWorldFrame(mount);
@@ -28,7 +37,7 @@ export function applyResourceWheels(dt,input) {
       // support. Its collider must follow the same steering command in air.
       const stopQ=new CANNON.Quaternion();stopQ.setFromEuler(0,w.steer,Math.PI/2,'YXZ');b.shapeOrientations[this._wheelStopIndices[i]].copy(stopQ);b.aabbNeedsUpdate=true;
       const wheelForward=b.quaternion.vmult(V(Math.sin(w.steer),0,Math.cos(w.steer)));
-      const hit=circularWheelSupport(this.world,{mount:from,up,forward:wheelForward,radius:p.wheelRadius,minLength:p.suspensionMin-p.wheelRadius,maxLength:extension},ray);
+      const hit=support(this.world,{mount:from,up,forward:wheelForward,radius:p.wheelRadius,minLength:p.suspensionMin-p.wheelRadius,maxLength:extension},ray);
       w.contactGeometry=hit?{...ray.wheelSupport}:null;
       const alignment=hit?ray.hitNormalWorld.dot(up):0;
       w.contactNormalWorld=hit?plain(ray.hitNormalWorld):plain(up);
@@ -63,7 +72,6 @@ export function applyResourceWheels(dt,input) {
       contacts.push({w,relative,normal:ray.hitNormalWorld.clone(),forward,right,vlong,vlat});
     }
     this._contactCount=contacts.length;this._noteContactOnsets(contactOnsets);
-    const n=Math.max(1,contacts.length),g=this.world.gravity;
     const totalLoad=Math.max(1,contacts.reduce((sum,c)=>sum+c.w.normalLoadN,0));
     this._motorForceN=0;this._regenForceN=0;
     let driveForce=this._hasPower&&input.brake<.01&&(this.mode==='drive'||contacts.length>0)?input.throttle*p.maxMotorForce:0;
@@ -80,11 +88,11 @@ export function applyResourceWheels(dt,input) {
     const charge=regenerationAcceptance(p,this._energyUsed,dt);
     const blend=brakeBlend({totalBrakeRequest,liftOff,serviceShares,wheels:this.wheelStates,
       totalLoad,charge,params:p,speed});
-    const {regenDemands,serviceDemands,regenShares}=blend;
+    const {regenDemands,serviceDemands}=blend;
     // A small brake-pedal movement must not release the existing low-speed
     // parking hold. Top-ups share only the unused vehicle brake budget.
     const parkTopUps=this.wheelStates.map((w,i)=>{
-      const c=contacts.find(c=>c.w===w),holding=pedal<.010&&c&&Math.abs(c.vlong)<.18;
+      const c=contacts.find(c=>c.w===w),holding=pedal<.010&&c&&Math.abs(c.vlong)<PARKING_SPEED_MPS;
       return holding?Math.max(0,p.brakeForce*serviceShares[i]-serviceDemands[i]-regenDemands[i]):0;
     });
     const parkSum=parkTopUps.reduce((sum,value)=>sum+value,0),parkScale=Math.min(1,Math.max(0,p.brakeForce-totalBrakeRequest)/Math.max(1e-12,parkSum));
@@ -118,7 +126,12 @@ export function applyResourceWheels(dt,input) {
       }
       driveForce*=corneringDriveScale;
     }
-    const contactByWheel=new Map(contacts.map(c=>[c.w,c]));
+    // Bound the speed of every point of the car, not just one slow tyre
+    // during a fast pivot or an oblique impact.
+    const settled=contacts.length>0&&driveForce===0&&
+      b.velocity.length()+b.boundingRadius*b.angularVelocity.length()<PARKING_SPEED_MPS&&
+      this.wheelStates.every(w=>Math.abs(w.angularVelocityRadS*p.wheelRadius)<PARKING_SPEED_MPS)&&
+      serviceDemands.some(x=>x>0)&&regenDemands.every(x=>x===0);
     // One axle torque/power budget is normalized across all four wheels. With
     // TCS, unloaded wheels are cut rather than receiving an additional quarter
     // of the already distributed grounded budget. Without TCS the fixed 25%
@@ -126,10 +139,32 @@ export function applyResourceWheels(dt,input) {
     const rawShares=this.wheelStates.map(w=>p.tractionAssist?(w.contact?w.normalLoadN/totalLoad:0):.25);
     const shareScale=1/Math.max(1,rawShares.reduce((sum,value)=>sum+value,0));
     const shares=rawShares.map(value=>value*shareScale),totalTorque=driveForce*p.wheelRadius;
-    const accounting=this._driveAccounting={torqueBudgetNm:Math.abs(pilotDriveForce*p.wheelRadius),requestedTorqueNm:0,postTcsTorqueNm:0,actualTorqueNm:0,
+    const {lateralElasticJ,excessLateralReturnJ,excessLongitudinalReturnJ}=this._driveAccounting;
+    this._driveAccounting={torqueBudgetNm:Math.abs(pilotDriveForce*p.wheelRadius),requestedTorqueNm:0,postTcsTorqueNm:0,actualTorqueNm:0,
       mechanicalPowerLimitW:motorPower,mechanicalPowerW:0,electricalPowerW:0,mechanicalWorkJ:0,electricalWorkJ:0,
       powerLimited:false,airbornePolicy:p.tractionAssist?'unloaded-drive-cut':'equal-four-wheel-shares',shares:[...shares],corneringDriveScale,corneringTractionActive:corneringDriveScale<.98,steeringSurfaceMu:steeringMu,steeringSpeedMps:planarSpeed,
       brakeMechanicalWorkJ:0,liftOffBrakeMechanicalWorkJ:0,electricalRecoveredWorkJ:0,rollingLossWorkJ:0,motorBrakingWorkJ:0};
+    // A parked vehicle has no drive power or generator work (the latter
+    // fades to zero below 0.5 m/s). In that case we can wait until the fan,
+    // aero and actuators are known before balancing the tangential loads.
+    // There is one tyre solve and one charge update per integration slice.
+    if(excessLongitudinalReturnJ>0)this._driveAccounting.excessLongitudinalReturnJ=excessLongitudinalReturnJ;
+    if(excessLateralReturnJ>0)this._driveAccounting.excessLateralReturnJ=excessLateralReturnJ;
+    const loads={dt,contacts,totalLoad,settled,charge,blend,shares,totalTorque,pilotDriveForce,lateralElasticJ};
+    if(settled&&deferPark)return ()=>solveWheelLoads.call(this,loads);
+    solveWheelLoads.call(this,loads);
+}
+
+function solveWheelLoads({dt,contacts,totalLoad,settled,charge,blend,shares,totalTorque,pilotDriveForce,lateralElasticJ}){
+    const b=this.body,p=this.params,accounting=this._driveAccounting;
+    const {corneringDriveScale,mechanicalPowerLimitW:motorPower}=accounting;
+    const {regenDemands,serviceDemands,regenShares}=blend;
+    const contactByWheel=new Map(contacts.map(c=>[c.w,c]));
+    const n=Math.max(1,contacts.length),g=this.world.gravity;
+    const step=b._wheelStep;
+    step.axles=[];
+    if(!settled)predictContactSlip(this,contacts,dt);
+    const freeAcceleration=g.vadd(b.force.scale(b.invMass));
     for(let i=0;i<4;i++) {
       const w=this.wheelStates[i],c=contactByWheel.get(w),effectiveMass=b.mass/n;
       const driveTorque=totalTorque*shares[i],maxDrivePowerW=motorPower*shares[i];
@@ -138,25 +173,52 @@ export function applyResourceWheels(dt,input) {
       accounting.requestedTorqueNm+=Math.abs(driveTorque);
       w.serviceBrakeDemandN=serviceDemands[i];w.regenBrakeDemandN=regenDemands[i];w.brakeDemandN=serviceDemands[i]+regenDemands[i];
       w.corneringDriveScale=corneringDriveScale;w.corneringTractionActive=!!c&&corneringDriveScale<.98&&Math.abs(pilotDriveForce*shares[i])>1;
+      const previousJ=lateralElasticJ?.[i]??0;
+      // A free wheel with no shaft load only transports angular momentum.
+      // Keep the substages local to this slice, never in a replay snapshot.
+      const rows=c||driveTorque||w.brakeDemandN?[]:null;
+      const axle={w,i,rows,patch:c,maxDrivePowerW,regenMechanicalPowerW,regenMechanicalEnergyJ,angle:0};
+      step.axles.push(axle);
+      if(rows)step.projectAxles=projectAxles;
       if(!c){
+        // An unloaded patch has no remaining shear capacity. Book its
+        // relaxation even if none of the four wheels still touches ground.
+        w.slipPowerW=previousJ/dt;this._tireDissipationJ+=previousJ;
         // Free wheels retain spin and respond to axle/brake torque. Rotation is
         // never inferred from chassis speed, including immediately after lift.
-        const result=integrateWheel(w,{dt,vlong:0,normalLoadN:0,mu:0,lateralForceN:0,
+        axle.predicted=integrateWheel(w,{dt,rows,vlong:0,normalLoadN:0,mu:0,lateralForceN:0,
           driveTorqueNm:driveTorque,maxDrivePowerW,brakeTorqueNm:w.brakeDemandN*p.wheelRadius,regenTorqueNm:w.regenBrakeDemandN*p.wheelRadius,regenMechanicalPowerW,regenMechanicalEnergyJ,
           radius:p.wheelRadius,inertia:p.wheelInertia,effectiveMass,absEnabled:false,tcsEnabled:p.tractionAssist});
-        b.torque.vadd(b.quaternion.vmult(V(Math.cos(w.steer),0,-Math.sin(w.steer))).scale(-result.spinMomentumChangeNms/dt),b.torque);
-        this._motorWork+=result.driveWorkJ/.9;this._brakeDissipationJ+=result.brakeEnergyJ;
-        accounting.brakeMechanicalWorkJ+=result.brakeEnergyJ;accounting.liftOffBrakeMechanicalWorkJ+=result.regenBrakeEnergyJ;accounting.rollingLossWorkJ+=result.rollingBrakeEnergyJ;
-        this._motorForceN+=w.driveTorqueNm/p.wheelRadius;
-        accounting.postTcsTorqueNm+=Math.abs(w.postTcsTorqueRequestNm);accounting.actualTorqueNm+=Math.abs(w.driveTorqueNm);accounting.mechanicalWorkJ+=result.driveWorkJ;accounting.motorBrakingWorkJ+=result.motorBrakingWorkJ;accounting.powerLimited||=w.drivePowerLimited;
         w.longitudinalForceN=0;w.lateralForceN=0;w.gripUse=0;w.slipRatio=null;continue;
       }
       const mu=this._surfaceMu(w.contactPointWorld,w.contactNormalWorld?.y??1),capacity=mu*w.normalLoadN;
       const corner=(i<2?p.cornerStiffnessFront:p.cornerStiffnessRear)*Math.pow(Math.max(1,w.normalLoadN)/5500,.9);
       const relaxation=clamp(p.tireRelaxationLength/(Math.abs(c.vlong)+.8),.008,.25);
       w.relaxedSlip+=(w.slipAngle-(w.relaxedSlip||0))*(1-Math.exp(-dt/relaxation));
-      const lateralContact=lateralTireForce({vlong:c.vlong,vlat:c.vlat,normalLoadN:w.normalLoadN,mu,cornerStiffness:corner,relaxedSlip:w.relaxedSlip,effectiveMass,gravityLateral:g.dot(c.right)});
-      const lateral=lateralContact.forceN;w.lateralDemandN=lateral;w.rollingContactWeight=lateralContact.rollingWeight;
+      // A stationary, braked wheel can carry a static tangential reaction.
+      // Use normal-load shares so a cross slope does not saturate a lightly
+      // loaded wheel before the others. Rolling tyres retain their existing
+      // equivalent mass. The grip circle and actual brake torque still apply.
+      const canHold=settled&&w.brakeDemandN>0;
+      const patchMass=canHold?b.mass*w.normalLoadN/totalLoad:effectiveMass;
+      const parking=canHold?parkingReaction({
+        mass:patchMass,dt,patchLong:c.vlong,patchLat:c.vlat,
+        centreLong:b.velocity.dot(c.forward),centreLat:b.velocity.dot(c.right),
+        freeLong:freeAcceleration.dot(c.forward),freeLat:freeAcceleration.dot(c.right)
+      }):null;
+      // On a uniform grade the support normals have no component along
+      // the road. At a kerb they can already carry some of the weight
+      // projected onto another tyre's tangent. Credit only the remaining
+      // gravity load. Do not cancel transient spring forces or add a
+      // lateral drive on a flat surface.
+      const grade=g.dot(c.right);
+      const load=clamp(freeAcceleration.dot(c.right),Math.min(0,grade),Math.max(0,grade));
+      const lateralContact=parking??lateralTireForce({dt,vlong:c.vlong,vlat:c.vlat,normalLoadN:w.normalLoadN,mu,cornerStiffness:corner,relaxedSlip:w.relaxedSlip,effectiveMass:patchMass,gravityLateral:load});
+      w.lateralDemandN=lateralContact.forceN;w.rollingContactWeight=lateralContact.rollingWeight;
+      // Apply one continuous work constraint across creep and rolling.
+      // Static parking solves its own two-axis reaction instead.
+      const lateral=!canHold?
+        limitLateralReturn(w.lateralDemandN,previousJ,patchMass,dt,c.vlat,load):w.lateralDemandN;
       // A brake torque distribution is not an ABS. Each wheel below has real
       // rotational inertia, contact reaction torque and a slip regulator that
       // releases/reapplies its requested pressure after measured wheel slip.
@@ -168,41 +230,52 @@ export function applyResourceWheels(dt,input) {
       // SOC/charge limits are enforced inside each wheel substep; friction
       // supplies the remaining passive torque, without adding brake demand.
       const brake=w.brakeDemandN;
-      const result=integrateWheel(w,{dt,vlong:c.vlong,normalLoadN:w.normalLoadN,mu,lateralForceN:lateral,
+      const result=integrateWheel(w,{dt,rows,spinShift:c.spinShift,vlong:c.vlong,normalLoadN:w.normalLoadN,mu,lateralForceN:lateral,
         driveTorqueNm:driveTorque,maxDrivePowerW,brakeTorqueNm:brake*p.wheelRadius,regenTorqueNm:w.regenBrakeDemandN*p.wheelRadius,regenMechanicalPowerW,regenMechanicalEnergyJ,
         rollingTorqueNm:w.normalLoadN*.011*p.wheelRadius,
-        radius:p.wheelRadius,inertia:p.wheelInertia,effectiveMass,gravityLong:g.dot(c.forward),absEnabled:p.absEnabled,tcsEnabled:p.tractionAssist});
+        radius:p.wheelRadius,inertia:p.wheelInertia,effectiveMass:patchMass,holdLongN:parking?.holdLongN,gravityLong:(canHold?freeAcceleration:g).dot(c.forward),absEnabled:p.absEnabled,tcsEnabled:p.tractionAssist});
       w.tcsActive||=w.corneringTractionActive;
       const flong=result.longitudinalForceN,flat=result.lateralForceN;
       w.longitudinalForceN=flong;w.lateralForceN=flat;w.gripUse=capacity?Math.hypot(flong,flat)/capacity:0;
-      this._motorForceN+=w.driveTorqueNm/p.wheelRadius;
-      this._regenForceN+=w.regenBrakeTorqueNm/p.wheelRadius;
+      axle.predicted=result;
       b.applyForce(c.forward.scale(flong).vadd(c.right.scale(flat)),c.relative);
-      // Contact forces act on the complete vehicle. Subtract the wheel's
-      // changing relative spin momentum from chassis pitch torque; otherwise
-      // axle acceleration creates unaccounted angular momentum. Steering-axis
-      // gyroscopic cross terms remain outside this reduced four-wheel model.
-      b.torque.vadd(b.quaternion.vmult(V(Math.cos(w.steer),0,-Math.sin(w.steer))).scale(-result.spinMomentumChangeNms/dt),b.torque);
-      this._motorWork+=result.driveWorkJ/.9;
-      accounting.postTcsTorqueNm+=Math.abs(w.postTcsTorqueRequestNm);accounting.actualTorqueNm+=Math.abs(w.driveTorqueNm);accounting.mechanicalWorkJ+=result.driveWorkJ;accounting.motorBrakingWorkJ+=result.motorBrakingWorkJ;accounting.powerLimited||=w.drivePowerLimited;
-      w.slipPowerW=Math.max(0,result.tireEnergyJ/dt)+Math.max(0,-flat*c.vlat);
-      this._brakeDissipationJ+=result.brakeEnergyJ;this._tireDissipationJ+=result.tireEnergyJ+Math.max(0,-flat*c.vlat)*dt;
-      accounting.brakeMechanicalWorkJ+=result.brakeEnergyJ;accounting.liftOffBrakeMechanicalWorkJ+=result.regenBrakeEnergyJ;accounting.rollingLossWorkJ+=result.rollingBrakeEnergyJ;
+      // The contact moment acts on the complete vehicle. MomentumBody
+      // redistributes the resulting momentum between chassis and axles.
+      c.index=i;c.previousJ=previousJ;
+      c.ceilingJ=lateralElasticLimit({corner,capacity,relaxation,vlong:c.vlong,relaxedSlip:w.relaxedSlip,
+        rollingWeight:w.rollingContactWeight,demand:w.lateralDemandN,delivered:flat});
     }
-    accounting.regenMechanicalWorkJ=accounting.liftOffBrakeMechanicalWorkJ;
-    accounting.electricalRecoveredWorkJ=accounting.regenMechanicalWorkJ*p.regenEfficiency;
-    accounting.regenConversionLossJ=accounting.regenMechanicalWorkJ-accounting.electricalRecoveredWorkJ;
-    accounting.frictionBrakeWorkJ=Math.max(0,accounting.brakeMechanicalWorkJ-accounting.regenMechanicalWorkJ-accounting.rollingLossWorkJ);
-    accounting.chargePowerW=accounting.electricalRecoveredWorkJ/dt;
+    for(const c of step.axles){
+      c.initial=c.w.angularVelocityRadS;
+      accounting.postTcsTorqueNm+=Math.abs(c.w.postTcsTorqueRequestNm);
+    }
+    if(contacts.length)step.patches=contacts;
     accounting.chargePowerLimitW=charge.electricalPowerW;
     accounting.chargeLimitReason=charge.reason;
-    accounting.motorBrakingPowerW=accounting.motorBrakingWorkJ/dt;
-    accounting.totalRetardingForceN=this.wheelStates.reduce((sum,w)=>sum+(w.contact?w.brakeTorqueNm/p.wheelRadius:0),0);
-    // The original accumulator grouped every passive wheel loss as brake heat.
-    // Generator conversion loss remains heat; recovered electricity and tyre
-    // rolling resistance have their own ledger entries.
-    this._brakeDissipationJ-=accounting.electricalRecoveredWorkJ+accounting.rollingLossWorkJ;
-    this._energyUsed=Math.max(0,this._energyUsed-accounting.electricalRecoveredWorkJ/3.6e6);
-    accounting.mechanicalPowerW=accounting.mechanicalWorkJ/dt;accounting.electricalWorkJ=accounting.mechanicalWorkJ/.9;accounting.electricalPowerW=accounting.electricalWorkJ/dt;
+    axleWork(this,step,dt,false);
+}
+
+// Work of the applied patch wrench at its original moment arm. The implicit
+// per-wheel velocity predicts a force. Only the complete chassis advance
+// knows the effect of the other tyres, body rotation and remaining loads.
+// A brief return of lateral work from the lagged tyre is not negative heat.
+export function settleTireWork(sim,step,dt){
+  if(step?.axles)axleWork(sim,step,dt,true);
+  if(!step?.patches||!step.meanVelocity)return;
+  const a=sim._driveAccounting;
+  for(const {w,relative,forward,right,treadWorkJ,index,previousJ,ceilingJ} of step.patches){
+    const velocity=step.meanAngularVelocity.cross(relative);
+    velocity.vadd(step.meanVelocity,velocity);
+    const longitudinalJ=treadWorkJ-w.longitudinalForceN*velocity.dot(forward)*dt;
+    const lateralJ=-w.lateralForceN*velocity.dot(right)*dt;
+    const {stored,heat:sideHeat,excess}=lateralWork(previousJ,lateralJ,ceilingJ);
+    if(stored>0)(a.lateralElasticJ??=[0,0,0,0])[index]=stored;
+    if(excess>0)a.excessLateralReturnJ=(a.excessLateralReturnJ??0)+excess;
+    // The frozen contact force can also give back longitudinal work,
+    // especially at an impact. This law has no longitudinal spring.
+    if(longitudinalJ<0)a.excessLongitudinalReturnJ=(a.excessLongitudinalReturnJ??0)-longitudinalJ;
+    const heat=Math.max(0,longitudinalJ)+sideHeat;
+    w.slipPowerW=heat/dt;sim._tireDissipationJ+=heat;
   }
+}
 

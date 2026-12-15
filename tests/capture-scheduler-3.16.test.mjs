@@ -29,6 +29,7 @@ function bootstrap(){
     t:{simTime:0,position:{x:0,y:.62,z:0},quaternion:{x:0,y:0,z:0,w:1},mode:'drive',stabilizationMode:'off',targetAltitude:0},
     vec:v=>vector(v.x,v.y,v.z),THREE:{Quaternion},scale:1,physicalDelta:0,showForces:false,lastExposureSample:Infinity,exposureTarget:1.02,exposureLock:1.02,weatherPreset:'wet-night',activeContext:'city',quality:'high',
     cameraMode:'fixed',renderSize:{width:800,height:450},uiTimer:0,frames:0,fpsTime:0,displayFps:0,captureNotice:false,fixedCameraId:'viaduct',MODEL_VERSION:'3.16.0',
+    scene:{},rearViewMode:'auto',rearView:{update({active}){if(active)throw Error('fixed view cannot capture rear');}},
     sound:null,keys:new Set(),forcesRoot:{},trail:{},targetGroup:{visible:false,position:vector()},
     camera:{position:vector(),projectionMatrix:{},projectionMatrixInverse:{},updateMatrixWorld(){}},
     car:{group:{position:vector(),quaternion:new Quaternion()},update(){},setViewBudget(){}},
@@ -45,7 +46,7 @@ function bootstrap(){
     researchConsole:{update(){},needsFixedStep:()=>false,afterFixedStep(){}},controlCapture:{getState:()=>({active:false})},inputSession:{tracing:false},
     // The route runner is inactive in this scheduler boundary fixture. Keep
     // the real frame's 3.19 dependency explicit without introducing a solver.
-    cityFlight:{needsFixedStep:()=>false},routeExperience:{needsFixedStep:()=>false},inputs:()=>({}),captureSample(){},
+    photo:{open:false,idle:false,sceneTime:null},photoRequest:null,school:null,automatic:null,learningSessionMode:'live',cityFlight:{needsFixedStep:()=>false,isPlaying:()=>false},routeExperience:{needsFixedStep:()=>false},inputs:()=>({}),captureSample(){},
     sim:{body:{previousPosition:{x:0,y:.62,z:0},previousQuaternion:{x:0,y:0,z:0,w:1}},interpolationAlpha:1,_lastInput:{brake:0},
       telemetry:()=>globalThis.t,step(dt){effect.physicsSteps++;globalThis.t.simTime+=dt;return globalThis.t;}},
   });
@@ -55,9 +56,15 @@ function make(source,{paused=true,matrixBusy=true}={}){
   vm.runInContext('('+bootstrap.toString()+')();',context);
   context.paused=paused;context.programMatrixBusy=matrixBusy;
   const request=typeof source==='string'?extract(source,'  function requestProgramFrame(','  function programConditions('):source.request;
-  const frame=typeof source==='string'?extract(source,'  function frame(now){','  if(new URLSearchParams(location.search)'):source.frame;
+  // Isolate the actual loop at its own closing brace, independently of
+  // which startup mode is processed before or after the first frame.
+  const frame=typeof source==='string'?source.match(/^  function frame\(now\)\{[\s\S]*?^  \}\r?$/m)?.[0]:source.frame;
+  assert.ok(frame,'Expected animation loop');
   const cancel=typeof source==='string'?extract(source,'  function cancelProgramMatrix(){',"\n  $('render-program-cancel')"):source.cancel;
   vm.runInContext(request+'\n'+frame+'\n'+cancel,context,{timeout:1000});
+  context.renderPreparation={busy:false,needed:false};
+  context.preparedEnvironment=context.environment;
+  context.preparedRevision=context.environment.preparationRevision;
   return context;
 }
 const clone=value=>JSON.parse(JSON.stringify(value));

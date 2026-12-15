@@ -4,10 +4,13 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {RoadsterSim,DEFAULT_PARAMS} from '../dist/physics.js';
 import * as CANNON from '../dist/vendor/cannon-es.js';
-import {RoadsterSim as PreCrown} from './fixtures/physics-3.15-before/physics.js';
+// The 3.15 fixture imports today's tyre module. Use the self-contained
+// 3.12 archive here so its pre-crown controller and tyre law stay paired.
+import {RoadsterSim as PreCrown} from '../qa/fixtures/baseline-3.12-x/physics.js';
 import {MODEL_VERSION} from '../dist/vehicle-models.js';
 import {integrateWheel} from '../dist/tire-dynamics.js';
 import {driverAxes} from '../dist/controls.js';
+import {sharedInputs} from '../dist/semantic-input.js';
 import {RoadsterSim as Before} from '../qa/fixtures/baseline-3.11/physics.js';
 import {integrateWheel as beforeWheel} from '../qa/fixtures/baseline-3.11/tire-dynamics.js';
 import {driverAxes as beforeAxes} from '../qa/fixtures/baseline-3.11/controls.js';
@@ -23,6 +26,9 @@ const wheelColumns=['loadN','alphaDeg','longSlip','grip','FxN','FyN','steerDeg',
 const columns=['timeS','xM','zM','speedKmh','inputSteer','inputThrottle','inputBrake','wheelCentreDeg','yawRateDegS','bodyBetaDeg','contacts','rigidContacts',...['FR','FL','RR','RL'].flatMap(id=>wheelColumns.map(key=>id+'_'+key))];
 const fixtureManifest=JSON.parse(readFileSync(new URL('../qa/fixtures/baseline-3.11/dynamics-manifest.json',import.meta.url)));
 for(const [name,sha]of Object.entries(fixtureManifest.fixtureSha256))assert.equal(hash('qa/fixtures/baseline-3.11/'+name),sha,'Frozen 3.11 fixture provenance');
+
+const preCrownManifest=JSON.parse(readFileSync(new URL('../qa/fixtures/baseline-3.12-x/manifest.json',import.meta.url)));
+for(const [name,file]of Object.entries(preCrownManifest.files))assert.equal(hash('qa/fixtures/baseline-3.12-x/'+name),file.fixtureSha256,'Frozen 3.12 fixture provenance');
 
 // One-change ablation: keep the frozen 3.11 brake switch, tire law and every
 // other source mechanism. Only share each existing axle's service request by
@@ -47,7 +53,7 @@ function runCorner(Sim,{speedKmh=90,surface='dry',steer=1,brake=.15,throttle=0,s
   const sim=rolling(Sim,speedKmh,{roadSurface:surface}),b=sim.body;
   if(settle)for(let k=0;k<120;k++)sim.advanceFixed({throttle:.02},DT);
   const start=sim.telemetry(),previous=b.position.clone(),startBrakeJ=start.brakeDissipationJ,rows=[],hasAttribution=Number.isFinite(sim._driveAccounting.brakeMechanicalWorkJ);
-  const m={initialSpeedKmh:start.speedKmh,endSpeedKmh:null,peakBodySlipDeg:0,peakBodySlipAbove30KmhDeg:0,speedAtPeakBodySlipKmh:0,peakTireSlipDeg:0,peakLongitudinalSlip:0,peakYawRateDegS:0,peakWheelAngleDeg:0,peakGrip:0,saturatedAnyWheelSeconds:0,minimumLoadN:Infinity,maximumLoadN:0,minimumContacts:4,hullContactSteps:0,wheelStopContactSteps:0,pathLengthM:0,durationSeconds:0,stopTimeSeconds:null,maximumBrakeRequestN:0,minimumBrakeRequestN:Infinity,peakActualBrakeEquivalentN:0,minimumAbsPressure:1,brakeMechanicalWorkJ:0,liftOffBrakeMechanicalWorkJ:0,electricalRecoveredWorkJ:0};
+  const m={initialSpeedKmh:start.speedKmh,endSpeedKmh:null,peakBodySlipDeg:0,peakBodySlipAbove30KmhDeg:0,speedAtPeakBodySlipKmh:0,peakTireSlipDeg:0,peakLongitudinalSlip:0,peakBrakingSlipAbove7Mps:0,peakYawRateDegS:0,peakWheelAngleDeg:0,peakGrip:0,saturatedAnyWheelSeconds:0,minimumLoadN:Infinity,maximumLoadN:0,minimumContacts:4,hullContactSteps:0,wheelStopContactSteps:0,pathLengthM:0,durationSeconds:0,stopTimeSeconds:null,maximumBrakeRequestN:0,minimumBrakeRequestN:Infinity,peakActualBrakeEquivalentN:0,minimumAbsPressure:1,brakeMechanicalWorkJ:0,liftOffBrakeMechanicalWorkJ:0,electricalRecoveredWorkJ:0};
   if(!hasAttribution)for(const key of ['brakeMechanicalWorkJ','liftOffBrakeMechanicalWorkJ','electricalRecoveredWorkJ'])m[key]=null;
   for(let k=0;k<Math.round(seconds/DT);k++){
     const t=sim.advanceFixed({steer,brake,throttle},DT),wheels=t.wheelStates;
@@ -58,6 +64,7 @@ function runCorner(Sim,{speedKmh=90,surface='dry',steer=1,brake=.15,throttle=0,s
     if(t.speedKmh>=30)m.peakBodySlipAbove30KmhDeg=Math.max(m.peakBodySlipAbove30KmhDeg,Math.abs(t.bodySlipDeg));
     m.peakTireSlipDeg=Math.max(m.peakTireSlipDeg,...wheels.map(w=>Math.abs(w.slipAngle)*DEG));
     m.peakLongitudinalSlip=Math.max(m.peakLongitudinalSlip,...wheels.map(w=>Math.abs(w.slipRatio||0)));
+    if(t.speedKmh>7*3.6)m.peakBrakingSlipAbove7Mps=Math.max(m.peakBrakingSlipAbove7Mps,...wheels.map(w=>Math.abs(w.slipRatio||0)));
     m.peakYawRateDegS=Math.max(m.peakYawRateDegS,Math.abs(t.angularVelocity.y)*DEG);
     m.peakWheelAngleDeg=Math.max(m.peakWheelAngleDeg,Math.abs(t.steeringCentreDeg));
     m.peakGrip=Math.max(m.peakGrip,...wheels.map(w=>w.gripUse));
@@ -96,7 +103,7 @@ check('The service-brake/load-transfer cause is isolated before adding the conti
     // solver. A continuous finite-radius contact patch changes the force lever
     // arm under roll/pitch; its production trajectory is not that ablation.
     // Every original production performance/budget limit above still applies.
-    const isolatedPreCrown=retain('frozen-3.15-ray-support',runCorner(PreCrown,{surface}));
+    const isolatedPreCrown=retain('frozen-3.12-ray-support',runCorner(PreCrown,{surface}));
     for(const key of ['peakBodySlipAbove30KmhDeg','peakTireSlipDeg','peakLongitudinalSlip','endSpeedKmh','pathLengthM'])close(isolatedPreCrown.metrics[key],axle[key],1e-6,'Frozen ray-support production preserves the isolated axle-only result: '+key);
     evidence.primary.push({surface,results,isolatedPreCrown});
   }
@@ -117,12 +124,19 @@ check('Gentle inputs, opposite turns, straight full braking and split-friction l
     evidence.gentle.push({surface,mirror});
     const results=[['published-3.11',Before],['production-'+REPORT_VERSION,RoadsterSim]].map(([stage,Sim])=>retain(stage,runCorner(Sim,{surface,steer:0,brake:1,seconds:6,stopAtRest:true})));
     const [before,after]=results.map(r=>r.metrics);assert.notEqual(after.stopTimeSeconds,null);
-    const isolatedPreCrown=retain('frozen-3.15-ray-support',runCorner(PreCrown,{surface,steer:0,brake:1,seconds:6,stopAtRest:true}));
+    const isolatedPreCrown=retain('frozen-3.12-ray-support',runCorner(PreCrown,{surface,steer:0,brake:1,seconds:6,stopAtRest:true}));
     close(isolatedPreCrown.metrics.pathLengthM,before.pathLengthM,1e-6,'The frozen ray-support 60/40 stopping trajectory is retained exactly');
     assert.ok(after.pathLengthM<=before.pathLengthM+1e-6,'The current finite-radius contact may not increase the historical stopping distance');
     close(after.minimumBrakeRequestN,42000,1e-7,'Current full service request retains the original 42 kN budget');
     close(after.maximumBrakeRequestN,42000,1e-7,'Current full service request may not exceed the original 42 kN budget');
-    close(after.stopTimeSeconds,before.stopTimeSeconds,DT,'Straight stopping duration');
+    // Brake control changed. Preserve the historical stopping bound and
+    // require a physical grip envelope and modest slip throughout high speed.
+    assert.ok(after.stopTimeSeconds<=before.stopTimeSeconds+DT,'Straight stopping may not take longer than the frozen reference');
+    const grip=DEFAULT_PARAMS.tireMu*(surface==='wet'?DEFAULT_PARAMS.wetGripMultiplier:1);
+    const decel=(after.initialSpeedKmh/3.6)**2/(2*after.pathLengthM);
+    // Allow 4% for air resistance, aero downforce and finite-step distance.
+    assert.ok(decel<=1.04*grip*DEFAULT_PARAMS.gravity&&after.peakGrip<=1+1e-9);
+    assert.ok(after.peakBrakingSlipAbove7Mps<.25,'ABS should avoid a large initial wheel lock');
     assert.ok(after.minimumAbsPressure<.8,'Wet/dry full-brake regression must exercise ABS, not only easy cases');
     assert.equal(after.minimumContacts,4);assert.equal(after.hullContactSteps+after.wheelStopContactSteps,0);
     evidence.stopping.push({surface,results,isolatedPreCrown});
@@ -160,7 +174,7 @@ check('Passing one percent brake no longer removes the lift-off force; a nondecr
     assert.ok(request>=previous-1e-8&&request<=DEFAULT_PARAMS.brakeForce+1e-8,'Total request is nondecreasing and capped');
     previous=request;if(k%5===0)sweep.push({brake,requestN:request,regenRequestN:sum(sim.wheelStates,w=>w.regenBrakeDemandN),serviceRequestN:sum(sim.wheelStates,w=>w.serviceBrakeDemandN)});
   }
-  evidence.pedalEnvelope={formula:'B=max(R,S); E=R*(1-smoothstep(clamp(S/R))); service=B-E',lowPedalMeaning:'The first part of brake travel transfers existing lift-off deceleration to service brakes; it does not add a second brake pool.',sweep};
+  evidence.pedalEnvelope={formula:'B = max(lift-off request, service request). Accepted regen and friction share B.',lowPedalMeaning:'A light pedal preserves existing lift-off deceleration. Actual charging depends on SOC, wheel work and electrical limits.',sweep};
 });
 
 check('Contact loss cannot duplicate an axle budget and low-speed brake input cannot release parking hold',()=>{
@@ -202,7 +216,7 @@ check('Contact loss cannot duplicate an axle budget and low-speed brake input ca
   assert.ok(old.displacementM>fixed.displacementM*10,'The formerly released hold is reproduced under a physical disturbance');
 });
 
-check('Actual passive torque/work is separated after ABS and wheel stopping, without inventing battery recharge',()=>{
+check('Measured ABS, friction and electrical recovery partition the same passive axle work',()=>{
   evidence.workAttribution=[];
   for(const omega of [40,-40,.04]){
     const w={angularVelocityRadS:omega,rotation:0,absPressure:1,tcsFactor:1},inertia=2,initial=.5*inertia*omega*omega;
@@ -214,31 +228,46 @@ check('Actual passive torque/work is separated after ABS and wheel stopping, wit
     evidence.workAttribution.push({initialOmegaRadS:omega,finalOmegaRadS:w.angularVelocityRadS,mechanicalWorkJ:r.brakeEnergyJ,liftOffWorkJ:r.regenBrakeEnergyJ,actualTotalNm:w.brakeTorqueNm,actualLiftOffNm:w.regenBrakeTorqueNm,actualServiceNm:w.serviceBrakeTorqueNm,actualRollingNm:w.rollingBrakeTorqueNm});
   }
   // An already slipping wet tire invokes measured-slip ABS on this very
-  // substep. Adding work attribution must leave the frozen tire solve intact.
+  // substep. Compare the old response separately. The new drive/brake
+  // bookkeeping must not change physical forces in the same current model.
   const initialWheel={angularVelocityRadS:5,rotation:0,absPressure:1,tcsFactor:1},oldWheel=structuredClone(initialWheel),newWheel=structuredClone(initialWheel);
   const args={dt:DT,vlong:15,normalLoadN:6000,mu:.65,lateralForceN:1400,driveTorqueNm:0,brakeTorqueNm:5000,regenTorqueNm:2000,rollingTorqueNm:50,radius:.37,inertia:2,effectiveMass:600,absEnabled:true,tcsEnabled:true};
   const oldResult=beforeWheel(oldWheel,args),newResult=integrateWheel(newWheel,args);
   assert.ok(newWheel.absActive&&newWheel.absPressure<.8,'Measured-slip ABS is actually exercised');
-  for(const key of ['longitudinalForceN','lateralForceN','brakeEnergyJ','tireEnergyJ','driveWorkJ','spinMomentumChangeNms'])close(newResult[key],oldResult[key],0,'Attribution leaves the physical tire result unchanged: '+key);
+  const frictionOnly=integrateWheel(structuredClone(initialWheel),{...args,regenTorqueNm:0});
+  for(const key of ['longitudinalForceN','lateralForceN','brakeEnergyJ','tireEnergyJ','driveWorkJ','spinMomentumChangeNms'])close(newResult[key],frictionOnly[key],0,'Attribution leaves the physical tire result unchanged: '+key);
+  assert.ok(Math.hypot(newResult.longitudinalForceN,newResult.lateralForceN)<=args.normalLoadN*args.mu+1e-9);
   close(newWheel.regenBrakeTorqueNm+newWheel.serviceBrakeTorqueNm+newWheel.rollingBrakeTorqueNm,newWheel.brakeTorqueNm,1e-8,'ABS actual torque partition');
   assert.ok(newWheel.brakeTorqueNm<args.brakeTorqueNm&&newResult.regenBrakeEnergyJ>0&&newResult.regenBrakeEnergyJ<=newResult.brakeEnergyJ);
-  evidence.postAbsAttribution={absPressure:newWheel.absPressure,actualBrakeNm:newWheel.brakeTorqueNm,actualLiftOffNm:newWheel.regenBrakeTorqueNm,actualServiceNm:newWheel.serviceBrakeTorqueNm,actualRollingNm:newWheel.rollingBrakeTorqueNm,oldPhysicalResultEqualsNew:true};
-  const sim=rolling(RoadsterSim,54,{roadSurface:'wet'}),startEnergy=sim._energyUsed,startPassive=sim._brakeDissipationJ;
-  let passiveJ=0,liftOffJ=0,recoveredJ=0;
+  evidence.postAbsAttribution={absPressure:newWheel.absPressure,actualBrakeNm:newWheel.brakeTorqueNm,actualLiftOffNm:newWheel.regenBrakeTorqueNm,actualServiceNm:newWheel.serviceBrakeTorqueNm,actualRollingNm:newWheel.rollingBrakeTorqueNm,frozenPressure:oldWheel.absPressure,frozenBrakeWorkJ:oldResult.brakeEnergyJ,attributionPreservesCurrentWheelSolve:true};
+  const sim=flatDynamics(RoadsterSim,{params:{roadSurface:'wet'}});
+  sim.prepareEnergy(sim.params.batteryKWh*.5);
+  sim.body.velocity.z=15;
+  sim.wheelStates.forEach(w=>w.angularVelocityRadS=15/sim.params.wheelRadius);
+  const startEnergy=sim._energyUsed,startPassive=sim._brakeDissipationJ;
+  let passiveJ=0,liftOffJ=0,recoveredJ=0,rollingJ=0;
   for(let k=0;k<240;k++){
     sim.advanceFixed({brake:.03},DT);const a=sim._driveAccounting;
     passiveJ+=a.brakeMechanicalWorkJ;liftOffJ+=a.liftOffBrakeMechanicalWorkJ;recoveredJ+=a.electricalRecoveredWorkJ;
-    assert.ok(a.liftOffBrakeMechanicalWorkJ>=0&&a.liftOffBrakeMechanicalWorkJ<=a.brakeMechanicalWorkJ+1e-9);assert.equal(a.electricalRecoveredWorkJ,0);
+    rollingJ+=a.rollingLossWorkJ;
+    assert.ok(a.liftOffBrakeMechanicalWorkJ>=0&&a.liftOffBrakeMechanicalWorkJ<=a.brakeMechanicalWorkJ+1e-9);
+    close(a.electricalRecoveredWorkJ,sim.params.regenEfficiency*a.regenMechanicalWorkJ,1e-9,'Recovered energy derives from actual axle work');
     for(const w of sim.wheelStates)close(w.regenBrakeTorqueNm+w.serviceBrakeTorqueNm+w.rollingBrakeTorqueNm,w.brakeTorqueNm,1e-8,'Integrated post-ABS torque partition');
   }
-  close(passiveJ,sim._brakeDissipationJ-startPassive,1e-7,'Per-step passive work agrees with the existing cumulative ledger');
-  close((sim._energyUsed-startEnergy)*3.6e6,800*2,1e-7,'The existing 800 W auxiliary demand remains, without battery credit');
-  assert.ok(passiveJ>10000&&liftOffJ>0);assert.equal(recoveredJ,0);
-  evidence.energyLedger={durationSeconds:2,initialSpeedKmh:54,brake:.03,surface:'wet',passiveMechanicalWorkJ:passiveJ,equivalentLiftOffMechanicalWorkJ:liftOffJ,electricalRecoveredWorkJ:recoveredJ,batteryEnergySpentJ:(sim._energyUsed-startEnergy)*3.6e6,scope:'Mechanical work removed from wheel motion. No battery recuperation efficiency or battery recharge is implemented; nominal regenPower still bounds the existing speed-based force request, not a newly validated substep recuperator model.'};
+  close(passiveJ-rollingJ-recoveredJ,sim._brakeDissipationJ-startPassive,1e-7,'Brake heat excludes rolling work and electrical recovery');
+  close((sim._energyUsed-startEnergy)*3.6e6,800*2-recoveredJ,1e-4,'Battery debit equals auxiliaries less accepted charge');
+  assert.ok(passiveJ>10000&&liftOffJ>0&&recoveredJ>0);
+  evidence.energyLedger={durationSeconds:2,initialSpeedKmh:54,initialSoc:.5,brake:.03,surface:'wet',passiveMechanicalWorkJ:passiveJ,rollingWorkJ:rollingJ,regenMechanicalWorkJ:liftOffJ,electricalRecoveredWorkJ:recoveredJ,batteryEnergySpentJ:(sim._energyUsed-startEnergy)*3.6e6,scope:'Recovered electrical energy is a fraction of accepted generator work, limited by wheel torque, SOC and charge power.'};
 });
 
 check('Gamepad centre/edge/full-scale continuity and keyboard priority are exercised through the real input mapper',()=>{
-  const read=(mapper,x,axis='steer',keys=new Set())=>mapper(keys,{connected:true,axes:[axis==='steer'?x:0,axis==='lift'?x:0,axis==='roll'?x:0],buttons:[]})[axis];
+  const pad={connected:true,index:0,id:'brake-fixture',axes:[0,0,0],buttons:[]};
+  sharedInputs.poll(pad); // Real input arming requires a neutral sample.
+  const read=(mapper,x,axis='steer',keys=new Set())=>{
+    pad.axes=[axis==='steer'?x:0,axis==='lift'?x:0,axis==='roll'?x:0];
+    sharedInputs.poll(pad);
+    return mapper(keys,pad)[axis];
+  };
   evidence.gamepad=[];
   for(const axis of ['steer','roll','lift']){
     for(const x of [-1,-.7,-.130001,-.13,-.129999,0,.129999,.13,.130001,.7,1]){
@@ -267,8 +296,8 @@ check('Blended braking snapshots replay exactly and reset clears the new brake d
 });
 
 assert.equal(DEFAULT_PARAMS.tireMu,1.25);assert.equal(DEFAULT_PARAMS.motorPower,700000);assert.equal(DEFAULT_PARAMS.brakeForce,42000);assert.equal(DEFAULT_PARAMS.liftNozzleMax,20000);
-const sourceSha256=Object.fromEntries(['dist/physics.js','dist/tire-dynamics.js','dist/vehicle-models.js','dist/controls.js','dist/driving-capture.js','dist/simulation-snapshot.js'].map(path=>[path,hash(path)]));
-const common={modelVersion:MODEL_VERSION,solverHz:120,sourceSha256,baselinePublishedCommit:fixtureManifest.publishedCommit,scope:'Flat numerical fixtures and command-mapper tests. Same declared initial conditions and protocols within each comparison. No WebGL, GPU/FPS, keyboard/device latency, camera feel, city collision route or Tesla calibration acceptance.'};
+const sourceSha256=Object.fromEntries(['dist/physics.js','dist/physics-kernel-319.js','dist/vehicle-momentum.js','dist/resource-wheels.js','dist/energy-model.js','dist/tire-dynamics.js','dist/vehicle-models.js','dist/controls.js','dist/semantic-input.js','dist/driving-capture.js','dist/simulation-snapshot.js'].map(path=>[path,hash(path)]));
+const common={modelVersion:MODEL_VERSION,solverHz:120,sourceSha256,baselinePublishedCommit:fixtureManifest.publishedCommit,preCrownCommit:preCrownManifest.sourceCommit,scope:'Flat numerical fixtures and command-mapper tests. Same declared initial conditions and protocols within each comparison. No WebGL, GPU/FPS, keyboard/device latency, camera feel, city collision route or Tesla calibration acceptance.'};
 writeFileSync(new URL(`../qa/braking-controls-curves-${REPORT_VERSION}.json`,import.meta.url),JSON.stringify({schema:'roadster.numerical-braking-curves',version:1,...common,sampleHz:20,columns,runs:curves})+'\n');
-writeFileSync(new URL(`../qa/braking-controls-${REPORT_VERSION}.json`,import.meta.url),JSON.stringify({status:'passed',generatedAt:new Date().toISOString(),...common,checks,evidence,curveFile:`qa/braking-controls-curves-${REPORT_VERSION}.json`,limits:['The primary 15% braking/full mapped-steering case is a reproduced remaining nonlinear combined-demand fault; 20% steering was already stable.','Service allocation retains a fixed 60/40 axle split; it is a simplified within-axle load-aware distribution, not a calibrated OEM EBD/ESC.','Split-friction hard corner braking still produces a real slide; no yaw/velocity override or friction increase is used.','The low-speed hold remains a compliant tire/static-friction approximation with small creep, not a pose clamp.','Equivalent motor retardation removes mechanical energy; no electrical energy is returned to the battery.','The selected limits remain engineering assumptions: dry mu 1.25, 700 kW traction, 42 kN brake request and 20 kN per main nozzle.']},null,2)+'\n');
+writeFileSync(new URL(`../qa/braking-controls-${REPORT_VERSION}.json`,import.meta.url),JSON.stringify({status:'passed',generatedAt:new Date().toISOString(),...common,checks,evidence,curveFile:`qa/braking-controls-curves-${REPORT_VERSION}.json`,limits:['The primary 15% braking/full mapped-steering case is a reproduced remaining nonlinear combined-demand fault; 20% steering was already stable.','Service allocation retains a fixed 60/40 axle split; it is a simplified within-axle load-aware distribution, not a calibrated OEM EBD/ESC.','Split-friction hard corner braking still produces a real slide; no yaw/velocity override or friction increase is used.','The low-speed hold remains a compliant tire/static-friction approximation with small creep, not a pose clamp.','The active model accepts bounded regeneration. The archived pre-regeneration model does not recharge.','The selected limits remain engineering assumptions: dry mu 1.25, 700 kW traction, 42 kN brake request and 20 kN per main nozzle.']},null,2)+'\n');
 console.log(JSON.stringify({status:'passed',modelVersion:MODEL_VERSION,checks:checks.length,curveRuns:curves.length,primary:evidence.primary.map(({surface,results})=>({surface,results:results.map(r=>({stage:r.stage,betaAbove30Deg:r.metrics.peakBodySlipAbove30KmhDeg,endSpeedKmh:r.metrics.endSpeedKmh}))}))}));

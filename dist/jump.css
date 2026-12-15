@@ -1,0 +1,132 @@
+/* Holographic timing equipment shares the strip's amber, mint and white. */
+.jump-run{
+  --pad:clamp(16px,2.8vw,46px);--aqua:#7cffe1;--gold:#ffc47c;--line:#d5eeff38;--faint:#b7cbd9;
+  --glass:linear-gradient(123deg,#112837f8,#091525f3);
+  position:absolute;inset:0;z-index:23;pointer-events:none;color:#f4fafb;
+  font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;user-select:none;
+}
+.jump-run [hidden],.jump-run[hidden]{display:none!important}
+.jump-run button{border:1px solid var(--line);padding:8px 15px;background:#0a1828ee;color:inherit;touch-action:manipulation;
+  pointer-events:auto;min-height:43px;font-size:13px;border-radius:6px;font-weight:550}
+.jump-run button:disabled{opacity:.58;color:#b1beca}
+.jump-run button:enabled:is(:hover,:focus-visible){border-color:var(--aqua);color:var(--aqua)}
+.jump-run nav,.jump-drive,.jump-actions,.jump-run [data-j=conditions]{display:flex;align-items:stretch;gap:7px}
+.jump-run nav,.jump-drive{position:absolute;right:max(var(--pad),env(safe-area-inset-right))}
+.jump-run nav{top:max(var(--pad),env(safe-area-inset-top));z-index:1}
+.jump-drive{bottom:max(var(--pad),env(safe-area-inset-bottom))}
+.jump-drive button{height:74px;min-width:86px;flex:1;touch-action:none;line-height:1.35}
+.jump-drive button b,.jump-drive button span{display:block}
+.jump-drive button b{font-size:16px;color:var(--aqua);font-weight:680;margin-bottom:5px}
+.jump-drive button.next,.jump-drive button.next:is(:hover,:focus-visible){border-color:var(--aqua);background:#134842;color:#fff}
+.jump-drive button.next b{color:var(--aqua)}
+.jump-drive button:is(.down,.held,.next:active):enabled{background:var(--aqua);color:#112434;border-color:#cdfff3}
+.jump-drive button:is(.down,.held,.next:active):enabled b{color:inherit}
+.jump-card,.jump-flight,.jump-instruments{
+  position:absolute;left:max(var(--pad),env(safe-area-inset-left));background:var(--glass);
+  border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 42px #0004
+}
+.jump-run header,.jump-order,.jump-next,.jump-counters{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.jump-run header{font-size:12px;font-weight:680;letter-spacing:.065em;color:var(--aqua)}
+.jump-run header span:last-child{color:#f8fbff;font-size:14px;letter-spacing:0}
+.jump-card{bottom:max(var(--pad),env(safe-area-inset-bottom));width:min(392px,38vw);
+  padding:22px 24px;pointer-events:auto;max-height:calc(100% - var(--pad)*2);overflow:auto;scrollbar-width:thin}
+.jump-card h2{font-size:clamp(21px,1.85vw,30px);margin:10px 0 15px;letter-spacing:-.025em;font-weight:650;line-height:1.24}
+.jump-card button{flex:1;padding:7px 9px}
+.jump-card button[aria-pressed=true]{background:#193e47;color:var(--aqua);border-color:#6dfadca3}
+.jump-card button[data-j=retry]:enabled{background:var(--aqua);color:#082134}
+.jump-card svg{display:block;width:100%;height:auto}
+.jump-grid{display:flex;justify-content:space-between;gap:8px;padding:11px 0 0}
+.jump-grid strong,.jump-grid span{display:block;font-size:16px}
+.jump-grid span{font-size:12px;color:var(--faint);margin-bottom:1px}
+.jump-card p{margin:15px 0;line-height:1.7}
+.jump-card small{font-size:12px;color:var(--faint);display:block;margin-top:13px}
+.jump-flight{top:max(var(--pad),env(safe-area-inset-top));width:322px;padding:16px 20px}
+.jump-run[data-cue=flight],.jump-run[data-cue=brake]{--aqua:var(--gold)}
+.jump-order{margin:7px 0 10px;min-height:35px;font-size:21px;letter-spacing:-.02em}
+.jump-order kbd{line-height:1.4;font-family:inherit;font-weight:700;font-size:16px;display:block;
+  border:0;background:var(--aqua);padding:4px 8px;min-width:34px;text-align:center;border-radius:4px;color:#112637}
+.jump-meter{height:4px;background:#cbeaff30;margin:0 0 9px;border-radius:2px;overflow:hidden}
+.jump-meter i{display:block;height:100%;background:var(--aqua);transform-origin:0 0}
+.jump-next{font-size:14px;color:var(--faint)}
+.jump-instruments{bottom:max(var(--pad),env(safe-area-inset-bottom));display:flex;gap:20px;padding:17px 20px;align-items:center}
+.jump-dial{text-align:center;width:74px;line-height:1.15}
+.jump-dial strong,.jump-dial span{display:block}
+.jump-dial strong{font:600 38px/1.1 system-ui,sans-serif;letter-spacing:-.055em}
+.jump-dial span{font-size:13px;color:var(--faint)}
+.jump-tape{width:196px;position:relative;height:5px;margin:11px 0;
+  background:linear-gradient(90deg,#8cabc05c 37.37%,#44c6b9 37.37% 46.84%,#8cabc05c 46.84% 91.05%,#dd8541 91.05% 98.42%,#8cabc05c 98.42%)}
+.jump-tape i,.jump-tape b{position:absolute;top:-4px;width:3px;height:13px;background:#fff;transform:translateX(-50%);z-index:1}
+.jump-tape b{z-index:0;background:var(--gold);width:2px}
+.jump-counters{color:#dce8f0;font-size:14px}
+.jump-run .danger{color:#ffab81}
+@media(max-width:1100px){
+ .jump-run{--pad:18px}
+ .jump-card{padding:17px 18px;width:min(348px,35vw)}
+ .jump-grid strong{font-size:14px}
+ .jump-drive button{min-width:73px;height:68px;padding:6px 12px}
+}
+@media(max-width:900px){
+ .jump-run{--pad:13px}
+ .jump-run nav button{padding:6px 10px;font-size:12px}
+ .jump-run nav,.jump-drive{gap:5px}
+ .jump-drive button{min-width:66px;height:58px;padding:4px 9px;font-size:12px}
+ .jump-drive button b{font-size:14px;margin:0 0 2px}
+ .jump-card{width:min(322px,40vw);padding:14px 16px;font-size:13px}
+ .jump-card h2{margin:6px 0 10px}
+ .jump-grid{padding:9px 0 0}
+ .jump-grid strong{font-size:13px}
+ .jump-flight{width:270px;padding:12px 15px}
+ .jump-order{font-size:18px}
+ .jump-instruments{padding:10px 14px;gap:12px}
+ .jump-dial{width:58px}
+ .jump-dial strong{font-size:30px}
+ .jump-tape{width:168px;margin:9px 0}
+ .jump-counters{font-size:13px}
+}
+@media(max-width:720px) and (orientation:portrait){
+ .jump-run nav{left:var(--pad);justify-content:end}
+ .jump-run nav button{padding:5px 10px;min-height:39px}
+ .jump-card,.jump-flight,.jump-instruments,.jump-drive{width:auto;left:var(--pad);right:var(--pad)}
+ .jump-card{top:max(65px,calc(env(safe-area-inset-top) + 50px));bottom:auto;max-height:calc(100% - 166px);padding:14px 17px}
+ .jump-card p{line-height:1.55;margin:10px 0}
+ .jump-card small{margin-top:8px}
+ .jump-card svg{height:74px}
+ .jump-flight{top:max(65px,calc(env(safe-area-inset-top) + 50px))}
+ .jump-drive button{height:70px;padding:5px;min-width:0}
+ .jump-instruments{bottom:max(94px,calc(env(safe-area-inset-bottom) + 81px));gap:20px}
+ .jump-instruments>div+div{flex:1}
+ .jump-tape{width:100%}
+ .jump-order{margin:2px 0 6px}
+ .jump-next{font-size:13px}
+ .jump-card h2{font-size:20px}
+ .jump-card button{min-height:39px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .jump-run{--pad:10px}
+ .jump-run nav button{padding:4px 9px;min-height:35px}
+ .jump-card{width:min(340px,42%);padding:11px 14px;font-size:12px}
+ .jump-card p{margin:8px 0;line-height:1.48}
+ .jump-card h2{font-size:18px;margin:4px 0 9px}
+ .jump-card button{min-height:36px;font-size:12px;padding:4px 8px}
+ .jump-card small{margin-top:8px;font-size:11px}
+ .jump-card svg{height:52px}
+ .jump-grid{padding-top:3px}
+ .jump-flight{width:235px;padding:10px 12px}
+ .jump-flight header,.jump-flight header span:last-child,.jump-next{font-size:12px}
+ .jump-order{min-height:26px;margin:0 0 4px;font-size:16px}
+ .jump-order kbd{font-size:13px;padding:2px 6px}
+ .jump-meter{margin:3px 0 4px}
+ .jump-instruments{padding:7px 9px}
+ .jump-tape{margin-block:6px}
+ .jump-drive button{min-width:60px}
+}
+@media(max-width:660px) and (orientation:landscape){
+ .jump-run nav button,.jump-run nav{font-size:11px;padding:3px 4px}
+ .jump-instruments{gap:6px}
+ .jump-tape{width:124px}
+ .jump-next,.jump-counters{font-size:11px}
+ .jump-drive button{min-width:51px;padding-inline:4px}
+}
+@media(max-height:410px) and (orientation:landscape),(max-height:690px) and (orientation:portrait){
+ .jump-run[data-state=ready] .jump-profile{display:none}
+}

@@ -1,3 +1,4 @@
+import {MOUNT_FIELDS} from './assembly.js';
 import {DEFAULT_PARAMS} from './physics.js';
 import {MODEL_VERSION} from './vehicle-models.js';
 import {MODEL_BUILD_ID} from './model-build.js';
@@ -15,6 +16,8 @@ export const EXPERIMENTS={
  roll:{title:'弹道滚转与着陆',domain:'飞行控制',duration:20,description:'平地静置后按所选响应建立弹道余量；默认观察20秒，独立判断完整旋转、首次轮胎承载和持续稳定着陆。极慢响应或供气不足仍可能拒绝或未完成。'},
 };
 export const RESEARCH_PARAMETERS={
+ ...Object.fromEntries(Object.entries(MOUNT_FIELDS).map(([key,field])=>[key,{...field,domain:'飞行'}])),
+ batteryKWh:{label:'电池容量',unit:'kWh',min:5,max:250,step:5,domain:'车辆'},
  tireMu:{label:'路面摩擦系数',unit:'',min:.3,max:2.2,step:.05,domain:'车辆'},
  cornerStiffnessFront:{label:'前轮标称角刚度',unit:'N/rad',min:20000,max:150000,step:5000,domain:'车辆'},
  cornerStiffnessRear:{label:'后轮标称角刚度',unit:'N/rad',min:20000,max:150000,step:5000,domain:'车辆'},
@@ -26,7 +29,8 @@ export const RESEARCH_PARAMETERS={
  valveRiseTime:{label:'阀门开启时间常数',unit:'s',min:.005,max:.2,step:.005,domain:'飞行'},
  climbRateMps:{label:'E/Q 目标垂直速度',unit:'m/s',min:.5,max:14,step:.1,domain:'飞行'},
 };
-const enums={roadSurface:['dry','wet','split'],wingMode:['fixed','active'],supplyMode:['finite','bench'],gasModel:['adiabatic','isothermal'],nozzleModel:['isentropic','constant']};
+import {AIR_MODELS,validateTankModel} from './tank-state.js';
+const enums={roadSurface:['dry','wet','split'],wingMode:['fixed','active'],supplyMode:['finite','bench'],gasModel:AIR_MODELS,nozzleModel:['isentropic','constant']};
 export function validateResearchParams(params={}){
  // Scientific protocol defaults remain finite and reproducible even when the
  // interactive city defaults to continuous external supply. Explicit requests
@@ -41,7 +45,7 @@ export function validateResearchParams(params={}){
  }
  const inherited={springRate:[25000,200000],suspensionDamping:[1500,18000],suctionPressurePa:[0,25000],hoverHeight:[1,40],steeringAccelG:[.2,1.2],wingDeployment:[0,1],positionGain:[.2,8],velocityGain:[.3,8],altitudeGain:[.3,10],verticalDamping:[.5,10],attitudeResponse:[1,7],rollRateDegS:[15,360],pitchRateDegS:[5,120],yawRateDegS:[5,100],angularAccelerationDegS2:[20,720],verticalAccelerationMps2:[1,10]};
  for(const [key,value] of Object.entries(out))if(!RESEARCH_PARAMETERS[key]&&!enums[key]&&typeof value!=='boolean'&&value!==DEFAULT_PARAMS[key]){const limits=inherited[key];if(!limits||value<limits[0]||value>limits[1])throw Error('本版未开放该模型常数：'+key);}
- return out;
+ return validateTankModel(out);
 }
 export function normalizeResearchRequest(request={}){
  const kind=request.kind||'steer';if(!EXPERIMENTS[kind])throw Error('未知试验类型');

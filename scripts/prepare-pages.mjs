@@ -1,10 +1,9 @@
 import {readFileSync,existsSync,mkdirSync,writeFileSync,openSync,closeSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {resolve,posix} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {root,readPlan,copyTo,hash} from './recovery-publication.mjs';
+import {root,readPlan,copyTo,hash} from './publication.mjs';
 import assert from 'node:assert/strict';
 const {plan,verification}=readPlan(),out=resolve(root,'.pages-site');
-const development=plan.schema==='roadster.development-publication';
 assert(!existsSync(out),'Use a fresh output directory; existing output is preserved');
 const check=JSON.parse(readFileSync(resolve(root,'.runtime/publication-check.json'),'utf8'));
 assert.equal(check.integration.status,'passed');assert.equal(check.modelBuildId,plan.source.modelBuildId);
@@ -14,23 +13,74 @@ assert.equal(check.publication.planSha256,hash(JSON.stringify(plan,null,2)+'\n')
 mkdirSync(resolve(root,'.runtime'),{recursive:true});
 const git=args=>{const path=resolve(root,'.runtime/git-output.txt'),fd=openSync(path,'w');try{const p=spawnSync('git',args,{cwd:root,stdio:['ignore',fd,'inherit']});if(p.error)throw p.error;assert.equal(p.status,0,'Git inspection failed');}finally{closeSync(fd);}return readFileSync(path,'utf8').trim();};
 const commit=git(['rev-parse','HEAD']),tree=git(['rev-parse','HEAD^{tree}']);
-const blobs=new Map(git(['ls-tree','-r','-z','HEAD']).split('\0').filter(Boolean).map(row=>{const i=row.indexOf('\t');return[row.slice(i+1),row.slice(0,i).split(' ')[2]];}));
+const entries=new Map(git(['ls-tree','-r','-t','-z',commit]).split('\0').filter(Boolean).map(row=>{
+  const tab=row.indexOf('\t'),[,type,id]=row.slice(0,tab).split(' ');
+  return [row.slice(tab+1),{type,id}];
+}));
 import {createHash} from 'node:crypto';
-for(const e of [...plan.runtime,...plan.onlineEvidence]){const b=readFileSync(resolve(root,e.path));const sha=createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex');assert.equal(blobs.get(e.path),sha,'Not committed: '+e.path);}
-mkdirSync(out);
-for(const e of plan.runtime){
-  // The original candidate deployment metadata remains available verbatim.
-  // The site-root deployment.json is separately generated from actual HEAD.
-  if(e.path!=='dist/deployment.json')copyTo(out,e.path,e.path.slice(5));
-  if(/\.(js|html|css|md)$/.test(e.path)||e.path==='dist/deployment.json')copyTo(out,e.path);
+function committedBytes(path){
+  const b=readFileSync(resolve(root,path));
+  const id=createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex');
+  assert.equal(entries.get(path)?.id,id,'Not committed: '+path);
+  return b;
 }
-for(const e of plan.onlineEvidence)copyTo(out,e.path);
-const put=(p,v)=>writeFileSync(resolve(out,p),typeof v==='string'?v:JSON.stringify(v,null,2)+'\n');
+for(const e of [...plan.runtime,...plan.onlineEvidence])committedBytes(e.path);
+// Markdown links are case-sensitive on GitHub even on Windows checkouts.
+const documents=['AGENTS.md','README.md','README.en.md','THIRD-PARTY-NOTICES.md','dist/CREDITS.md',
+  ...plan.onlineEvidence.map(x=>x.path).filter(p=>p.endsWith('.md'))];
+for(const path of documents){
+  const markdown=committedBytes(path).toString('utf8');
+  for(const [,href] of markdown.matchAll(/\]\(([^()\s]+)\)/g)){
+    const local=href.split(/[?#]/)[0];
+    if(!local||/^[a-z]+:/i.test(local))continue;
+    const target=posix.join(posix.dirname(path),decodeURIComponent(local));
+    const match=entries.get(target.replace(/\/$/,''));
+    assert.ok(match&&(!target.endsWith('/')||match.type==='tree'),
+      'Missing document target '+target+' from '+path);
+  }
+}
+mkdirSync(out);
+for(const entry of plan.runtime)copyTo(out,entry,entry.path.slice(5));
+for(const entry of plan.onlineEvidence)copyTo(out,entry);
+const put=(file,value)=>writeFileSync(resolve(out,file),typeof value==='string'?value:JSON.stringify(value,null,2)+'\n');
+const release=plan.source.modelVersion.split('.').slice(0,2).join('.');
+const manifest={
+  schema:'roadster.release-evidence',version:2,publicationCommit:commit,publicationTree:tree,currentBuild:plan.source,
+  runtime:plan.runtime.map(e=>({...e,sitePath:e.path.slice(5)})),files:plan.onlineEvidence,
+  fileCount:plan.onlineEvidence.length,bytes:plan.onlineEvidence.reduce((total,e)=>total+e.bytes,0)
+};
 put('availability.json',plan);
-const version=plan.source.modelVersion.replace(/[^0-9A-Za-z.+-]/g,'');
-put('availability.html',development?`<!doctype html><meta charset="utf-8"><title>Roadster ${version} availability</title><h1>Roadster ${version}</h1><p>This release contains current source based on the recovered 3.19 release. Earlier reports keep their original versions and do not certify this build. Only the current release checks describe new validation.</p><p><a href="availability.json">Current file hashes and evidence availability</a> · <a href="publication/recovery-plan.json">Preserved 3.19 recovery manifest</a> · <a href="docs/release-${version.split('.').slice(0,2).join('.')}.md">Current release notes</a> · <a href="index.html">Drive</a></p>`:'<!doctype html><meta charset="utf-8"><title>3.19 recovery availability</title><h1>Roadster 3.19 recovered release</h1><p>Runtime bytes match the original 3.19 candidate. This is a recovery publication, not recovery of the complete original development history. Historical reports are unchanged; their unavailable evidence is explicitly listed.</p><p><a href="availability.json">File hashes and online / repository-only / unrecovered references</a> · <a href="docs/recovery-release-3.19.md">Recovery scope and limits</a> · <a href="index.html">Drive</a></p>');
-const manifest={schema:development?'roadster.development-evidence':'roadster.recovered-evidence',version:1,publicationCommit:commit,publicationTree:tree,originalDevelopment:plan.originalDevelopment??plan.source,currentBuild:plan.source,runtime:plan.runtime.map(e=>({...e,sitePath:e.path==='dist/deployment.json'?e.path:e.path.slice(5)})),files:plan.onlineEvidence,fileCount:plan.onlineEvidence.length,bytes:plan.onlineEvidence.reduce((s,e)=>s+e.bytes,0),historicalReferences:plan.historicalReferences,scope:'Only copied evidence is counted. Historical reports retain their original release scope. Unrecovered references have no online URL and no fabricated hash. Original candidate deployment metadata is at dist/deployment.json; root deployment.json is generated from actual HEAD. See availability.json.'};
+const project='https://github.com/Windscode/roadster-flight-lab';
+const docs=project+'/blob/'+commit+'/docs/';
+put('availability.html',`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Roadster ${release} · 构建与验收</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0d151e;color:#e8edf6;max-width:51rem;margin:9vh auto;padding:1.5rem;font:16px/1.65 system-ui}
+a{color:#88e5d7;text-underline-offset:4px}header{color:#ff905b;letter-spacing:.15em;font-size:.75rem}
+code{font-size:.85rem;color:#d3e1ea;overflow-wrap:anywhere}h1{margin:.3em 0 .9em;line-height:1.24}
+h2{font-size:1.07rem;margin:1.6em 0 .5em}dd{margin:0}dt,small{font-size:.83rem;color:#a9bdcd}
+li{margin:.55rem 0}ul{padding-left:1.3rem}section{padding:1rem 1.25rem;margin-top:1.5rem;border:1px solid #334251;background:#121e2a}
+dl{margin:0}dt+dd+dt{margin-top:.8rem}img{width:100%;display:block;margin:1.8em 0}
+</style>
+<header>ROADSTER　/　FLIGHT LAB</header>
+<h1>${plan.source.modelVersion}　构建与验收</h1>
+<p><a href="index.html">进入试验场</a>　<a href="${docs}release-${release}.md">版本说明</a>　<a href="${docs}validation.md">复现步骤</a>　<a href="${project}/blob/${commit}/README.en.md" lang="en">English</a></p>
+<section><dl>
+<dt>发布提交 · Git commit</dt><dd><a href="${project}/commit/${commit}"><code>${commit}</code></a></dd>
+<dt>运行时代码 · Runtime SHA-256</dt><dd><code>${plan.source.modelBuildId}</code></dd>
+<dt>素材清单 · Asset manifest SHA-256</dt><dd><code>${plan.source.assetManifestSha256}</code></dd>
+</dl></section>
+<h2>可复查的结果 · Evidence</h2>
+<ul><li><a href="release-validation.json">数值与集成检查</a></li>
+<li><a href="qa/science-${release}/index.json">独立实验与工况数据</a></li>
+<li><a href="qa/browser-${release}/acceptance.json">浏览器操作与实验记录</a></li>
+<li><a href="qa/browser-${release}/harbor-drive.json">持续驾驶与帧时间</a></li>
+<li><a href="evidence-manifest.json">部署清单与文件哈希</a></li>
+<li><a href="${plan.history}">1.4.0 与较早的存档</a></li></ul>
+<a href="./?view=photo&amp;district=garden&amp;weather=dusk&amp;shot=tail"><img loading="lazy" width="1600" style="aspect-ratio:16/9" alt="Vesper · Roadster 02" src="qa/browser-${release}/photo/garden.png"></a></html>`);
 put('evidence-manifest.json',manifest);
-put('deployment.json',{application:'roadster-flight-lab',modelVersion:plan.source.modelVersion,modelBuildId:plan.source.modelBuildId,sourceCommit:commit,sourceTree:tree,publicationCommit:commit,publicationTree:tree,originalDevelopment:plan.originalDevelopment??plan.source,evidenceManifest:{path:'evidence-manifest.json',sha256:hash(JSON.stringify(manifest,null,2)+'\n')},availability:{path:'availability.json',page:'availability.html'},recoveryPublication:!development});
 put('publication-check.json',check);
+put('deployment.json',{application:'roadster-flight-lab',...plan.source,sourceCommit:commit,sourceTree:tree,
+  publicationCommit:commit,publicationTree:tree,evidenceManifest:{path:'evidence-manifest.json',sha256:hash(JSON.stringify(manifest,null,2)+'\n')},
+  availability:{path:'availability.json',page:'availability.html'}});
 console.log(JSON.stringify({status:'ready',commit,tree,...verification}));

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import {SUN_DIRECTION} from './irradiance-math.js';
+import {SUN_DIRECTION} from './visual-presets.js';
 
 // A cube capture needs its own sunlight visibility. A viewing-camera CSM is
 // not a cube shadow map; turning all shadow receivers off loses street shade.
@@ -7,11 +7,18 @@ import {SUN_DIRECTION} from './irradiance-math.js';
 // It neither creates an extra scene light nor modifies the baked diffuse field.
 export function createLocalProbeSun(scene,renderer){
   const sun=new THREE.Vector3(...SUN_DIRECTION).normalize();
+  let depthMargin=260;
+  function setDirection(direction,margin=260){
+    if(!Array.isArray(direction)||direction.length!==3||!direction.every(Number.isFinite)||
+       direction[1]<=0||!Number.isFinite(margin)||margin<=0)return false;
+    sun.fromArray(direction).normalize();depthMargin=margin;
+    return true;
+  }
   const camera=new THREE.OrthographicCamera(-1,1,1,-1,.5,900);
   const depthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});
   depthMaterial.blending=THREE.NoBlending;
   const biasMatrix=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
-  const uniforms={probeSunActive:{value:0},probeSunDepth:{value:null},probeSunMatrix:{value:new THREE.Matrix4()},probeSunTexel:{value:new THREE.Vector2(1,1)}};
+  const uniforms={probeSunBias:{value:.00016},probeSunActive:{value:0},probeSunDepth:{value:null},probeSunMatrix:{value:new THREE.Matrix4()},probeSunTexel:{value:new THREE.Vector2(1,1)}};
   let target=null,candidates=[];
   const stats={mapSize:0,depthPasses:0,lastDrawCalls:0,lastTriangles:0,lastCpuMs:0,updatedThisFrame:false,
     maximumDepthPassesPerCapture:1,algorithm:'Local orthographic packed depth; 4 depth comparisons in cube capture only',
@@ -30,8 +37,10 @@ export function createLocalProbeSun(scene,renderer){
     stats.updatedThisFrame=false;if(!target)return false;
     // The light-axis margin includes towers that stand sunward of the probe,
     // rather than limiting blockers to its six face cameras' near surroundings.
-    const offset=range*1.75+260;
+    const offset=range*1.75+depthMargin;
     camera.far=2*offset+100;
+    // Keep the bias in metres even when the depth interval grows at sunset.
+    uniforms.probeSunBias.value=.00016*((2*(range*1.75+260)+100)/camera.far);
     camera.position.copy(origin).addScaledVector(sun,offset);camera.up.set(0,1,0);camera.lookAt(origin);
     camera.updateMatrixWorld(true);
     // CubeCamera.far is face depth, not a sphere radius. Fit all eight corners
@@ -94,13 +103,13 @@ export function createLocalProbeSun(scene,renderer){
       #endif
       probeSunWorld=(modelMatrix*probeSunPoint).xyz;
       #include <project_vertex>`);
-    shader.fragmentShader='uniform float probeSunActive;uniform sampler2D probeSunDepth;uniform mat4 probeSunMatrix;uniform vec2 probeSunTexel;varying vec3 probeSunWorld;\n'+shader.fragmentShader;
+    shader.fragmentShader='uniform float probeSunActive,probeSunBias;uniform sampler2D probeSunDepth;uniform mat4 probeSunMatrix;uniform vec2 probeSunTexel;varying vec3 probeSunWorld;\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',`#include <shadowmap_pars_fragment>
       float roadsterProbeSun(vec3 worldNormal){
         vec4 coordinate=probeSunMatrix*vec4(probeSunWorld+worldNormal*.055,1.);
         vec3 p=coordinate.xyz/coordinate.w;
         if(any(lessThan(p,vec3(0.)))||any(greaterThan(p,vec3(1.))))return 1.;
-        float depth=p.z-.00016;
+        float depth=p.z-probeSunBias;
         vec2 d=probeSunTexel*.65;
         float a=step(depth,unpackRGBAToDepth(texture2D(probeSunDepth,p.xy+vec2(-d.x,-d.y))));
         float b=step(depth,unpackRGBAToDepth(texture2D(probeSunDepth,p.xy+vec2(d.x,-d.y))));
@@ -128,7 +137,7 @@ export function createLocalProbeSun(scene,renderer){
       `+direct+'\n}\n'+lights.slice(end);
     shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lights);
   }
-  return{configure,refreshCasters,render,inject,uniforms,stats,
+  return{configure,setDirection,refreshCasters,render,inject,uniforms,stats,
     setActive(v){uniforms.probeSunActive.value=v&&target?1:0;},
     beginFrame(){stats.updatedThisFrame=false;},
     dispose(){target?.dispose();depthMaterial.dispose();}}

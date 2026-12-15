@@ -1,0 +1,127 @@
+.city-flight-panel{margin-top:22px;padding-top:18px;border-top:1px solid #63797466}
+.city-flight-panel p{line-height:1.65}
+.city-flight-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;font-size:11px}
+.city-flight-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.city-flight-panel [data-cf="persistence"]{color:#f2c48a;border-left:3px solid #caa16b;padding:8px}
+.city-flight-panel select{max-width:100%}
+.city-flight-panel input[type=file]{max-width:180px;display:block}
+.city-flight-status{position:absolute;right:22px;top:104px;max-width:330px;padding:13px 16px;border:1px solid #9ccbbb66;border-radius:8px;background:#102323e8;color:#dfefdf;z-index:24;font-size:12px;pointer-events:auto}
+.city-flight-status p{margin:6px 0;line-height:1.6}
+.city-flight-status button{font-size:11px;padding:5px 8px}
+.city-flight-status[hidden]{display:none}
+@media(max-width:700px){.city-flight-status{right:10px;top:86px;max-width:230px;padding:9px;font-size:11px}
+}
+';style.textContent+='.cf-learning{border-left:2px solid #80b7aa;padding:0 0 0 12px}
+.cf-learning table,.city-review-deck table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cf-learning td,.cf-learning th,.city-review-deck td,.city-review-deck th{padding:4px 6px;text-align:left;border-bottom:1px solid #91b4ad22;font-size:11px}
+.cf-breach{color:#f1b091}
+.cf-sequence{font-size:11px;color:#aec5bf}
+.city-review-deck{position:fixed;left:20px;bottom:20px;width:min(420px,calc(100vw - 40px));max-height:67vh;overflow:auto;padding:14px;background:#101f26f5;color:#dfefea;border:1px solid #729eab77;border-radius:10px;z-index:45;pointer-events:auto;font-size:12px;box-shadow:0 18px 45px #0006}
+.city-review-deck[hidden],.city-practice-ready[hidden]{display:none}
+.city-practice-ready{position:fixed;left:20px;bottom:20px;width:min(380px,calc(100vw - 40px));background:#12272cf5;border:1px solid #91c6b677;border-radius:10px;padding:14px;color:#e0f0e9;z-index:46;font-size:13px;pointer-events:auto}
+.city-practice-ready p{line-height:1.5}
+.city-review-deck header{display:flex;justify-content:space-between;gap:10px}
+.city-review-deck p{margin:5px 0;line-height:1.45}
+.city-review-deck select,.city-review-deck input[type=range]{width:100%}
+.city-review-deck canvas{width:100%;height:auto}
+.city-review-deck button{padding:6px 8px;font-size:11px}
+.city-review-deck details{margin:7px 0}
+.cf-motion{font-variant-numeric:tabular-nums;color:#bde8dc}
+@media(max-width:700px){.city-review-deck{left:10px;bottom:10px;width:calc(100vw - 20px);max-height:55vh}
+}
+
+
+/* A portable readout shared by formal attempts and isolated practice. */
+#app .city-flight-status,#app .city-practice-ready,#app .city-review-deck{
+  --arc:#6ee6dc;color:#edf6fc;background:#0a131ef5;border:1px solid #415468;
+  border-radius:7px;box-shadow:0 9px 26px #0003;line-height:1.48;
+  font-size:13px;font-variant-numeric:tabular-nums;pointer-events:auto
+}
+#app .city-flight-status{padding:13px 15px;border-left:2px solid var(--arc)}
+#app .city-flight-status[data-phase=takeoff]{--arc:#ffad58}
+#app .city-flight-status:is([data-phase=failed],[data-phase=timeout]){--arc:#ff9572}
+#app .city-flight-status:is([data-phase=landing],[data-phase=completed]){--arc:#8de9ad}
+#app .city-flight-status :is(.cf-top,.cf-line,footer){display:flex;justify-content:space-between;align-items:center;gap:7px}
+#app .city-flight-status .cf-top{font:600 12px/1.5 Consolas,monospace;color:var(--arc);letter-spacing:.06em}
+#app .city-flight-status time{color:#c5d6e5}
+.cf-track{display:grid;gap:4px;grid-template-columns:repeat(4,1fr);margin:7px 0 10px}
+.cf-track i{height:3px;background:#374654}
+.cf-track .passed{background:var(--arc)}
+#app .city-flight-status .cf-line{font-size:15px}
+#app .cf-line b{font:600 19px/1.4 Consolas,monospace;color:var(--arc);white-space:nowrap}
+#app .city-flight-status p{margin:3px 0;color:var(--arc);text-wrap:pretty;white-space:pre-line}
+#app .city-flight-status .cf-speed{margin-top:5px}
+#app .city-flight-status :is(.cf-speed,.cf-supply){font-size:12px;color:#bcd0e0}
+#app .city-flight-status footer{margin-top:10px}
+#app :is(.city-flight-status,.city-practice-ready,.city-review-deck) button{
+  background:#192a39;border:1px solid #365065;border-radius:4px;padding:6px 9px;
+  color:#dfeefa;font-size:12px;font-weight:500;cursor:pointer
+}
+#app :is(.city-flight-status,.city-practice-ready,.city-review-deck) button:hover{background:#274256;border-color:#74e3da}
+#app :is(.city-flight-status,.city-practice-ready,.city-review-deck) :is([data-cf-action=review],[data-cf-action=review-exact],[data-cf-action=start]){background:#72e0d6;color:#082728;border-color:transparent;font-weight:650}
+#app .city-review-deck{padding:17px;width:min(472px,calc(100vw - 40px));bottom:26px;left:26px;scrollbar-width:thin}
+#app .city-review-deck header{font-size:14px;align-items:baseline}
+#app .city-review-deck header span{font:600 14px/1.4 Consolas,monospace;color:var(--arc)}
+#app .city-review-deck p.field-help{color:#a9bbce;font-size:12px;line-height:1.55}
+#app .city-review-deck .city-flight-actions{gap:6px;margin:10px 0}
+#app .city-review-deck .city-flight-actions button{flex:auto;padding-inline:6px}
+#app .city-review-deck .city-flight-actions:last-child{margin:16px 0 0}
+#app .city-review-deck select{background:#182939;border-color:#34495b;color:#e5f3fa;height:37px;border-radius:4px;font-size:13px;padding:6px}
+#app .city-review-deck input{accent-color:#71ded6;margin:10px 0}
+#app .city-review-deck .cf-motion{color:var(--arc)}
+#app .city-review-deck details{margin-top:12px;color:#b8cde1}
+#app .city-review-deck summary{cursor:pointer}
+#app:has(.city-review-deck:not([hidden])) :is(.map-block,.operation-hud,#drive-pause-hint,.city-flight-status,#status-banner,#toast,.game-tools,#touch-controls,.drive-hint,#hud-land-hint){display:none!important}
+@media(max-width:780px){
+  #app .city-review-deck{width:calc(100vw - 20px);bottom:10px;left:10px;padding:12px;max-height:52dvh}
+  #app .city-flight-status{padding:9px 11px}
+  #app .city-flight-status .cf-line{font-size:13px}
+  #app .city-flight-status .cf-speed{display:none}
+}
+@media(max-height:620px){
+  #app .city-review-deck{max-height:calc(100dvh - 86px);max-width:52vw;bottom:8px;left:8px}
+}
+
+#app .city-review-deck .review-player{display:flex;align-items:center;gap:10px}
+#app .city-review-deck .review-player button{flex:0 0 auto;background:#72e0d6;color:#09212b;font-weight:600;min-width:92px}
+#app .city-review-deck .review-player select{width:72px;height:32px}
+#app .city-review-deck .review-player span{font:600 12px/1.4 Consolas,"Microsoft YaHei UI",sans-serif;color:var(--arc);margin-left:auto}
+@media(max-width:680px){
+ #app .city-review-deck .review-player{gap:6px}
+ #app .city-review-deck .review-player span{font-size:11px}
+ #app .city-review-deck .review-player button{min-width:80px}
+}
+
+
+#app:has(.city-review-deck:not([hidden])) .driver-hud{justify-content:flex-end}
+#app:has(.city-review-deck:not([hidden])) :is(.vertical-response-card,.render-stat-chip,.control-capture-chip){display:none!important}
+@media(max-width:810px){
+ #app:has(.city-review-deck:not([hidden])) .driver-hud{display:none}
+ #app .city-review-deck{width:calc(100vw - 20px);bottom:10px;left:10px;padding:12px;max-height:52dvh}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #app .city-review-deck{max-height:calc(100dvh - 20px);width:min(375px,48vw);max-width:none}
+}
+
+#app .city-practice-ready{max-height:calc(100dvh - 40px);overflow:auto;overscroll-behavior:contain}
+#app .city-practice-ready p{margin:8px 0}
+#app .city-practice-ready .cf-lesson{white-space:pre-line;line-height:1.7;color:#89f2e6;font-weight:500}
+#app .city-practice-ready label{display:flex;align-items:center;justify-content:space-between;margin:10px 0}
+#app .city-practice-ready select{border-radius:5px;background:#182c3c;border:1px solid #567683;color:#fff;padding:5px 15px}
+#app .city-flight-status footer{flex-wrap:wrap}
+#app .city-flight-status footer button{padding-inline:9px}
+@media(max-width:680px){
+ #app .city-practice-ready{bottom:10px;left:10px;width:calc(100vw - 20px);max-height:70dvh}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #app .city-practice-ready{max-height:calc(100dvh - 20px);bottom:10px;left:10px;font-size:12px}
+}
+#app .city-practice-ready label span{white-space:nowrap}
+#app .city-practice-ready label select{width:110px}
+#app:has(.city-practice-ready:not([hidden])) :is(.game-tools,.render-stat-chip,.operation-stack,.vertical-response-card,.map-block,#drive-pause-hint,#touch-controls,.drive-hint){display:none!important}
+#app:has(.city-practice-ready:not([hidden])) .driver-hud{justify-content:flex-end}
+#app .city-flight-status .cf-speed:empty{display:none}
+body[data-learning-session=practice] .game-tools :is(#context-switch,[data-research-console]){display:none}
+@media(max-width:800px),(max-height:520px) and (orientation:landscape){
+ #app:has(.city-practice-ready:not([hidden])) .driver-hud{display:none}
+}

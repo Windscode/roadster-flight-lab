@@ -123,9 +123,12 @@ check('Late X/U landing, airborne recovery and explicit L collisions preserve ph
   for(const [name,height]of [['roll',.62],['roll',4],['pitch',.62],['pitch',4],['land',4]]){
     const s=flatDynamics(RoadsterSim,{height}),expectedPhase=name==='land'?'descent':height<1?'land':'recover';
     assert.notEqual(s.startManeuver(name),false);
-    let added=null,transition=null;
+    let added=null,transition=null,consecutiveHullS=0,peakHullS=0,previousHullS=0;
     const controller=s._controller;
     s._controller=function(dt,input){
+      previousHullS=consecutiveHullS;
+      consecutiveHullS=this.getContactDiagnostics().some(c=>c.vehicleShape<4)?consecutiveHullS+dt:0;
+      peakHullS=Math.max(peakHullS,consecutiveHullS);
       const before={phase:this._maneuver?.phase,time:this._maneuver?.time,reason:this._maneuver?.abortReason};
       const output=controller.call(this,dt,input);
       if(!before.reason&&this._maneuver?.abortReason){
@@ -145,23 +148,64 @@ check('Late X/U landing, airborne recovery and explicit L collisions preserve ph
     s._controller=controller;
     assert.ok(added&&result.microHullContacts>0&&result.firstAbort&&transition);
     assert.equal(transition.before.phase,expectedPhase);
-    assert.equal(result.completion?.feedback.state,height<1||name==='land'?'aborted-landed':'aborted-recovered');
-    assert.equal(result.completion.feedback.aborted,true);assert.match(result.completion.feedback.reason,/着陆中车身碰撞|回稳中车身碰撞/);
+    // The broad shelf inserted into the roll landing blocks the cabin.
+    // A ceiling above the airborne start precludes a return to that height,
+    // so a surviving brief impact transitions to wheel-supported recovery.
+    const obstructed=name==='roll'&&height<1;
+    assert.equal(result.completion?.feedback.state,obstructed?'aborted-obstructed':'aborted-landed');
+    assert.equal(result.completion.feedback.aborted,true);
+    assert.equal(result.final.mode,'drive');
+    assert.equal(result.postMaxCommand,0);
+    assert.match(result.firstAbort.reason,/着陆中车身碰撞|回稳中车身碰撞/);
+    if(obstructed){
+      assert.ok(previousHullS<.5-1e-12&&consecutiveHullS>=.5-1e-12&&consecutiveHullS<.5+DT);
+      assert.equal(result.completion.feedback.reason,'sustained-hull-contact');
+    } else {
+      assert.ok(peakHullS<.5);
+      assert.equal(result.final.contacts,4);
+      assert.equal(result.completion.feedback.reason,result.firstAbort.reason);
+    }
     assert.ok(result.peakForceRatio<=1+1e-9);assert.ok(Math.abs(result.final.energyBalanceErrorJ)<.02);
-    cases.push({id:'late-hull-contact',name,initialHeightM:height,added,transition,...result});
+    cases.push({id:'late-hull-contact',name,initialHeightM:height,added,transition,peakHullS,...result});
   }
 });
 
-check('Conservative late-corridor refusals stay explicit and retain measured collision-free counterexamples',()=>{
+check('A moving obstruction that clears after a short airborne contact permits physical recovery',()=>{
+  for(const name of ['roll','pitch']){
+    const s=flatDynamics(RoadsterSim,{height:12});
+    assert.equal(s.startManeuver(name),true);
+    let obstacle=null,cleared=false;
+    const result=run(s,{seconds:15,input:{},beforeStep:sim=>{
+      if(!obstacle&&sim._maneuver?.phase==='recover'){
+        // A 1 mm nominal graze of the roof of the cabin (0.63 m + half-beam 0.15 m).
+        obstacle=roof(sim,{forward:0,height:sim.body.position.y+.779,width:20,length:16});
+      }
+      if(obstacle&&!cleared&&sim._maneuver?.abortReason){
+        sim.world.removeBody(obstacle);cleared=true;
+      }
+    }});
+    assert.ok(cleared&&result.firstHull&&result.firstAbort);
+    assert.equal(result.completion?.feedback.state,'aborted-recovered');
+    assert.equal(result.completion.feedback.reason,result.firstAbort.reason);
+    assert.equal(result.final.contacts,0);assert.equal(result.final.mode,'hover');
+    assert.ok(Math.abs(s.body.position.y-12)<.25&&result.peakForceRatio<=1+1e-9);
+    cases.push({id:'brief-airborne-contact',name,...result});
+  }
+});
+
+check('The old peak estimate refuses late roofs that the timed prediction safely clears',()=>{
   for(const forward of [30,35,40,45]){
-    const blocked=fixture();roof(blocked,{forward});assert.equal(blocked.startManeuver('roll'),false);
-    assert.match(blocked.status,/保守净空估计/);
-    const s=fixture();assert.equal(s.startManeuver('roll'),true);const b=roof(s,{forward});
+    const s=fixture(),b=roof(s,{forward});
+    const before=physical(s);
+    const legacy=sampleManeuverHeadroom(s,{rangeM:12,horizonS:5});
+    assert.equal(legacy.blocked,true);assert.equal(legacy.objectId,'maneuver-test-roof');
+    assert.equal(physical(s),before);
+    assert.equal(s.startManeuver('roll'),true);
+    assert.equal(s._maneuver.preflight.headroom.envelope.active,true);
     const result=run(s,{seconds:12,postSeconds:5,obstacle:b});
     assert.equal(result.microHullContacts,0);assert.equal(result.completion?.feedback.state,'completed');
     assert.equal(result.postMinContacts,4);assert.equal(result.postMaxCommand,0);
-    cases.push({id:'conservative-false-refusal',forwardM:forward,refusal:blocked.status,...result,
-      limitation:'The corridor applies one peak-height envelope through the recovery reserve. These measured late roofs are refused even though the actual vehicle has already descended enough to pass. No collision is claimed or thrust/grip inflated to hide this conservative limit.'});
+    cases.push({id:'late-roof',forwardM:forward,legacy,...result});
   }
 });
 
@@ -174,7 +218,7 @@ check('U uses the same heading-aligned corridor without changing its pitch profi
   cases.push({id:'pitch-shared-corridor',...result});
 });
 
-const sources=['dist/physics-kernel-319.js','dist/pitch-maneuver.js','dist/maneuver-clearance.js'];
+const sources=['dist/physics-kernel-319.js','dist/pitch-maneuver.js','dist/maneuver-clearance.js','dist/maneuver-envelope.js'];
 const sourceHashes=Object.fromEntries(sources.map(p=>[p,createHash('sha256').update(readFileSync(p)).digest('hex')]));
 mkdirSync('qa',{recursive:true});
 writeFileSync(`qa/maneuver-clearance-${REPORT_VERSION}.json`,JSON.stringify({schema:'roadster-maneuver-clearance-323',createdAt:new Date().toISOString(),modelBuildId:MODEL_BUILD_ID,status:'passed',checks,cases,sourceHashes,

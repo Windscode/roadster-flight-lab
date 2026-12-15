@@ -5,7 +5,9 @@ import {MODEL_VERSION} from '../dist/vehicle-models.js';
 import {Vec3} from '../dist/vendor/cannon-es.js';
 import * as THREE from '../dist/vendor/three.module.js';
 import {ColdGasExhaust,plumeOutlets} from '../dist/exhaust.js';
-import {telemetryRow,TELEMETRY_COLUMNS,telemetryCSV} from '../dist/telemetry.js';
+import {ExperimentRecorder,experimentCSV} from '../dist/experiment-records.js';
+import {buildTape} from '../dist/review-solver.js';
+import {alignmentCSV,compareClocks} from '../dist/review-tape.js';
 
 const results=[];
 let rotationReport;
@@ -69,7 +71,10 @@ test('Rotational midpoint integration shows second-order step-size convergence',
   const fineError=fine.omega.vsub(reference.omega).length();
   assert.ok(mediumError<coarseError*.30,'halving timestep must reduce rotation error by approximately four');
   assert.ok(fineError<mediumError*.30,'further halving must preserve second-order convergence');
-  assert.ok(medium.energyError<coarse.energyError*.30);assert.ok(fine.energyError<medium.energyError*.30);
+  // The implicit momentum midpoint preserves torque-free energy to roundoff.
+  // Check its peak drift directly. Only the rotation truncation error above
+  // should still fall fourfold under timestep refinement.
+  for(const run of [coarse,medium,fine])assert.ok(run.maxEnergyError<1e-10);
 });
 
 test('10 s ground rest: four contacts, no translation or rotational drift',()=>{
@@ -232,7 +237,7 @@ test('Twenty-Hz telemetry is uniform at 30, 60 and 144 display frames per second
 });
 
 test('Power exhaustion removes motor, fan and jet authority even with an external gas supply',()=>{
-  const s=new RoadsterSim({batteryKWh:1e-6,supplyMode:'bench'});s.reset('hover');s.setSuction(true);const t=run(s,.65,{throttle:1,lift:1,boost:true});
+  const s=new RoadsterSim({supplyMode:'bench'});s.reset('hover');s.prepareEnergy(1e-6);s.setSuction(true);const t=run(s,.65,{throttle:1,lift:1,boost:true});
   assert.equal(t.energyKWh,0);assert.equal(t.thrustN,0);assert.ok(t.suctionN<1);assert.ok(t.verticalSpeed<-5);
 });
 
@@ -243,9 +248,24 @@ test('A slow altitude integral rejects a constant unmodelled vertical load witho
 });
 
 test('CSV schema contains quaternion, gas temperature and both nozzle command and delivered force',()=>{
-  const s=new RoadsterSim();s.reset('hover');run(s,.2);const row=telemetryRow(s.telemetry());
-  assert.equal(row.length,TELEMETRY_COLUMNS.length);assert.ok(TELEMETRY_COLUMNS.includes('qw'));assert.ok(TELEMETRY_COLUMNS.includes('gas_temperature_K'));assert.ok(TELEMETRY_COLUMNS.includes('lift-FL_command_N'));
-  const csv=telemetryCSV([row],{params:s.params,events:[{type:'test'}],date:'test'});assert.ok(csv.includes('Initial parameters'));assert.equal(csv.split('\r\n').at(-1).split(',').length,row.length);
+  const s=new RoadsterSim();s.reset('hover');
+  const rec=new ExperimentRecorder({getSim:()=>s});rec.start();
+  for(let k=0;k<24;k++){
+    rec.beforeStep({});const t=s.advanceFixed({},1/120);rec.afterStep(t,t.driverInput);
+  }
+  const record=rec.finish(),t=s.telemetry(),tape=buildTape(record);
+  assert.equal(tape.verdict.status,'matched');
+  const samples=experimentCSV(record);
+  assert.ok(samples.includes(record.identity.modelBuildId)&&samples.includes('tankTemperatureK'));
+  assert.equal(record.initialSnapshot.physical.params.tankLitres,s.params.tankLitres);
+  const csv=alignmentCSV([tape],compareClocks([tape]),['qw','temperature','j1','cmd_lift-FL','valve_lift-FL'],1,24);
+  const [header,...data]=csv.trim().split('\r\n').map(r=>r.split(','));
+  assert.deepEqual(header.slice(3),['A_qw','A_temperature [K]','A_delivered_lift-FL [kN]','A_cmd_lift-FL [kN]','A_valve_lift-FL [kN]']);
+  assert.equal(data.length,24);
+  assert.ok(data.every(row=>row.length===header.length));
+  const jet=t.nozzles.find(n=>n.id==='lift-FL');
+  const expected=[t.quaternion.w,t.gasTemperatureK,jet.force/1000,jet.command/1000,jet.valveEndN/1000];
+  data.at(-1).slice(3).forEach((v,i)=>assert.equal(+v,Math.fround(expected[i])));
 });
 
 test('World-space exhaust preserves force sign and does not attach old gas to a moving vehicle',()=>{
@@ -268,11 +288,11 @@ test('Mist emission count is frame-rate independent and rear outlets share one a
 
 console.table(results);
 console.log(`${results.length} meaningful physics acceptance checks passed.`);
-if(process.argv.includes('--report'))writeFileSync(new URL('../dist/validation.json',import.meta.url),JSON.stringify({
+if(process.argv.includes('--report'))writeFileSync(new URL('../qa/physics-local.json',import.meta.url),JSON.stringify({
   generatedAt:new Date().toISOString(),model:'Roadster Flight Lab '+MODEL_VERSION,scope:'软件内部动力学验收，不代表Tesla真实车辆标定',
   physics:{status:'passed',fixedStepHz:120,total:results.length,checks:results},
   independentRotationCheck:rotationReport,
-  browserVisualQA:{status:'not_performed',modelVersion:MODEL_VERSION,reason:'This version has numerical, geometric, static integration and offline shader checks; no current browser, GPU frame-time or visual acceptance has been performed.',historicalReports:['qa/browser.json','qa/city-3.4-browser-assets.json'],historyScope:'Retained older-version records are not evidence of current-version browser acceptance.'},
+  browserVisualQA:{status:'outside_scope'},
   realVehicleValidation:{status:'not_performed',reason:'OEM calibration and vehicle test data are not available'}
 },null,2)+'\n');
 

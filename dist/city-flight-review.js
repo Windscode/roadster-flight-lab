@@ -52,7 +52,7 @@ export function reviewTelemetry(t,step){
  return{step,timeS:step/120,simTime:t.simTime,position:copy(t.position??{}),velocity:copy(v),quaternion:copy(t.quaternion??{}),speedMps:speed,heightM:t.position?.y??null,verticalSpeedMps:v.y??null,headingDeg:heading,velocityHeadingDeg:Math.hypot(v.x??0,v.z??0)>.05?((Math.atan2(v.x,v.z)*180/Math.PI)%360+360)%360:null,rollDeg:t.rollDeg??null,pitchDeg:t.pitchDeg??null,
   contactCount:t.contactCount??0,wheels:(t.wheelStates??[]).map(w=>({id:w.id,contact:!!w.contact,normalLoadN:finite(w.normalLoadN),surfaceId:w.surfaceId??w.contactObjectId??null,surfaceMaterial:w.surfaceMaterial??null,mu:finite(w.surfaceMu),slipPowerW:finite(w.slipPowerW)})),
   owner:ownership.owner??null,positionPolicy:ownership.positionPolicy??null,positionTarget:copy(ownership.positionTarget??null),heightTarget:finite(ownership.heightTarget),requestedWrench:copy(ownership.requestedWrench??t.desiredWrench??[]),commandForceN:finite(ownership.commandForceN),actualForceN:finite(ownership.actualForceN??t.thrustN),valveResidualOnly:!!ownership.valveResidualOnly,
-  nozzles:(t.nozzles??[]).map(n=>({id:n.id,commandN:finite(n.command),actualN:finite(n.force)})),gasMassKg:finite(t.gasMass),pressureBar:finite(t.pressureBar),contactEvent:copy(t.contactFeedback?.lastEvent??null),mode:t.mode??null};
+  nozzles:(t.nozzles??[]).map(n=>({id:n.id,commandN:finite(n.command),actualN:finite(n.force)})),gasMassKg:finite(t.gasMass),usableGasKg:finite(t.usableGasKg),pressureBar:finite(t.pressureBar),contactEvent:copy(t.contactFeedback?.lastEvent??null),mode:t.mode??null};
 }
 
 export function storedReviewSample(record,step){
@@ -67,14 +67,37 @@ export class CityFlightReview{
  constructor(record,{createSim,yieldEvery=240,yieldTask=()=>new Promise(resolve=>setTimeout(resolve,0))}={}){
   if(typeof createSim!=='function')throw Error('Review requires an isolated simulator factory');this.record=record;this.createSim=createSim;this.yieldEvery=yieldEvery;this.yieldTask=yieldTask;this.eligibility=replayEligibility(record.liveExperiment);this.sim=null;this.playback=null;this.generation=0;this.busy=false;this.state=null;
  }
+ consumeStep(){
+  const input=this.playback.nextInput();
+  if(this.playback.finished)return;
+  const t=this.sim.advanceFixed(input,1/120);
+  this.playback.afterStep(t);
+  if(t.fault)throw Error('Review solver failed: '+t.fault);
+ }
+ capture(step){
+  this.state={mode:'isolated-exact-review',exact:true,interpolated:false,requestedStep:step,
+    displayedStep:this.playback.step,sample:reviewTelemetry(this.sim.telemetry(),this.playback.step),
+    sourceId:this.record.id,identity:copy(this.record.identity),complete:this.playback.finished,
+    reproduction:this.playback.finished?this.playback.reproduction():null};
+  return this.state;
+ }
+ // Forward-only and bounded per animation frame. Seek handles rewinds, long
+ // jumps and read-only historical samples. A pause never consumes an input.
+ advance(count){
+  if(this.busy||!this.eligibility.exact||!this.playback||this.playback.finished)return this.state;
+  if(!Number.isInteger(count)||count<0||count>12)throw RangeError('Invalid review step count');
+  const target=Math.min(this.record.stepCount,this.playback.step+count);
+  while(this.playback.step<target&&!this.playback.finished)this.consumeStep();
+  return this.capture(target);
+ }
  async seekStep(requestedStep){
   const step=clamp(Math.round(requestedStep),0,this.record.stepCount),generation=++this.generation;
   if(!this.eligibility.exact){this.state={...storedReviewSample(this.record,step),mode:'historical-read-only',eligibility:this.eligibility};return this.state;}
   this.busy=true;
   try{
    if(!this.playback||step<this.playback.step){this.sim=this.createSim(copy(this.record.liveExperiment.initialSnapshot.physical));this.playback=new ExperimentPlayback(this.record.liveExperiment,{sim:this.sim});}
-   while(this.playback.step<step&&!this.playback.finished){const input=this.playback.nextInput();if(this.playback.finished)break;const t=this.sim.advanceFixed(input,1/120);this.playback.afterStep(t);if(t.fault)throw Error('Review solver failed: '+t.fault);if(this.yieldEvery&&this.playback.step%this.yieldEvery===0){await this.yieldTask();if(generation!==this.generation)return{cancelled:true};}}
-   this.state={mode:'isolated-exact-review',exact:true,interpolated:false,requestedStep:step,displayedStep:this.playback.step,sample:reviewTelemetry(this.sim.telemetry(),this.playback.step),sourceId:this.record.id,identity:copy(this.record.identity),complete:this.playback.finished,reproduction:this.playback.finished?this.playback.reproduction():null};return this.state;
+   while(this.playback.step<step&&!this.playback.finished){this.consumeStep();if(this.yieldEvery&&this.playback.step%this.yieldEvery===0){await this.yieldTask();if(generation!==this.generation)return{cancelled:true};}}
+   return this.capture(step);
   }finally{if(generation===this.generation)this.busy=false;}
  }
  cancel(){this.generation++;this.busy=false;}

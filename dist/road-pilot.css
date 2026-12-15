@@ -1,0 +1,100 @@
+/* Compact experiment inside the existing road drawer. */
+#map-drawer .road-pilot {
+  margin:14px 0; border:1px solid #49717c; border-radius:6px;
+  background:#10222f; color:#eaf5fc; font-size:13px;
+  font-variant-numeric:tabular-nums;
+}
+#map-drawer .road-pilot summary {padding:11px 14px; font-size:14px; font-weight:650; color:#91e1d4}
+#map-drawer .road-pilot summary::marker {color:#8ed1c7}
+.road-pilot .pilot-body {padding:0 14px 14px}
+#map-drawer .road-pilot p {margin:0 0 10px; color:#ccdce5}
+.road-pilot :is([data-pilot=presets],.pilot-actions) {display:flex; flex-wrap:wrap; gap:6px}
+.road-pilot [data-pilot=controls] {display:grid; grid-template-columns:1fr 1fr; gap:2px 22px; margin-top:14px}
+.road-pilot [data-pilot=controls] label {
+  display:grid; grid-template-columns:auto 1fr; align-items:center; gap:0 6px; min-width:0;
+}
+.road-pilot output {text-align:right; color:#a7ede6; font-weight:600}
+.road-pilot input {grid-column:1/-1; display:block; margin:0; width:100%; height:32px}
+.road-pilot .pilot-actions {margin-top:10px}
+#map-drawer .road-pilot button[aria-pressed=true] {background:#24494a; border-color:#83d5c5}
+#map-drawer .road-pilot button[data-pilot=run]:enabled {background:#96dfd3; color:#0d2631; font-weight:650}
+#map-drawer .road-pilot button[data-pilot=run]:enabled:hover {background:#baf0e8}
+.road-pilot small {display:block; color:#bdd2df; font-size:12px; line-height:1.5}
+.road-pilot [data-pilot=notice]:not(:empty) {margin-top:7px; color:#ffc092}
+.road-pilot [data-pilot=result] {margin-top:12px; padding-top:12px; border-top:1px solid #43606e}
+.road-pilot [data-pilot=result] strong {font-size:15px; color:#f4f9ff}
+.road-pilot [data-pilot=result] small {margin-top:3px}
+.road-pilot .pilot-grid {display:flex; flex-wrap:wrap; gap:10px 24px; margin:8px 0 10px; align-items:center}
+.road-pilot table {flex:1 1 260px; max-width:500px; color:#e2ecf2; border-collapse:collapse; font-size:12px; text-align:right}
+.road-pilot :is(th,td) {padding:2px 0 2px 4px; border-bottom:1px solid #3c536486; font-weight:400}
+.road-pilot th {text-align:left; color:#b9d2e0; padding-left:0}
+.road-pilot thead th {font-weight:600}
+.road-pilot thead th:not(:first-child) {text-align:right}
+.road-pilot td:nth-child(2) {color:#98e4d8}
+.road-pilot figure {margin:0 auto; text-align:center; width:172px; max-width:100%; font-size:11px; color:#c7d9e5}
+.road-pilot figure svg {display:block; width:146px; max-width:100%; margin:auto; border-radius:4px; background:#0b1a25}
+.road-pilot figcaption {margin-top:4px; line-height:1.4}
+.route-experience[data-pilot-running] :is(.route-actions,[data-route=status]) {display:none}
+.route-experience[data-pilot-running] .route-setup {opacity:.6}
+.road-pilot-hud {padding:8px 12px; color:#edf6ff; font-size:13px; line-height:1.55; font-variant-numeric:tabular-nums;
+  flex:0 0 auto; pointer-events:auto; border:1px solid var(--hair); border-left:2px solid #9ae2d5;
+  background:var(--glass); border-radius:6px}
+.road-pilot-hud[hidden] {display:none!important}
+.road-pilot-hud div {display:flex; gap:6px; align-items:center; justify-content:space-between}
+.road-pilot-hud b {color:#9de8de}
+.road-pilot-hud button {border:1px solid #7ca3ba; background:#213d50; color:#edf6ff;
+  border-radius:4px; padding:6px 9px; font-size:12px; white-space:nowrap}
+.road-pilot-hud button:hover {background:#345675}
+.road-pilot-hud small {display:block; color:#c8dbe4; font-size:12px}
+@media (max-width:720px) {
+  .road-pilot-hud {padding:7px 10px; font-size:12px}
+  .road-pilot-hud button {padding:8px 10px}
+  .road-pilot .pilot-body {padding:0 10px 12px}
+  #map-drawer .road-pilot button {font-size:12px; padding:9px 8px}
+}
+@media (max-width:510px) {
+  .road-pilot [data-pilot=controls] {grid-template-columns:1fr; gap:1px}
+  .road-pilot input {height:29px}
+  .road-pilot-hud {padding:6px 8px; font-size:11px}
+  .road-pilot-hud small {font-size:11px}
+  .road-pilot-hud button {font-size:11px; padding:7px 8px}
+}
+@media (max-width:370px) {
+  .road-pilot table {font-size:11px}
+  .road-pilot .pilot-grid {gap:8px}
+}
+
+/* Preserve direct wheel/brake taps. The HUD provides the same recording stop
+   and review actions while the pilot owns this one automatic session. */
+.road-pilot-hud :is([data-pilot=record],[data-air=record]) {display:none}
+@media (max-width:720px), (pointer:coarse) {
+  body:has(.road-pilot-hud:not([hidden]) :is([data-pilot=record],[data-air=record]):not([hidden])) .rc-running-chip:not([data-receipt=true]) {
+    display:none;
+  }
+  .road-pilot-hud :is([data-pilot=record],[data-air=record]):not([hidden]) {
+    display:block; margin-top:5px; width:100%; background:#162735; color:#efeedf;
+    font-variant-numeric:tabular-nums; border-color:#586f7a;
+  }
+  .road-pilot-hud :is([data-pilot=record],[data-air=record])::before {content:""; display:inline-block;
+    width:7px; height:7px; background:#ff8b67; margin:0 6px 1px 0}
+}
+
+@media (max-width:720px), (pointer:coarse) and (max-height:560px) {
+  .road-pilot-hud :is([data-pilot=record],[data-air=record]):not([hidden]) {
+    position:fixed; top:7px; left:10px; margin:0; width:min(202px,calc(100vw - 114px));
+    min-height:40px; font-size:12px;
+  }
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:560px) {
+  #app .operation-stack:has(.road-pilot-hud:not([hidden])) {
+    width:min(334px,52vw); top:53px; flex-flow:row nowrap; gap:6px; align-items:stretch;
+    max-height:calc(100dvh - 222px);
+  }
+  .road-pilot-hud {flex:1; min-width:0; padding:5px 7px; font-size:11px; line-height:1.38}
+  .road-pilot-hud small {font-size:11px}
+  .road-pilot-hud:not([hidden]) ~ .operation-hud {flex:0 0 56px; display:flex; padding:0}
+  .road-pilot-hud:not([hidden]) ~ .operation-hud>:not(.operation-header),
+  .road-pilot-hud:not([hidden]) ~ .operation-hud [data-operation=disclosure] {display:none}
+  .road-pilot-hud:not([hidden]) ~ .operation-hud .operation-header {display:flex; align-items:stretch; width:100%}
+  .road-pilot-hud:not([hidden]) ~ .operation-hud #operation-pause {width:100%; font-size:11px; min-height:42px; padding:4px}
+}

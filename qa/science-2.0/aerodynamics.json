@@ -1,0 +1,877 @@
+{
+  "schema": "roadster.aerodynamics.audit",
+  "version": 1,
+  "modelVersion": "2.0.0",
+  "modelBuildId": "ad3254aac688cd010f8f9d5d2a0d9e32782d4e7ae4f83bd4597635362c4590ce",
+  "scope": "Stock ultra authored meshes and simulated motion. No CFD, experimental pressure data or road certification.",
+  "reference": {
+    "rhoKgM3": 1.225,
+    "CdAm2": [
+      1.4,
+      2.5,
+      0.58
+    ],
+    "wingAreaM2": 0.38,
+    "wingDownforceCoefficient": 1.1,
+    "wingDragCoefficient": 0.75,
+    "frames": "body X left, Y up, Z forward. Front XY, side ZY, top ZX. Bounds and K in XYZ order.",
+    "mesh": "stock, settled 2 s, glass opaque. Primary 0.5 mm, checkM2 at 2 and 1 mm, then 1 mm shifted half a cell. Yaw at 1 mm.",
+    "spin": "pure spin from pi rad/s, 1 s, gravity off, 60/120/240 Hz. C in N m per (rad/s)^2.",
+    "road": "dry coasting or PI cruise 10 s from 30 m/s, lift-off braking off. 120 Hz with spans over 60/120/240 Hz.",
+    "sensitivity": "Full-width 0.1 m step at 25 m/s over 3 s, external 960 and 1920 Hz. Distributed law is a test-only sensitivity probe."
+  },
+  "projection": {
+    "meshes": 212,
+    "triangles": 418068,
+    "boundsM": [
+      [
+        -1.16514397,
+        1.16512239
+      ],
+      [
+        -0.597011842,
+        0.750635505
+      ],
+      [
+        -2.34573245,
+        2.37832761
+      ]
+    ],
+    "rows": [
+      {
+        "deployment": 0,
+        "chordM": 0.247000001,
+        "frontMinusRearM": 0,
+        "chordAngleDeg": 0,
+        "camberM": -0.00325000007,
+        "side": {
+          "areaM2": 4.1483075,
+          "checkM2": [
+            4.147236,
+            4.148338,
+            4.147859
+          ],
+          "wingM2": 0.023329,
+          "foilM2": 0.0170635,
+          "centroidM": [
+            -0.134176427,
+            0.0161769525
+          ],
+          "rmsM": [
+            1.23755919,
+            0.297363965
+          ],
+          "dragAreaM2": 1.4,
+          "CdOnSilhouette": 0.337487035
+        },
+        "top": {
+          "areaM2": 9.21086825,
+          "checkM2": [
+            9.21062,
+            9.210937,
+            9.210586
+          ],
+          "wingM2": 0.384677,
+          "foilM2": 0.380035,
+          "centroidM": [
+            -0.00745604565,
+            0.00000328825543
+          ],
+          "rmsM": [
+            1.31950932,
+            0.577851603
+          ],
+          "dragAreaM2": 2.5,
+          "CdOnSilhouette": 0.271418495
+        },
+        "front": {
+          "areaM2": 2.29103025,
+          "checkM2": [
+            2.289752,
+            2.290903,
+            2.290617
+          ],
+          "wingM2": 0.047199,
+          "foilM2": 0.037598,
+          "centroidM": [
+            -0.00000767523148,
+            0.0925513198
+          ],
+          "rmsM": [
+            0.592680799,
+            0.34182468
+          ],
+          "dragAreaM2": 0.58,
+          "CdOnSilhouette": 0.253161214
+        }
+      },
+      {
+        "deployment": 0.5,
+        "chordM": 0.247000001,
+        "frontMinusRearM": -0.0307946593,
+        "chordAngleDeg": -7.16197244,
+        "camberM": -0.00325000007,
+        "side": {
+          "areaM2": 4.154272,
+          "checkM2": [
+            4.153216,
+            4.154305,
+            4.15382
+          ],
+          "wingM2": 0.02333375,
+          "foilM2": 0.01706525,
+          "centroidM": [
+            -0.136838281,
+            0.0175329117
+          ],
+          "rmsM": [
+            1.23896062,
+            0.298742583
+          ],
+          "dragAreaM2": 1.4,
+          "CdOnSilhouette": 0.337002488
+        },
+        "top": {
+          "areaM2": 9.21054925,
+          "checkM2": [
+            9.210348,
+            9.210619,
+            9.210296
+          ],
+          "wingM2": 0.3826735,
+          "foilM2": 0.3778925,
+          "centroidM": [
+            -0.00738048615,
+            0.00000328836931
+          ],
+          "rmsM": [
+            1.31946928,
+            0.577841287
+          ],
+          "dragAreaM2": 2.6425,
+          "CdOnSilhouette": 0.286899286
+        },
+        "front": {
+          "areaM2": 2.29511275,
+          "checkM2": [
+            2.293648,
+            2.294969,
+            2.294641
+          ],
+          "wingM2": 0.07181925,
+          "foilM2": 0.06576925,
+          "centroidM": [
+            -0.00000766157894,
+            0.0933540315
+          ],
+          "rmsM": [
+            0.593151646,
+            0.342291469
+          ],
+          "dragAreaM2": 0.7225,
+          "CdOnSilhouette": 0.314799349
+        }
+      },
+      {
+        "deployment": 1,
+        "chordM": 0.247000001,
+        "frontMinusRearM": -0.0611087783,
+        "chordAngleDeg": -14.3239449,
+        "camberM": -0.00325000007,
+        "side": {
+          "areaM2": 4.1599645,
+          "checkM2": [
+            4.1589,
+            4.159999,
+            4.159509
+          ],
+          "wingM2": 0.0233315,
+          "foilM2": 0.0170615,
+          "centroidM": [
+            -0.139376918,
+            0.0190336202
+          ],
+          "rmsM": [
+            1.24030115,
+            0.300787713
+          ],
+          "dragAreaM2": 1.4,
+          "CdOnSilhouette": 0.336541333
+        },
+        "top": {
+          "areaM2": 9.21050925,
+          "checkM2": [
+            9.210308,
+            9.210579,
+            9.210258
+          ],
+          "wingM2": 0.3748115,
+          "foilM2": 0.3698705,
+          "centroidM": [
+            -0.00737105638,
+            0.00000328838359
+          ],
+          "rmsM": [
+            1.31946433,
+            0.577839972
+          ],
+          "dragAreaM2": 2.785,
+          "CdOnSilhouette": 0.302371989
+        },
+        "front": {
+          "areaM2": 2.31498575,
+          "checkM2": [
+            2.31356,
+            2.314863,
+            2.314517
+          ],
+          "wingM2": 0.1140945,
+          "foilM2": 0.1072905,
+          "centroidM": [
+            -0.0000075958081,
+            0.0985335534
+          ],
+          "rmsM": [
+            0.594385698,
+            0.346836348
+          ],
+          "dragAreaM2": 0.865,
+          "CdOnSilhouette": 0.373652408
+        }
+      }
+    ],
+    "yaw": [
+      {
+        "degrees": 15,
+        "areaM2": 3.099245,
+        "dragAreaM2": 0.634929584,
+        "CdOnSilhouette": 0.20486589
+      },
+      {
+        "degrees": 30,
+        "areaM2": 3.719078,
+        "dragAreaM2": 0.785,
+        "CdOnSilhouette": 0.21107382
+      },
+      {
+        "degrees": 45,
+        "areaM2": 4.18796,
+        "dragAreaM2": 0.99,
+        "CdOnSilhouette": 0.236391943
+      },
+      {
+        "degrees": 60,
+        "areaM2": 4.390624,
+        "dragAreaM2": 1.195,
+        "CdOnSilhouette": 0.27217088
+      },
+      {
+        "degrees": 75,
+        "areaM2": 4.408842,
+        "dragAreaM2": 1.34507042,
+        "CdOnSilhouette": 0.30508474
+      }
+    ]
+  },
+  "staticLoads": [
+    {
+      "id": "forward",
+      "d": 0,
+      "airBodyMps": [
+        0,
+        0,
+        30
+      ],
+      "omegaRadS": [
+        0,
+        0,
+        0
+      ],
+      "forceWorldN": [
+        0,
+        0,
+        -319.725
+      ],
+      "momentWorldNm": [
+        0,
+        0,
+        0
+      ],
+      "liftN": 0,
+      "dragN": 0,
+      "bodyW": -9591.75,
+      "dampingW": 0,
+      "wingW": 0,
+      "relativeW": -9591.75,
+      "groundW": -9591.75,
+      "residualW": 0
+    },
+    {
+      "id": "deployed",
+      "d": 1,
+      "airBodyMps": [
+        0,
+        0,
+        30
+      ],
+      "omegaRadS": [
+        0,
+        0,
+        0
+      ],
+      "forceWorldN": [
+        0,
+        -230.4225,
+        -476.83125
+      ],
+      "momentWorldNm": [
+        -560.907472,
+        0,
+        0
+      ],
+      "liftN": 230.4225,
+      "dragN": 157.10625,
+      "bodyW": -9591.75,
+      "dampingW": 0,
+      "wingW": -4713.1875,
+      "relativeW": -14304.9375,
+      "groundW": -14304.9375,
+      "residualW": 1.8189894e-12
+    },
+    {
+      "id": "reverse",
+      "d": 1,
+      "airBodyMps": [
+        0,
+        0,
+        -30
+      ],
+      "omegaRadS": [
+        0,
+        0,
+        0
+      ],
+      "forceWorldN": [
+        0,
+        0,
+        476.83125
+      ],
+      "momentWorldNm": [
+        96.2479708,
+        0,
+        0
+      ],
+      "liftN": 0,
+      "dragN": 157.10625,
+      "bodyW": -9591.75,
+      "dampingW": 0,
+      "wingW": -4713.1875,
+      "relativeW": -14304.9375,
+      "groundW": -14304.9375,
+      "residualW": 1.8189894e-12
+    },
+    {
+      "id": "pure-crosswind",
+      "d": 1,
+      "airBodyMps": [
+        30,
+        0,
+        0
+      ],
+      "omegaRadS": [
+        0,
+        0,
+        0
+      ],
+      "forceWorldN": [
+        -771.75,
+        -7.77551397e-30,
+        -5.87325297e-14
+      ],
+      "momentWorldNm": [
+        -1.89275955e-29,
+        0,
+        0
+      ],
+      "liftN": 0,
+      "dragN": 0,
+      "bodyW": -23152.5,
+      "dampingW": 0,
+      "wingW": 0,
+      "relativeW": -23152.5,
+      "groundW": 0,
+      "residualW": 0
+    },
+    {
+      "id": "vertical",
+      "d": 1,
+      "airBodyMps": [
+        0,
+        30,
+        0
+      ],
+      "omegaRadS": [
+        0,
+        0,
+        0
+      ],
+      "forceWorldN": [
+        0,
+        -1535.23125,
+        0
+      ],
+      "momentWorldNm": [
+        -316.813296,
+        0,
+        0
+      ],
+      "liftN": 0,
+      "dragN": 157.10625,
+      "bodyW": -41343.75,
+      "dampingW": 0,
+      "wingW": -4713.1875,
+      "relativeW": -46056.9375,
+      "groundW": -46056.9375,
+      "residualW": 0
+    },
+    {
+      "id": "oblique",
+      "d": 0.5,
+      "airBodyMps": [
+        30,
+        0,
+        30
+      ],
+      "omegaRadS": [
+        0,
+        0,
+        0
+      ],
+      "forceWorldN": [
+        -1091.41932,
+        -115.21125,
+        -530.712556
+      ],
+      "momentWorldNm": [
+        -269.018669,
+        0,
+        0
+      ],
+      "liftN": 115.21125,
+      "dragN": 78.553125,
+      "bodyW": -46307.3624,
+      "dampingW": 0,
+      "wingW": -2356.59375,
+      "relativeW": -48663.9562,
+      "groundW": -15921.3767,
+      "residualW": -1.45519152e-11
+    },
+    {
+      "id": "faster-tailwind",
+      "d": 1,
+      "airBodyMps": [
+        0,
+        0,
+        -20
+      ],
+      "omegaRadS": [
+        0,
+        0,
+        0
+      ],
+      "forceWorldN": [
+        0,
+        0,
+        211.925
+      ],
+      "momentWorldNm": [
+        42.7768759,
+        0,
+        0
+      ],
+      "liftN": 0,
+      "dragN": 69.825,
+      "bodyW": -2842,
+      "dampingW": 0,
+      "wingW": -1396.5,
+      "relativeW": -4238.5,
+      "groundW": 6357.75,
+      "residualW": 0
+    },
+    {
+      "id": "inverted",
+      "d": 1,
+      "airBodyMps": [
+        0,
+        0,
+        30
+      ],
+      "omegaRadS": [
+        0,
+        0,
+        0
+      ],
+      "forceWorldN": [
+        2.82186177e-14,
+        230.4225,
+        -476.83125
+      ],
+      "momentWorldNm": [
+        560.907472,
+        -6.8691354e-14,
+        0
+      ],
+      "liftN": 230.4225,
+      "dragN": 157.10625,
+      "bodyW": -9591.75,
+      "dampingW": 0,
+      "wingW": -4713.1875,
+      "relativeW": -14304.9375,
+      "groundW": -14304.9375,
+      "residualW": 1.8189894e-12
+    },
+    {
+      "id": "rotating",
+      "d": 1,
+      "airBodyMps": [
+        0,
+        0,
+        0
+      ],
+      "omegaRadS": [
+        2,
+        0,
+        1
+      ],
+      "forceWorldN": [
+        0,
+        -3.07929493,
+        -0.533784519
+      ],
+      "momentWorldNm": [
+        -679.464578,
+        0,
+        -176.256
+      ],
+      "liftN": 0.384360372,
+      "dragN": 3.10149162,
+      "bodyW": 0,
+      "dampingW": -1522.112,
+      "wingW": -13.073156,
+      "relativeW": -1535.18516,
+      "groundW": -1535.18516,
+      "residualW": -2.27373675e-13
+    },
+    {
+      "id": "combined",
+      "d": 0.5,
+      "airBodyMps": [
+        20.8568951,
+        -12.5868159,
+        40.1724929
+      ],
+      "omegaRadS": [
+        -2.7,
+        1.3,
+        0.7
+      ],
+      "forceWorldN": [
+        475.175529,
+        282.140679,
+        -1357.10384
+      ],
+      "momentWorldNm": [
+        -518.928113,
+        714.446199,
+        949.150992
+      ],
+      "liftN": 193.777764,
+      "dragN": 160.489537,
+      "bodyW": -55857.6353,
+      "dampingW": -4746.18851,
+      "wingW": -6881.91983,
+      "relativeW": -67485.7437,
+      "groundW": -49094.5272,
+      "residualW": -1.45519152e-11
+    },
+    {
+      "id": "still",
+      "d": 1,
+      "airBodyMps": [
+        0,
+        0,
+        0
+      ],
+      "omegaRadS": [
+        0,
+        0,
+        0
+      ],
+      "forceWorldN": [
+        0,
+        0,
+        0
+      ],
+      "momentWorldNm": [
+        0,
+        0,
+        0
+      ],
+      "liftN": 0,
+      "dragN": 0,
+      "bodyW": 0,
+      "dampingW": 0,
+      "wingW": 0,
+      "relativeW": 0,
+      "groundW": 0,
+      "residualW": 0
+    }
+  ],
+  "actuator": [
+    {
+      "step": 1,
+      "command": 0.45,
+      "deployment": 0.2125,
+      "powered": true,
+      "wingW": -4636.81641
+    },
+    {
+      "step": 12,
+      "command": 0.449755051,
+      "deployment": 0.35,
+      "powered": true,
+      "wingW": -7628.90447
+    },
+    {
+      "step": 24,
+      "command": 0.449812442,
+      "deployment": 0.35,
+      "powered": false,
+      "wingW": -7631.32392
+    }
+  ],
+  "rotation": {
+    "sitesM": [
+      0.580673058,
+      0.311046656,
+      1.29069013
+    ],
+    "axes": [
+      {
+        "axis": "x",
+        "inertiaKgM2": 3490.09754,
+        "empiricalC": 157.216,
+        "distributedC": 3.4322853,
+        "boxLimitC": 22.1005666,
+        "expectedRadS": 2.75212043,
+        "endRadS": [
+          2.75136559,
+          2.75174356,
+          2.75193213
+        ],
+        "deltaK120J": -4009.27008,
+        "maxPowerErrorW": 8.18545232e-12
+      },
+      {
+        "axis": "y",
+        "inertiaKgM2": 4135.16942,
+        "empiricalC": 227.746947,
+        "distributedC": 2.19126937,
+        "boxLimitC": 14.12303,
+        "expectedRadS": 2.67819728,
+        "endRadS": [
+          2.67714297,
+          2.67767102,
+          2.67793438
+        ],
+        "deltaK120J": -5581.82182,
+        "maxPowerErrorW": 1.09139364e-11
+      },
+      {
+        "axis": "z",
+        "inertiaKgM2": 945.810026,
+        "empiricalC": 23.328,
+        "distributedC": 0.394761083,
+        "boxLimitC": 3.55084615,
+        "expectedRadS": 2.91566901,
+        "endRadS": [
+          2.91540775,
+          2.91553849,
+          2.91560378
+        ],
+        "deltaK120J": -647.520317,
+        "maxPowerErrorW": 1.13686838e-12
+      }
+    ]
+  },
+  "road": [
+    {
+      "deployment": 0,
+      "cruise": false,
+      "hz": 120,
+      "massKg": 2199.5582,
+      "distanceM": 287.99896,
+      "endMps": 27.6371824,
+      "equivalentCdA": 0.580000136,
+      "peakCruiseErrorMps": null,
+      "aeroZNs": -2948.62069,
+      "tyresZNs": -2248.53415,
+      "impulseErrorNs": 6.23003871e-11,
+      "aeroWorkJ": -85018.1098,
+      "normalWorkJ": -0.0663524346,
+      "gravityWorkJ": 0.0292533521,
+      "deltaKJ": -153377.173,
+      "energyErrorJ": 1.83354132e-9,
+      "netJ": 8000,
+      "whPerKm": null,
+      "motorJ": 0,
+      "rollingJ": 68324.5291,
+      "tireJ": 34.4969346,
+      "motorLossJ": 0,
+      "auxiliaryJ": 8000,
+      "endSpanMps": 0.000155466158,
+      "distanceSpanM": 0.0157477957,
+      "workSpanJ": 7.86783348,
+      "whPerKmSpan": null,
+      "maxImpulseErrorNs": 9.5951691e-11,
+      "maxEnergyErrorJ": 2.82307155e-9
+    },
+    {
+      "deployment": 1,
+      "cruise": false,
+      "hz": 120,
+      "massKg": 2199.5582,
+      "distanceM": 284.786926,
+      "endMps": 27.0262896,
+      "equivalentCdA": 0.865003219,
+      "peakCruiseErrorMps": null,
+      "aeroZNs": -4301.63618,
+      "tyresZNs": -2239.2129,
+      "impulseErrorNs": -9.36779543e-11,
+      "aeroWorkJ": -122732.251,
+      "normalWorkJ": -15.9510895,
+      "gravityWorkJ": 15.5158002,
+      "deltaKJ": -190979.138,
+      "energyErrorJ": -2.06637196e-9,
+      "netJ": 8000,
+      "whPerKm": null,
+      "motorJ": 0,
+      "rollingJ": 68213.6583,
+      "tireJ": 32.7938219,
+      "motorLossJ": 0,
+      "auxiliaryJ": 8000,
+      "endSpanMps": 0.000271346108,
+      "distanceSpanM": 0.0202748797,
+      "workSpanJ": 13.8985391,
+      "whPerKmSpan": null,
+      "maxImpulseErrorNs": 9.64064384e-11,
+      "maxEnergyErrorJ": 3.40514816e-9
+    },
+    {
+      "deployment": 0,
+      "cruise": true,
+      "hz": 120,
+      "massKg": 2199.5582,
+      "distanceM": 299.959952,
+      "endMps": 29.999935,
+      "equivalentCdA": 0.580000257,
+      "peakCruiseErrorMps": 0.0132975053,
+      "aeroZNs": -3196.39794,
+      "tyresZNs": 3196.25503,
+      "impulseErrorNs": 3.81987775e-11,
+      "aeroWorkJ": -95879.1415,
+      "normalWorkJ": -0.0351249375,
+      "gravityWorkJ": -0.0229234697,
+      "deltaKJ": 34.4857375,
+      "energyErrorJ": 1.19970878e-9,
+      "netJ": 193828.385,
+      "whPerKm": 179.494688,
+      "motorJ": 167245.546,
+      "rollingJ": 71253.5974,
+      "tireJ": 78.2634974,
+      "motorLossJ": 18582.8385,
+      "auxiliaryJ": 8000,
+      "endSpanMps": 0.00000230081244,
+      "distanceSpanM": 0.00000429789947,
+      "workSpanJ": 0.00480638421,
+      "whPerKmSpan": 0.00765900826,
+      "maxImpulseErrorNs": 6.13908924e-11,
+      "maxEnergyErrorJ": 1.71590386e-9
+    },
+    {
+      "deployment": 1,
+      "cruise": true,
+      "hz": 120,
+      "massKg": 2199.5582,
+      "distanceM": 299.877023,
+      "endMps": 29.9997935,
+      "equivalentCdA": 0.865008947,
+      "peakCruiseErrorMps": 0.0407680106,
+      "aeroZNs": -4764.45432,
+      "tyresZNs": 4764.00018,
+      "impulseErrorNs": 1.8189894e-12,
+      "aeroWorkJ": -142873.984,
+      "normalWorkJ": -20.3943106,
+      "gravityWorkJ": 18.9929643,
+      "deltaKJ": 43.5028915,
+      "energyErrorJ": 6.04131856e-10,
+      "netJ": 247010.547,
+      "whPerKm": 228.807263,
+      "motorJ": 215109.492,
+      "rollingJ": 72017.6838,
+      "tireJ": 172.92042,
+      "motorLossJ": 23901.0547,
+      "auxiliaryJ": 8000,
+      "endSpanMps": 0.0000070796018,
+      "distanceSpanM": 0.0000134199412,
+      "workSpanJ": 0.0225539282,
+      "whPerKmSpan": 0.0135103011,
+      "maxImpulseErrorNs": 1.11867848e-10,
+      "maxEnergyErrorJ": 2.78304668e-9
+    }
+  ],
+  "impact": [
+    {
+      "law": "empirical",
+      "deltaM": 0.00271125933,
+      "deltaMps": 0.00282795433,
+      "runs": [
+        {
+          "hz": 960,
+          "hullNs": 0,
+          "maxTiltDeg": 31.6283213,
+          "zM": 46.3060395,
+          "zMps": 18.3778898
+        },
+        {
+          "hz": 1920,
+          "hullNs": 0,
+          "maxTiltDeg": 31.6238048,
+          "zM": 46.3086672,
+          "zMps": 18.3760435
+        }
+      ]
+    },
+    {
+      "law": "distributed-probe",
+      "deltaM": 0.013652597,
+      "deltaMps": 0.0431735275,
+      "runs": [
+        {
+          "hz": 960,
+          "hullNs": 9887.28305,
+          "maxTiltDeg": 36.6262829,
+          "zM": 45.3429149,
+          "zMps": 17.0178917
+        },
+        {
+          "hz": 1920,
+          "hullNs": 10047.3342,
+          "maxTiltDeg": 37.1480964,
+          "zM": 45.3564535,
+          "zMps": 17.0549778
+        }
+      ]
+    }
+  ]
+}

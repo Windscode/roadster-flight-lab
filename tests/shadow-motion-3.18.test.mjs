@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {readdirSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import * as THREE from '../dist/vendor/three.module.js';
-import {createCityPracticalLights} from '../dist/city-practical-lights.js';
+import {RENDER_PROFILES} from '../dist/render-profiles.js';
+import {SUN_DIRECTION} from '../dist/visual-presets.js';
+import {createCityPracticalLights,CITY_PRACTICAL_LIGHT_BUDGET} from '../dist/city-practical-lights.js';
 import {createCityPracticalLights as retained317} from '../qa/fixtures/city-practical-lights-3.17.mjs';
 import {createWindLaboratory} from '../dist/wind-laboratory.js';
 import {createEnvironment} from '../dist/city-environment.js';
@@ -68,25 +70,38 @@ await check('Laboratory depth projection has an integral texel origin throughout
 });
 
 await check('Daylight camera rotations and vehicle motion refresh cascades while wet night keeps real practical shadows',async()=>{
-  const oldFetch=globalThis.fetch;globalThis.fetch=async url=>{try{const b=readFileSync(url);return{ok:true,json:async()=>JSON.parse(b),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}catch{return{ok:false};}};
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(48,16/9,.1,2300),renderer={capabilities:{getMaxAnisotropy:()=>8},getDrawingBufferSize:v=>v.set(1280,720),shadowMap:{autoUpdate:false,needsUpdate:true},coordinateSystem:THREE.WebGLCoordinateSystem},env=createEnvironment(scene,renderer,new RoadsterSim().getWorldGeometry(),camera),vehicle=new THREE.Group(),p=new THREE.Vector3(-200,.65,-345),q=new THREE.Quaternion(),rows=[];
   scene.add(vehicle);env.setVehicleRoot(vehicle);await env.ready;
   try{
-    for(const weather of ['clear-day','wet-night','clear-day']){
-      env.setWeatherPreset(weather);env.setQuality('high');
+    for(const quality of ['balanced','high','ultra'])for(const weather of ['clear-day','wet-night','clear-day']){
+      env.setQuality(quality);env.setWeatherPreset(weather);
+      const profile=RENDER_PROFILES[quality],budget=CITY_PRACTICAL_LIGHT_BUDGET[quality];
       for(let frame=0;frame<30;frame++){
         const time=10+rows.length/120;p.z+=.03;vehicle.position.copy(p);vehicle.quaternion.copy(q);vehicle.updateMatrixWorld(true);
         camera.position.copy(p).add(new THREE.Vector3(Math.sin(frame*.02)*7,3,-8));camera.lookAt(p);camera.updateMatrixWorld(true);env.update(time,p);
         const refresh=env.wantsShadowUpdate(time,p,{quaternion:q});assert.equal(refresh,true);
-        if(weather==='clear-day')assert.ok(scene.children.filter(l=>l.isDirectionalLight&&l.castShadow).length>=2);
-        else {assert.equal(scene.children.filter(l=>l.isDirectionalLight&&l.castShadow).length,0);assert.ok(env.stats.renderBudget.practicalLights.headlightSpots>0);}
-        rows.push({weather,frame,refresh,cascades:env.stats.shadowCascades,spotShadowMaps:env.stats.renderBudget.spotShadowMaps,motion:{...env.stats.renderBudget.shadowMotion}});
+        const suns=scene.children.filter(l=>l.isDirectionalLight&&l.castShadow);
+        if(weather==='clear-day'){
+          assert.equal(suns.length,profile.shadowCascades);
+          for(const light of suns){
+            assert.equal(light.shadow.mapSize.x,profile.shadowSize);
+            const direction=light.position.clone().sub(light.target.position).normalize();
+            assert.ok(direction.distanceTo(new THREE.Vector3(...SUN_DIRECTION))<1e-7);
+          }
+          assert.equal(env.stats.renderBudget.spotShadowMaps,0);
+        } else {
+          assert.equal(suns.length,0);
+          assert.equal(env.stats.renderBudget.practicalLights.headlightSpots,budget.heads);
+          assert.ok(env.stats.renderBudget.spotShadowMaps<=budget.street+budget.heads);
+        }
+        rows.push({quality,weather,frame,refresh,cascades:env.stats.shadowCascades,spotShadowMaps:env.stats.renderBudget.spotShadowMaps,motion:{...env.stats.renderBudget.shadowMotion}});
       }
     }
-  }finally{globalThis.fetch=oldFetch;const resources=new Set();scene.traverse(o=>{if(o.geometry)resources.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])resources.add(m);});for(const resource of resources)resource.dispose?.();}
+  }finally{env.dispose();}
   writeFileSync(new URL('city-camera-weather.json',folder),JSON.stringify(rows,null,2)+'\n');return {frames:rows.length,scope:'Real environment scheduler, light owners, weather transitions and matrices; GPU sampling remains a separate native observation.'};
 });
 
-const sourceFiles=['dist/shadow-motion.js','dist/city-environment.js','dist/city-practical-lights.js','dist/wind-laboratory.js','dist/main.js','dist/receiver-plane-shadows.js','dist/city-render-budget.js'];
+const sourceFiles=['dist/shadow-motion.js','dist/city-environment.js','dist/city-practical-lights.js','dist/wind-laboratory.js','dist/main.js','dist/receiver-plane-shadows.js','dist/visual-presets.js','dist/render-profiles.js','dist/local-probe-sun.js',
+  ...readdirSync(new URL('../dist/harbor/',import.meta.url)).filter(f=>f.endsWith('.js')).sort().map(f=>'dist/harbor/'+f)];
 const report={schema:'roadster-shadow-motion-3.18',createdAt:new Date().toISOString(),status:checks.every(c=>c.status==='passed')?'passed':'failed',baseline:provenance,checks,sourceHashes:Object.fromEntries(sourceFiles.map(f=>[f,sha(readFileSync(new URL('../'+f,import.meta.url)))])),limits:['No normal map, shadow caster or shadow receiver is disabled by this repair.','Resolution, bias, retained receiver-plane correction and CSM fade remain independent quality limits.','This report verifies the reproduced scheduling and projection faults. Native video and user-GPU observation are separate; no universal flicker-free claim.']};
 writeFileSync(new URL('report.json',folder),JSON.stringify(report,null,2)+'\n');if(report.status!=='passed')process.exitCode=1;

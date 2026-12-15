@@ -1,314 +1,639 @@
-import {exportJson,exportFile} from './export-download.js';
-import * as THREE from './vendor/three.module.js';
-import {OrbitControls} from './vendor/addons/controls/OrbitControls.js';
-import {HDRLoader} from './vendor/addons/loaders/HDRLoader.js';
+import * as T from './vendor/three.module.js';
 import {createRoadster,VEHICLE_GEOMETRY} from './vehicle.js';
-import {VEHICLE_DISPLAY_CONFIGURATIONS,VEHICLE_PHOTO_MATCHES,VEHICLE_CABIN_REFERENCE,VEHICLE_EXTRA_TECHNICAL_VIEWS,VEHICLE_STUDY_VIEWS,normalizedLandmarkReport,letterboxViewport} from './vehicle-display-study.js';
-import {captureVehicleStudy,captureVehicleOrbit} from './vehicle-study-capture.js';
-import {entries as vehicle314Entries,patterns as vehicle314Patterns} from './i18n-vehicle-314-en.js';
-import {RoadsterSim} from './physics.js';
-import {MODEL_VERSION,frontWheelSteer} from './vehicle-models.js';
+import {exportModel} from './vehicle-export.js';
+import {PAINTS} from './roadster-finish.js';
+import {SCHEMES,RIMS,ORIGINAL,PAINT_KEY,readLivery,saveFinish,readFinishPreview,finishURL} from './roadster-style.js';
+import {createStudio} from './roadster-studio.js';
+import {createPackagingStudy} from './roadster-packaging.js';
+import {createThrustStudy} from './roadster-thrust.js';
+import {createClearanceStudy} from './roadster-clearance-view.js';
+import {createRig,VIEWS} from './roadster-rig.js';
+import {MODEL_VERSION,frontWheelSteer,rearWingPose} from './vehicle-models.js';
 import {MODEL_BUILD_ID} from './model-build.js';
-import {VEHICLE_INSPECTION_RIG as RIG} from './visual-presets.js';
-import {captureInspectionPair} from './inspection-capture.js';
+import {RoadsterSim} from './physics.js';
+import {STOCK,validateDesign,buildDesign} from './design-study.js';
 import {captureArchive} from './capture-archive.js';
-import {createRenderProgramDiagnostics} from './render-program-diagnostics.js';
-import './i18n-render-313-en.js';
-import './i18n-release-318-en.js';
-import {captureInspectionDiagnostics} from './inspection-diagnostics-capture.js';
-import {attachReceiverPlaneShadows,receiverPlaneShadowEnabled,RECEIVER_PLANE_SHADOW_MODEL} from './receiver-plane-shadows.js';
-import {createVehicleSurfaceDiagnostics,VEHICLE_SURFACE_MODES} from './vehicle-surface-diagnostics.js';
-import {entries as diagnosticEntries} from './i18n-visual-311-en.js';
-import {t,registerTranslations,observeTranslations,bindLanguageSelectors,onLanguageChange} from './i18n.js';
-import {entries,patterns} from './i18n-visual-en.js';
-import {entries as surfaceEntries,patterns as surfacePatterns} from './i18n-vehicle-310-en.js';
-registerTranslations({'前轮转角（左 / 右）':'Front steer (left / right)'});registerTranslations(vehicle314Entries,vehicle314Patterns);registerTranslations(diagnosticEntries);registerTranslations(entries,patterns);registerTranslations(surfaceEntries,surfacePatterns);observeTranslations(document.body);bindLanguageSelectors(document);
-const translateTitle=()=>{document.title=t('Roadster · 50 mm 曲面检视');};translateTitle();onLanguageChange(translateTitle);
+import {captureVehicleOrbit} from './vehicle-study-capture.js';
+import {exportFile,exportJson} from './export-download.js';
+import {createVehicleSurfaceDiagnostics} from './vehicle-surface-diagnostics.js';
+import {registerTranslations,observeTranslations,bindLanguageSelectors,getLanguage,onLanguageChange} from './i18n.js';
 
-const $=id=>document.getElementById(id),stage=$('inspection-stage');
-const CURRENT_RELEASE=MODEL_VERSION.replace(/\.0$/,'');
-const inspectionParams=new URLSearchParams(location.search);
-const BASELINES=Object.freeze({
-  '3.15':{version:'3.15.0',commit:'9f6c8f47a2678beee3915a0320ac2bf93312e96b',sourceSHA256:'b9ce9ad625561c45e2843d88763adbf6767bb44d2dedcd3194f6080ca8e0f591',load:()=>import('./vehicle-reference-3.15.js')},
-  '3.13':{version:'3.13.0',commit:'1dde9a3df081297978d7cc98409be86bcc6daa23',sourceSHA256:'70515d7eec676d7a36f121701d0a7be17be6b19c0b4a826bfc794c279ccbb5b2',load:()=>import('./vehicle-reference-3.13.js')},
-  '3.9':{version:'3.9.0',commit:'6083bbf0e01f4eef5447f2c1b951d8b41e691f46',sourceSHA256:'cb37f8d9ca5b502831f1ea0f4a3642c3c3a4436976a75e489d65a412a6f1d05a',load:()=>import('./vehicle-reference-3.9.js')},
-  '3.8':{version:'3.8.0',commit:'a25b228a6d56f358cba24106ce897e1cb5c99bc1',sourceSHA256:'3f532f879f1a86af187a7f89a8f860de61175bdef27d78a783e2ba7fb62763f7',load:()=>import('./vehicle-reference-3.8.js')}
+registerTranslations({
+  '车辆三维视图':'3D vehicle viewer','返回主菜单':'Back to menu','恢复机位':'Reset view','自动环视':'Orbit','拍照并保存 PNG':'Save a PNG',
+  '切换专注视图':'Toggle focus view','正在装配车辆…':'Assembling vehicle…','拖动环视 · 滚轮缩放':'Drag to orbit · Scroll to zoom',
+  '选择机位':'Camera presets','车辆工坊':'Vehicle workshop','选择语言':'Language','电动跑车 · 冷气推进':'Electric roadster · Cold gas propulsion',
+  '工坊工具':'Workshop','外观':'Finish','机构':'Mechanics','导出':'Export','车身涂装':'Livery','车漆颜色':'Paint colour','应用到驾驶':'Apply to driving',
+  '涂装方案':'Livery design','轮饰':'Rims','车号':'No.','00–99，留空隐藏':'00–99, leave blank to hide',
+  '摄影灯光':'Lighting','选择摄影灯光':'Studio lighting','影棚':'Studio','日光':'Daylight','霓虹':'Neon','前灯':'Lights','熄灯':'Off','日行灯':'Daylight running',
+  '近灯':'Low beam','座舱':'Cabin','实验单座':'Single seat','双座展示':'Twin seats',
+  '座舱布局和灯光只用于展示。更改推进系统与载荷，请进入车辆改装。':'Seating and lighting are for display only. Edit propulsion and payload in Car setup.',
+  '拆除外壳':'Remove body','装回外壳':'Refit body','自动扫查':'Sweep','悬架长度':'Suspension length','前轮中心转角':'Centre steer','尾翼展开':'Wing travel',
+  '密封裙与风扇':'Seal and fans','恢复初始姿态':'Reset pose','推进器布局':'Thruster layout','查看挂点':'Find mounts','标准车':'Standard','设计草稿':'Design draft',
+  '储气容积 / 毛空间':'Tank / gross space','空间':'Bays','空间假设':'Bay allowance','乘员预留':'Seating allowance',
+  '紧凑估计':'Tight bays','宽松估计':'Roomy bays','悬架特写':'Linkage close-up',
+  '初始全重':'Wet mass','干重':'Dry mass','储气质量':'Gas mass',
+  '色块仅比体积。未扣除壳厚、管线和安装间隙，未校核强度。':'Blocks compare volumes only. Shells, lines and clearances are not deducted. No strength check.',
+  '查看空间':'Inspect bays','查看推力轴':'Lift axes','合成倾角':'Total tilt','横向投影':'Lateral','纵向投影':'Longitudinal','向上分量':'Upward share',
+  '仅提示当前姿态的轮组与底板。检查其他姿态，请选「扫查运动间隙」。':'Only the current wheel and tray pose is checked here. Choose Scan moving clearances to test more poses.',
+  '箭头仅进入图片和视频。GLB 保留喷口实际朝向，附带推力单位向量。':'Arrows appear in photos and video. GLB retains the jet rotations and unit thrust vectors.',
+  '前轴机构':'Geometry','左前':'Front left','右前':'Front right','车轮转角':'Steer','弹簧座间距':'Spring span','摇臂转角':'Rocker angle',
+  '轮角使用驾驶转向模型。摇臂与弹簧座间距为几何演示，不参与受力计算。':'Steering follows the driving model. Rocker angles and spring seat spans are geometric illustrations outside the force solver.',
+  '空间色块仅进入图片和视频。GLB 通过附加数据记录舱段尺寸。':'Volume blocks appear in photos and video. GLB stores the bay dimensions in metadata.',
+  '升力横臂':'Half-span','升力纵臂':'Half-length','对称载荷':'Payload',
+  '挂点机位用青色标出升力喷口，橙色标出载荷质点。':'Mounts view marks lift outlets in cyan and payload centres in orange.',
+  '舱段尺寸与预留':'Dimensions and allowances',
+  '宽 × 高 × 长，单位 mm。体积已扣除升力喷口的重叠区。':'Width × height × length in mm. Overlap with lift jets is removed from the volumes.',
+  '估计时避开乘员、轮组运动区、车轴和底部电池。载荷按质点处理，未扣体积。':'Bays exclude the seats, wheel travel, axle zones and battery tray. Point loads have no modelled volume.',
+  '外观链接':'Finish link','复制':'Copy','外观预览链接':'Finish preview link',
+  '链接只含涂装、车漆、车号和轮饰。打开时仅预览。':'Preview only. The link shares the design, paint, number and rims.',
+  '当前机位':'Still and mesh','保存原图与条件 · ZIP':'Save frame and metadata · ZIP','状态 JSON':'State JSON','三维模型 GLB':'Model GLB',
+  'ZIP 包含同一帧的 PNG 与相机、灯光和姿态。GLB 导出可见部件、原始材质及当前姿态。':'The ZIP pairs a PNG with its camera, lighting and pose. GLB includes the visible parts, original materials and current pose.',
+  '环绕拍摄':'Turntable','录制 12 秒环视 · ZIP':'Record 12 s orbit · ZIP','停止录制':'Stop recording',
+  '锁定当前机构，录制一周 WebM 和逐帧拍摄条件。':'Record a WebM orbit with a fixed mechanical pose and per-frame metadata.',
+  '网格细节':'Detail','近景':'Close-up','标准':'Standard','流畅':'Light','表面诊断':'Surface','完整材质':'PBR','漫反射':'Diffuse',
+  '表面法线':'Normals','三角网格':'Wireframe','关闭接收阴影':'No shadows','关闭环境反射':'No reflections','车辆改装':'Car setup',
+  ...Object.fromEntries(VIEWS.map(v=>[v.zh,v.en])),
+  ...Object.fromEntries([...PAINTS,...SCHEMES,...RIMS].map(p=>[p.zh,p.en]))
 });
-const baselineCache=new Map(),baselineLoading=new Map();let baselineVersion='3.15';
-let cachedGraphicsDevice=null;
-let renderer,renderPrograms,scene,camera,controls,car,surfaceDiagnostics,inspectionKeyLight,baseline=null,baselineGeometry=null,baselineActive=false,cut=false,sealed=false,sweep=false,lightMode='studio',viewId='front-quarter',lastTime=performance.now(),frameId,captureBusy=false,photoReference=null,photoAligned=false,activeFocalLength=RIG.focalLengthMm,captureAbort=null,deploymentIdentity=null;
-const inspectionViews=[...RIG.cameras,...VEHICLE_EXTRA_TECHNICAL_VIEWS];
-if(typeof fetch==='function')fetch('./deployment.json',{cache:'no-store'}).then(response=>response.ok?response.json():null).then(value=>{deploymentIdentity=value;}).catch(()=>{});
-$('model-current').textContent='当前 '+CURRENT_RELEASE+' 外观';$('model-baseline').textContent=baselineVersion+' 外观基线';$('capture-pair').textContent='导出同机位 '+baselineVersion+' / '+CURRENT_RELEASE+' 对照 PNG';
-const translateReferencePlaceholder=()=>{if(!photoReference)$('photo-landmark-status').textContent=t('选择官方机位后显示地标对照。');};translateReferencePlaceholder();onLanguageChange(translateReferencePlaceholder);
-const reference=$('reference-links');RIG.sources.forEach(source=>{const a=document.createElement('a');a.href=source.url;a.target='_blank';a.rel='noopener';a.textContent=source.id+' ↗';reference.append(a);});
-const sim=new RoadsterSim();sim.setWing?.({mode:'fixed',deployment:0});
-function inspectionPose(model,length,steer,wing){
-  return {
-    steeringCentreDeg:steer*180/Math.PI,
-    wheelStates:model.wheels.map(w=>({suspensionLength:length,steer:w.z>0?frontWheelSteer(steer,.89*w.side):0,rotation:0})),
-    contactCount:4,suctionEnabled:sealed,sealQuality:sealed?1:0,inspectionFanFraction:Number(sealed),wing
-  };
-}
-function fail(message){$('inspection-failure').hidden=false;$('inspection-failure').textContent=message;stage.dataset.graphics='unavailable';for(const b of document.querySelectorAll('button,input,select'))if(!b.matches('[data-language-select]'))b.disabled=true;$('capture-meta').disabled=false;$('ready').textContent='三维不可用；官方参考和状态 JSON 仍可查看。';}
-function selected(id,group){for(const name of group)$(name).classList.toggle('selected',name===id);}
-function download(blob,name){return exportFile(blob,name,blob?.type||'application/octet-stream');}
-function graphicsDevice(){
-  if(!renderer)return null;
-  if(cachedGraphicsDevice)return cachedGraphicsDevice;
-  const gl=renderer.getContext(),extension=gl.getExtension('WEBGL_debug_renderer_info');
-  return cachedGraphicsDevice={vendor:gl.getParameter(gl.VENDOR),renderer:gl.getParameter(gl.RENDERER),unmaskedVendor:extension?gl.getParameter(extension.UNMASKED_VENDOR_WEBGL):null,unmaskedRenderer:extension?gl.getParameter(extension.UNMASKED_RENDERER_WEBGL):null,webglVersion:gl.getParameter(gl.VERSION),contextAttributes:gl.getContextAttributes(),queryStage:'renderer-creation; reused by metadata export without GPU readback'};
-}
-function metadata({referenceActive=baselineActive,association=null}={}){
-  const original=BASELINES[baselineVersion],size=stage.getBoundingClientRect(),sourceIdentityMatches=deploymentIdentity?.modelBuildId===MODEL_BUILD_ID&&deploymentIdentity?.modelVersion===MODEL_VERSION;
-  return{comparisonProtocol:{schema:'roadster.surface-comparison',version:2,baselineCommit:original.commit,baselineModelVersion:original.version,rig:RIG.id,scope:'Frozen geometry/material code with the same current renderer, lighting and articulated state; no previous renderer claim.'},format:'roadster-surface-capture-2',createdAt:new Date().toISOString(),
-    recordScope:association?'rendered-frame-conditions':'current-state-unbound',captureId:association?.captureId??null,frameAssociation:association,
-    model:referenceActive?baselineVersion+' geometry with current renderer/lighting':'current',modelVersion:referenceActive?original.version:MODEL_VERSION,
-    modelBuildId:referenceActive?null:MODEL_BUILD_ID,buildId:referenceActive?null:MODEL_BUILD_ID,rendererBuildId:MODEL_BUILD_ID,geometrySourceSHA256:referenceActive?original.sourceSHA256:null,baselineCommit:referenceActive?original.commit:null,
-    comparisonBaseline:{version:original.version,commit:original.commit,geometrySourceSHA256:original.sourceSHA256},rig:RIG.id,viewId,focalLengthMm:activeFocalLength,filmGaugeMm:RIG.filmGaugeMm,
-    sourceCommit:sourceIdentityMatches?deploymentIdentity.sourceCommit:null,sourceTree:sourceIdentityMatches?deploymentIdentity.sourceTree:null,deploymentIdentity,sourceIdentityStatus:sourceIdentityMatches?'matched-current-build':deploymentIdentity?'deployment-build-mismatch':'not-available',
-    displayConfiguration:referenceActive?'experimental':car?.displayConfiguration??'experimental',displayOnly:true,displayScope:VEHICLE_DISPLAY_CONFIGURATIONS[referenceActive?'experimental':car?.displayConfiguration??'experimental'].scope,physicsConfiguration:'experimental-simulation unchanged',lampMode:referenceActive?'legacy-fixed-low-beam':car?.lampMode??'low-beam',
-    photoReference:photoReference?{id:photoReference.id,sourceURL:photoReference.sourceURL,sourceSHA256:photoReference.sha256,sourceResolution:photoReference.sourceResolution,aligned:photoAligned,cameraFit:photoReference.cameraFit,landmarks:car&&camera?normalizedLandmarkReport(THREE,camera,car.group.matrixWorld,photoReference):null}:null,
-    camera:camera?{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),target:controls.target.toArray(),fov:camera.fov,aspect:camera.aspect,near:camera.near,far:camera.far,projectionMatrix:camera.projectionMatrix.toArray()}:null,
-    lighting:lightMode,lightingRevision:'3.9 light rig retained; studio .72 / daylight .68, exposure .92; 3.11 receiver-plane shadow comparison',toneMappingExposure:renderer?.toneMappingExposure??null,
-    environmentIntensity:scene?.environmentIntensity??null,resolution:renderer?renderer.getDrawingBufferSize(new THREE.Vector2()).toArray():null,cssStageSize:[size.width,size.height],pixelRatio:renderer?.getPixelRatio()??null,graphicsDevice:graphicsDevice(),
-    surfaceDiagnostics:{...surfaceDiagnostics?.snapshot(),receiverPlaneCorrection:receiverPlaneShadowEnabled.value>.5,shadowComparison:RECEIVER_PLANE_SHADOW_MODEL,shadowMapSize:inspectionKeyLight?.shadow.mapSize.toArray()??null,shadowNormalBiasM:inspectionKeyLight?.shadow.normalBias??null,shadowDepthBias:inspectionKeyLight?.shadow.bias??null},
-    quality:$('inspection-quality').value,simTime:sim.simTime,steer:Number($('steer').value),frontWheelSteerRad:{FL:frontWheelSteer(Number($('steer').value),.89),FR:frontWheelSteer(Number($('steer').value),-.89)},suspensionLength:Number($('suspension').value),wing:sim.telemetry().wing||null,cutaway:cut,seal:sealed,suspensionSweep:sweep,
-    lastProgramAudit:renderPrograms?.snapshot()??null,materialState:{currentGlassOpacity:car?.materials.glass.opacity??null,referenceGlassOpacity:baseline?.materials.glass.opacity??null},geometry:referenceActive?baselineGeometry:VEHICLE_GEOMETRY,renderCost:(referenceActive?baseline:car)?.getRenderCost(),userAgent:navigator.userAgent,graphicsAvailable:stage.dataset.graphics==='ready',
-    limits:(association?'These conditions were frozen beside the named rendered frame; keep the PNG and companion JSON together. ':'This is the state at this JSON export click. It is not associated with any previous PNG and does not attest that a framebuffer was captured. ')+
-      'PNG exports require live WebGL. No automatic quality/FPS verdict. Dimensions, lens match and internal equipment are engineering assumptions. Frozen references retain original geometry/material code under the same current light rig; they are not old renderer pipelines.'};
-}
-$('capture-meta').onclick=()=>exportJson(()=>metadata(),'roadster-surface-current-state-'+viewId+'-'+(baselineActive?baselineVersion:'current')+'.json');
-try{
-  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;renderer.outputColorSpace=THREE.SRGBColorSpace;stage.append(renderer.domElement);
-  graphicsDevice();
-  scene=new THREE.Scene();scene.background=new THREE.Color(0x111820);surfaceDiagnostics=createVehicleSurfaceDiagnostics(scene);
-  camera=new THREE.PerspectiveCamera(35,1,.04,100);camera.filmGauge=RIG.filmGaugeMm;renderPrograms=createRenderProgramDiagnostics(renderer,{primaryCamera:camera});
-  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.addEventListener('start',()=>{photoAligned=false;viewId='user-orbit';$('view-caption').textContent=t('自由环视')+' / '+activeFocalLength+' mm';});controls.minDistance=1.2;controls.maxDistance=14;controls.maxPolarAngle=Math.PI*.97;
-  const hemi=new THREE.HemisphereLight(0xd8e0e8,0x2b2928,.16);scene.add(hemi);
-  const sun=new THREE.DirectionalLight(0xfff8ee,2.3);sun.position.set(-3.5,6,3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-4;sun.shadow.camera.right=4;sun.shadow.camera.top=4;sun.shadow.camera.bottom=-4;sun.shadow.camera.near=.1;sun.shadow.camera.far=20;sun.shadow.normalBias=.0025;sun.shadow.bias=-.00008;sun.shadow.radius=2;scene.add(sun);inspectionKeyLight=sun;
-  const fill=new THREE.DirectionalLight(0xc4d4e4,.32);fill.position.set(4,3,-3);scene.add(fill);
-  const underLight=new THREE.DirectionalLight(0xc9d7e0,2.8);underLight.position.set(1,-4,3);underLight.visible=false;scene.add(underLight);
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.MeshStandardMaterial({color:0x252d32,roughness:.57,metalness:0}));floor.rotation.x=-Math.PI/2;floor.position.y=RIG.groundY;floor.receiveShadow=true;scene.add(floor);
-  function prepareShadowMaterials(model){model.group.userData.renderAuditGroup='vehicle';model.group.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.isMeshStandardMaterial)attachReceiverPlaneShadows(m);});}
-  car=createRoadster({quality:'ultra',inspection:true});prepareShadowMaterials(car);attachReceiverPlaneShadows(floor.material);scene.add(car.group);
-  const allModels=()=>[car,...[...baselineCache.values()].map(e=>e.model)];
-  function applySurfaceMode(){surfaceDiagnostics.setMode($('surface-mode').value);receiverPlaneShadowEnabled.value=$('shadow-correction').checked?1:0;surfaceDiagnostics.apply(allModels());}
-  $('surface-mode').onchange=applySurfaceMode;$('shadow-correction').onchange=applySurfaceMode;
-  const studio=new THREE.Scene();studio.background=new THREE.Color(0x11151c);
-  function softbox(w,h,p,r,intensity){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(intensity,intensity,intensity),side:THREE.DoubleSide}));m.position.set(...p);m.rotation.set(...r);studio.add(m);}
-  softbox(.62,8,[-1.6,4,0],[Math.PI/2,0,0],5);softbox(.42,8,[1.6,3.8,0],[Math.PI/2,0,0],4);
-  softbox(6,2.8,[-4,1.7,0],[0,Math.PI/2,0],2.6);softbox(6,2.8,[4,1.7,0],[0,-Math.PI/2,0],2.3);
-  softbox(4,.55,[0,2.4,-4],[0,0,0],3.2);softbox(3,.60,[0,1.5,4],[0,Math.PI,0],2.7);
-  const pmrem=new THREE.PMREMGenerator(renderer),studioTarget=pmrem.fromScene(studio,.028),studioEnvironment=studioTarget.texture;
-  scene.environment=studioEnvironment;scene.environmentIntensity=.72;let daylightEnvironment=null;
-  new HDRLoader().load('./assets/environment.hdr',t=>{t.mapping=THREE.EquirectangularReflectionMapping;daylightEnvironment=pmrem.fromEquirectangular(t).texture;t.dispose();pmrem.dispose();$('ready').textContent='光棚已就绪 · 固定机位可导出当前设备真实帧。';},undefined,()=>{pmrem.dispose();$('ready').textContent='条灯光棚已就绪；自然光纹理未载入。';});
-  function applyCameraFormat(){
-    const size=renderer.getSize(new THREE.Vector2());camera.clearViewOffset();camera.filmGauge=RIG.filmGaugeMm;
-    camera.aspect=photoReference?photoReference.sourceResolution[0]/photoReference.sourceResolution[1]:Math.max(1,size.x)/Math.max(1,size.y);camera.setFocalLength(activeFocalLength);
-    if(photoReference){const [width,height]=photoReference.sourceResolution,[sx,sy]=photoReference.frameShiftUV;camera.setViewOffset(width,height,-sx*width,-sy*height,width,height);}
-    camera.updateProjectionMatrix();
-  }
-  function renderInspection(){
-    const size=renderer.getSize(new THREE.Vector2());renderer.setScissorTest(false);renderer.setViewport(0,0,size.x,size.y);renderer.clear();
-    if(photoReference){const v=letterboxViewport(size.x,size.y,camera.aspect);renderer.setViewport(v.x,v.y,v.width,v.height);renderer.setScissor(v.x,v.y,v.width,v.height);renderer.setScissorTest(true);}
-    renderer.render(scene,camera);renderer.setScissorTest(false);
-  }
-  function updateReferencePanel(){
-    if(!photoReference)return;
-    $('photo-original').hidden=false;$('photo-original').src=photoReference.sourceURL;$('photo-source').href=photoReference.sourceURL;
-    car.group.updateMatrixWorld(true);const report=normalizedLandmarkReport(THREE,camera,car.group.matrixWorld,photoReference);
-    $('photo-landmark-status').textContent=report.status==='unavailable'?t('座舱仅匹配构图；没有可标定的内部地标。'):
-      (photoAligned?t('估计机位 · 设计对照'):t('机位已手动改变 · 当前投影'))+'\n'+t('原图对角线归一 RMS')+' '+(100*report.rmsImageDiagonalFraction).toFixed(2)+'%\n'+report.points.map(p=>p.id+': '+(100*p.errorImageDiagonalFraction).toFixed(2)+'%').join('\n');
-  }
-  function view(id){
-    const photo=[...VEHICLE_PHOTO_MATCHES,VEHICLE_CABIN_REFERENCE].find(c=>c.id===id),preset=photo||inspectionViews.find(c=>c.id===id);if(!preset)return;
-    viewId=id;photoReference=photo||null;photoAligned=!!photo;activeFocalLength=preset.focalLengthMm||RIG.focalLengthMm;controls.enableDamping=false;controls.update();camera.position.set(...preset.position);controls.target.set(...preset.target);controls.update();controls.enableDamping=true;applyCameraFormat();floor.visible=true;underLight.visible=false;
-    $('view-caption').textContent=t(preset.name)+' / '+activeFocalLength+' mm';for(const b of $('inspection-cameras').children)b.classList.toggle('selected',b.dataset.view===id);for(const b of $('photo-cameras').children)b.classList.toggle('selected',b.dataset.view===id);updateReferencePanel();
-  }
-  for(const preset of inspectionViews){const button=document.createElement('button');button.textContent=preset.name;button.dataset.view=preset.id;button.onclick=()=>view(preset.id);$('inspection-cameras').append(button);}
-  for(const preset of [...VEHICLE_PHOTO_MATCHES,VEHICLE_CABIN_REFERENCE]){const button=document.createElement('button');button.textContent=preset.name;button.dataset.view=preset.id;button.onclick=()=>view(preset.id);$('photo-cameras').append(button);}
-  function refreshDisplayIdentity(){
-    const mode=baselineActive?'experimental':car.displayConfiguration;$('display-configuration').value=car.displayConfiguration;$('display-configuration').disabled=baselineActive||captureBusy;$('lamp-mode').disabled=baselineActive||captureBusy;
-    $('identity-caption').textContent=(baselineActive?'EXPERIMENTAL BASELINE':mode==='official-study'?'TWO-SEAT PHOTO STUDY':'EXPERIMENTAL')+' · DISPLAY ONLY';
-    $('display-identity-note').textContent=mode==='official-study'?'仅检视展示：不会重建质量、惯量或碰撞，不改变驾驶状态与历史记录。双前座、白灰饰面与可见尾口参考官方照片；未公开的内部结构不宣称原厂事实。':'仅检视展示：不会重建质量、惯量或碰撞，不改变驾驶状态与历史记录。实验单座、气瓶、四点带和隐藏气路均为工程设定。';
-  }
-  $('display-configuration').onchange=()=>{if(captureBusy)return;surfaceDiagnostics.restore();car.setDisplayConfiguration($('display-configuration').value);refreshDisplayIdentity();};
-  $('lamp-mode').onchange=()=>{if(captureBusy)return;surfaceDiagnostics.restore();car.setLampMode($('lamp-mode').value);};
-  function refreshModel(){
-    car.group.visible=!baselineActive;
-    for(const entry of baselineCache.values())entry.model.group.visible=baselineActive&&entry.model===baseline;
-    selected(baselineActive?'model-baseline':'model-current',['model-current','model-baseline']);
-    $('model-current').textContent='当前 '+CURRENT_RELEASE+' 外观';$('model-baseline').textContent=baselineVersion+' 外观基线';
-    $('model-caption').textContent=baselineActive?'BASELINE / '+baselineVersion:'CURRENT / '+CURRENT_RELEASE;
-    $('capture-pair').textContent='导出同机位 '+baselineVersion+' / '+CURRENT_RELEASE+' 对照 PNG';
-    $('capture-study').textContent='六机位 · 棚光 / 自然光 · '+baselineVersion+' 对照 ZIP';
-    $('wing-deployment').disabled=captureBusy;refreshDisplayIdentity();
-  }
-  async function loadBaseline(version=baselineVersion){
-    if(!baselineCache.has(version)){
-      if(!baselineLoading.has(version))baselineLoading.set(version,(async()=>{
-        $('baseline-note').textContent='正在按需载入 '+version+' 原始外观…';
-        const old=await BASELINES[version].load(),model=old.createRoadster({quality:$('inspection-quality').value});
-        model.setCutaway(cut);prepareShadowMaterials(model);model.group.visible=false;scene.add(model.group);baselineCache.set(version,{model,geometry:old.VEHICLE_GEOMETRY});
-      })());
-      try{await baselineLoading.get(version);}finally{baselineLoading.delete(version);}
-    }
-    const entry=baselineCache.get(version);
-    if(version===baselineVersion){baseline=entry.model;baselineGeometry=entry.geometry;$('baseline-note').textContent='基线：'+BASELINES[version].commit.slice(0,7)+' · 使用当前渲染器 / 光棚 / 机位。';}
-    return entry.model;
-  }
-  $('model-current').onclick=()=>{if(captureBusy)return;baselineActive=false;refreshModel();};
-  $('model-baseline').onclick=async()=>{if(captureBusy)return;const requested=baselineVersion;try{await loadBaseline(requested);if(captureBusy||requested!==baselineVersion)return;baselineActive=true;refreshModel();}catch(error){$('baseline-note').textContent='基线载入失败：'+error.message;}};
-  $('reference-version').onchange=async()=>{
-    if(captureBusy){$('reference-version').value=baselineVersion;return;}
-    baselineVersion=$('reference-version').value;
-    if(baselineActive){try{await loadBaseline();}catch(error){baselineActive=false;$('baseline-note').textContent='基线载入失败：'+error.message;}}
-    else{const entry=baselineCache.get(baselineVersion);baseline=entry?.model||null;baselineGeometry=entry?.geometry||null;}
-    refreshModel();
-  };
-  refreshModel();
-  $('under').onclick=()=>{viewId='under';photoReference=null;photoAligned=false;activeFocalLength=50;applyCameraFormat();camera.position.set(3,-3.5,5);controls.target.set(0,-.2,0);controls.update();floor.visible=false;underLight.visible=true;$('view-caption').textContent='底盘运动包络 / 50 mm';};
-  $('cutaway').onclick=()=>{cut=!cut;car.setCutaway(cut);baselineCache.forEach(({model})=>model.setCutaway(cut));$('cutaway').textContent=cut?'剖视开启':'剖视关闭';};
-  $('seal').onclick=()=>{sealed=!sealed;$('seal').textContent=sealed?'收回近地密封裙':'展开近地密封裙';};
-  $('sweep').onclick=()=>{sweep=!sweep;$('sweep').classList.toggle('selected',sweep);};
-  $('inspection-quality').onchange=()=>{surfaceDiagnostics.restore();car.setQuality($('inspection-quality').value);baselineCache.forEach(({model})=>model.setQuality($('inspection-quality').value));};
-  $('wing-deployment').oninput=()=>sim.setWing?.({mode:'fixed',deployment:Number($('wing-deployment').value)});
-  $('studio-light').onclick=()=>{surfaceDiagnostics.restore();lightMode='studio';scene.environment=studioEnvironment;scene.environmentIntensity=.72;selected('studio-light',['studio-light','day-light']);};
-  $('day-light').onclick=()=>{if(!daylightEnvironment){$('ready').textContent='自然光纹理尚未载入，条灯光棚仍可使用。';return;}surfaceDiagnostics.restore();lightMode='daylight';scene.environment=daylightEnvironment;scene.environmentIntensity=.68;selected('day-light',['studio-light','day-light']);};
-  let resizePending=false;
-  function resize(){if(captureBusy){resizePending=true;return;}resizePending=false;const rect=stage.getBoundingClientRect();renderer.setSize(rect.width,rect.height);applyCameraFormat();}
-  addEventListener('resize',resize);resize();view(viewId);stage.dataset.graphics='ready';
+const $=id=>document.getElementById(id),all=sel=>[...document.querySelectorAll(sel)];
+const pair=(zh,en)=>getLanguage()==='en'?en:zh;
+const stage=$('inspection-stage'),params=new URLSearchParams(location.search);
+const designKey='rfl.assembly.v1';
+const pressed=(el,on)=>el.setAttribute('aria-pressed',String(!!on));
+const number=id=>Number($(id).value);
+const assemblyView=id=>['mounts','space','thrust','clearance'].includes(id);
+let timer,noticeCopy,renderer,scene,camera,rig,studio,car,surface,graphics,space,thrust,clearance,configuration;
+let dirty=true,raf,lastTime=performance.now(),busy=false,recorder,resizePending=false,paused=false;
+let cut=false,forcedCut=false,sweep=false,sealed=false,poseDirty=true,pose,model,base,design='stock';
+let style=ORIGINAL,finishRequest=0,finishLoading=false;
+let paint=PAINTS[0],lightMode='studio',viewName='',deployment=null;
+const refresh=()=>{dirty=true;};
 
-  function auditInspectionFrame(label){
-    renderPrograms.beginFrame({label,modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,quality:$('inspection-quality').value,lighting:lightMode,referenceActive:baselineActive,viewId,simTime:sim.simTime,resolution:renderer.getDrawingBufferSize(new THREE.Vector2()).toArray()});
-    try{renderInspection();return renderPrograms.endFrame({requiredCategories:['vehicle']});}
-    catch(error){if(renderPrograms.active)renderPrograms.endFrame({aborted:error.message});throw error;}
+function notice(zh,en,duration=3400){
+  noticeCopy=[zh,en];clearTimeout(timer);$('notice').textContent=pair(zh,en);$('notice').hidden=false;
+  timer=setTimeout(()=>$('notice').hidden=true,duration);
+}
+function showFailure(){
+  $('inspection-failure').textContent=pair('三维视图不可用。请检查 WebGL 2 和硬件加速，或返回主菜单进入数据实验。',
+    '3D view unavailable. Check WebGL 2 and hardware acceleration or use the data studies from the menu.');
+}
+function unavailable(err){
+  stage.dataset.graphics='unavailable';$('loading').hidden=true;$('inspection-failure').hidden=false;
+  showFailure();
+  for(const b of all('button,select,input'))if(!b.matches('[data-language-select],[role=tab],#capture-meta'))b.disabled=true;
+  console.error(err);
+}
+function tab(id){
+  for(const b of all('[role=tab]')){
+    const active=b.getAttribute('aria-controls')===id;
+    b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;
+    $(b.getAttribute('aria-controls')).hidden=!active;
   }
-  $('inspection-program-audit').onclick=async()=>{
-    if(captureBusy||stage.dataset.graphics!=='ready')return;
-    if(!daylightEnvironment){$('ready').textContent='自然光纹理尚未载入；请稍后再运行完整材质检查。';return;}
-    const originalSurfaceMode=surfaceDiagnostics.mode;
-    // Save the authored environment underneath a no-environment override,
-    // then exercise the actual PBR materials instead of a diagnostic proxy.
-    surfaceDiagnostics.restore();
-    const saved={quality:$('inspection-quality').value,lightMode,environment:scene.environment,intensity:scene.environmentIntensity,baselineActive,controlsEnabled:controls.enabled,surfaceMode:originalSurfaceMode};
-    const disabled=[...document.querySelectorAll('button,input,select')].filter(e=>!e.matches('[data-language-select]')).map(e=>[e,e.disabled]);
-    captureBusy=true;controls.enabled=false;disabled.forEach(([e])=>e.disabled=true);$('ready').textContent='正在冻结检视状态并检查实际材质绘制…';
-    const frames=[],files=[];
-    try{
-      surfaceDiagnostics.setMode('surface');$('surface-mode').value='surface';baselineActive=false;refreshModel();
-      for(const [index,quality] of ['high','ultra','balanced','high','ultra'].entries())for(const lighting of ['studio','daylight']){
-        if(stage.dataset.graphics!=='ready')throw Error(t('当前没有可用的 WebGL 绘制。'));
-        surfaceDiagnostics.restore();
-        $('inspection-quality').value=quality;car.setQuality(quality);lightMode=lighting;scene.environment=lighting==='studio'?studioEnvironment:daylightEnvironment;scene.environmentIntensity=lighting==='studio'?.72:.68;
-        surfaceDiagnostics.apply(allModels());const label=String(index+1).padStart(2,'0')+'-'+quality+'-'+lighting;
-        const normal=auditInspectionFrame(label+'-normal'),exported=auditInspectionFrame(label+'-export');
-        const conditions=JSON.parse(JSON.stringify({...metadata({association:{captureId:label,source:'actual-inspection-webgl-frame',imageFile:label+'.png',conditionsFile:label+'.json',pixelsEdited:false}}),programAudit:exported}));
-        const blob=await new Promise((resolve,reject)=>renderer.domElement.toBlob(b=>b?resolve(b):reject(Error(t('此浏览器未提供 PNG 帧。'))),'image/png'));
-        frames.push({case:label,normal,export:exported,imageFile:label+'.png',conditionsFile:label+'.json'});files.push({name:label+'.png',data:blob},{name:label+'.json',data:JSON.stringify(conditions,null,2)});
-      }
-      const report={schema:'roadster.inspection-gpu-matrix-1',modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,createdAt:new Date().toISOString(),status:frames.every(f=>f.normal.status==='passed'&&f.export.status==='passed')?'passed':'failed',cases:frames,shaderFailures:renderPrograms.failures(),scope:'Actual inspection renderer high/ultra and repeated quality/light changes with complete original PNGs. Frozen physical state. Link/draw acceptance is distinct from visual quality and driving performance.'};
-      files.unshift({name:'inspection-gpu-matrix.json',data:JSON.stringify(report,null,2)});download(await captureArchive(files),'roadster-'+MODEL_VERSION+'-inspection-gpu-matrix.zip');$('ready').textContent=report.status==='passed'?'本次实际链接与绘制检查通过；画质与路线性能仍需另验。':'检测到材质链接、资源预算或绘制失败；请导出诊断。';
-    }catch(error){$('ready').textContent='对照采集失败：'+error.message;}
-    finally{
-      surfaceDiagnostics.restore();$('inspection-quality').value=saved.quality;car.setQuality(saved.quality);lightMode=saved.lightMode;scene.environment=saved.environment;scene.environmentIntensity=saved.intensity;baselineActive=saved.baselineActive;refreshModel();surfaceDiagnostics.setMode(saved.surfaceMode);$('surface-mode').value=saved.surfaceMode;surfaceDiagnostics.apply(allModels());captureBusy=false;lastTime=performance.now();
-      if(stage.dataset.graphics==='ready'){controls.enabled=saved.controlsEnabled;disabled.forEach(([e,value])=>e.disabled=value);if(resizePending)resize();renderInspection();}
-      else controls.enabled=false;
-    }
+  $('sheets').scrollTop=0;
+  if(!rig||!space||!car)return;
+  if(id==='space'&&!assemblyView(rig.viewId))view('space',{autoPanel:false});
+  if(id==='appearance'&&assemblyView(rig.viewId))view('front-quarter',{autoPanel:false});
+}
+for(const b of all('[role=tab]')){
+  b.onclick=()=>tab(b.getAttribute('aria-controls'));
+  b.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    const tabs=all('[role=tab]'),i=tabs.indexOf(b);e.preventDefault();
+    const next=tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowLeft'?-1:1)+tabs.length)%tabs.length];
+    next.click();next.focus();
   };
+}
+function localized(){
+  document.title=pair('车辆工坊 · Roadster Flight Lab','Vehicle workshop · Roadster Flight Lab');
+  viewName='';refresh();
+  $('cutaway').textContent=pair(cut?'装回外壳':'拆除外壳',cut?'Refit body':'Remove body');
+  finishReadout();
+  if(stage.dataset.graphics==='unavailable')showFailure();
+  if(noticeCopy)$('notice').textContent=pair(...noticeCopy);
+  if(car)updateReadout();
+  space?.draw();clearance?.draw();
+  if(!clearance)$('motion-title').textContent=pair('扫查运动间隙','Scan moving clearances');
+  if(thrust){studyLinks();axisReadout(thrust.snapshot());}
+  if(rig)requestAnimationFrame(()=>$('inspection-cameras').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'}));
+}
+bindLanguageSelectors();observeTranslations(document.body);onLanguageChange(localized);localized();
+fetch('./deployment.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(value=>{
+  if(value?.modelBuildId===MODEL_BUILD_ID)deployment=value;
+}).catch(()=>{});
 
-  $('capture-frame').onclick=()=>{surfaceDiagnostics.apply(allModels());auditInspectionFrame('single-image-export');renderer.domElement.toBlob(blob=>{if(blob)download(blob,'roadster-'+(baselineActive?baselineVersion:CURRENT_RELEASE)+'-'+viewId+'-'+lightMode+'-'+surfaceDiagnostics.mode+'.png');else $('ready').textContent='此浏览器未提供 PNG 帧。';},'image/png');};
-  async function capturePair(archive){
-    if(car.displayConfiguration!=='experimental'||car.lampMode!=='low-beam'){$('ready').textContent='版本对照使用实验版与近灯；双座或其它灯态请导出当前帧或慢转。';return;}
-    if(captureBusy||stage.dataset.graphics!=='ready')return;
-    const originalActive=baselineActive,originalControlsEnabled=controls.enabled,disabledStates=[...document.querySelectorAll('button,input,select')].map(element=>[element,element.disabled]);
-    captureBusy=true;controls.enabled=false;disabledStates.forEach(([element])=>element.disabled=true);$('ready').textContent='正在锁定机位与物理状态，采集同条件双帧…';
-    try{
-      await loadBaseline();surfaceDiagnostics.restore();
-      const state=sim.telemetry(),length=Number($('suspension').value),steer=Number($('steer').value);
-      for(const model of [car,baseline]){model.setCutaway(cut);model.group.position.y=length-.287;model.update(inspectionPose(model,length,steer,state.wing),0);model.setViewBudget(camera,renderer.getDrawingBufferSize(new THREE.Vector2()).y,{inspection:true});}
-      camera.updateMatrixWorld();surfaceDiagnostics.apply(allModels());
-      const result=await captureInspectionPair({renderer,archive,baselineVersion,currentVersion:CURRENT_RELEASE,canvasFactory:()=>document.createElement('canvas'),
-        render:role=>{if(renderer.getContext().isContextLost())throw new Error(t('采集时 WebGL 上下文不可用。'));car.group.visible=role==='current';baselineCache.forEach(({model})=>model.group.visible=role==='reference'&&model===baseline);auditInspectionFrame('comparison-'+role);},
-        snapshot:(role,association)=>metadata({referenceActive:role==='reference',association}),
-        caption:(role,record)=>(role==='reference'?baselineVersion+' / '+BASELINES[baselineVersion].commit.slice(0,7):CURRENT_RELEASE+' / '+MODEL_BUILD_ID.slice(0,8))+' · '+record.viewId+' · '+record.focalLengthMm+' mm · '+record.lighting,
-        footnote:t('两帧均来自当前设备真实渲染；同机位、光照、悬架、转向与尾翼状态。')});
-      if(archive){download(result.archiveBlob,result.archiveName);$('ready').textContent='两张原始帧、对照图与同次条件已合并导出；captureId 将它们关联。';}
-      else{download(result.pairBlob,result.pairName);$('ready').textContent='已采集同条件双帧；左侧 '+baselineVersion+'，右侧 '+CURRENT_RELEASE+'。';}
-    }catch(error){$('ready').textContent='对照采集失败：'+error.message;}
-    finally{baselineActive=originalActive&&baselineCache.has(baselineVersion);captureBusy=false;lastTime=performance.now();if(stage.dataset.graphics==='ready'){controls.enabled=originalControlsEnabled;refreshModel();disabledStates.forEach(([element,disabled])=>element.disabled=disabled);if(resizePending)resize();renderInspection();}}
-  }
-  $('capture-pair').onclick=()=>capturePair(false);
-  $('capture-bundle').onclick=()=>capturePair(true);
-  $('capture-diagnostics').onclick=async()=>{
-    if(captureBusy||stage.dataset.graphics!=='ready')return;
-    const originalMode=surfaceDiagnostics.mode,originalCorrection=receiverPlaneShadowEnabled.value,originalControls=controls.enabled,
-      disabled=[...document.querySelectorAll('button,input,select')].map(e=>[e,e.disabled]);
-    captureBusy=true;controls.enabled=false;disabled.forEach(([e])=>e.disabled=true);$('ready').textContent='正在冻结当前模型与机位，采集七项隔离画面…';
-    try{
-      const result=await captureInspectionDiagnostics({renderer,canvasFactory:()=>document.createElement('canvas'),
-        render:spec=>{if(renderer.getContext().isContextLost())throw Error(t('采集时 WebGL 上下文不可用。'));surfaceDiagnostics.setMode(spec.mode);receiverPlaneShadowEnabled.value=spec.correction?1:0;surfaceDiagnostics.apply(allModels());auditInspectionFrame('surface-isolation-'+spec.mode);},
-        snapshot:(spec,association)=>metadata({association})});
-      download(result.archiveBlob,result.archiveName);$('ready').textContent='七项原始隔离帧与同次条件已导出。';
-    }catch(error){$('ready').textContent='对照采集失败：'+error.message;}
-    finally{surfaceDiagnostics.setMode(originalMode);receiverPlaneShadowEnabled.value=originalCorrection;surfaceDiagnostics.apply(allModels());captureBusy=false;lastTime=performance.now();if(stage.dataset.graphics==='ready'){controls.enabled=originalControls;disabled.forEach(([e,value])=>e.disabled=value);if(resizePending)resize();renderInspection();}}
-  };
-  function frozenArticulation(){
-    const state=sim.telemetry(),length=Number($('suspension').value),steer=Number($('steer').value);
-    for(const model of allModels()){model.setCutaway(cut);model.group.position.y=length-.287;model.update(inspectionPose(model,length,steer,state.wing),0);}
-  }
-  async function runStudyCapture(kind){
-    if(captureBusy||stage.dataset.graphics!=='ready')return;
-    if(kind==='suite'&&!daylightEnvironment){$('ready').textContent='自然光纹理尚未载入；请稍后再采集完整车模对照。';return;}
-    surfaceDiagnostics.restore();
-    const saved={baselineActive,baselineVersion,baseline,baselineGeometry,cut,sealed,sweep,viewId,photoReference,photoAligned,activeFocalLength,position:camera.position.clone(),quaternion:camera.quaternion.clone(),target:controls.target.clone(),controlsEnabled:controls.enabled,lightMode,environment:scene.environment,intensity:scene.environmentIntensity,display:car.displayConfiguration,lamps:car.lampMode,surfaceMode:surfaceDiagnostics.mode,floor:floor.visible,underLight:underLight.visible,quality:$('inspection-quality').value,caption:$('view-caption').textContent};
-    const disabled=[...document.querySelectorAll('button,input,select')].map(e=>[e,e.disabled]);captureBusy=true;captureAbort=new AbortController();controls.enabled=false;disabled.forEach(([e])=>e.disabled=true);$('capture-stop').hidden=false;$('capture-stop').disabled=false;
-    $('ready').textContent=kind==='suite'?'正在采集六机位同条件车模对照…':'正在录制 12 秒真实慢转；可取消并保留已录部分。';
-    try{
-      surfaceDiagnostics.setMode('surface');$('surface-mode').value='surface';baselineActive=false;
-      if(kind==='suite'){await loadBaseline();car.setDisplayConfiguration('experimental');car.setLampMode('low-beam');$('lamp-mode').value='low-beam';}
-      frozenArticulation();refreshModel();
-      const assertContext=()=>{if(renderer.getContext().isContextLost()||stage.dataset.graphics!=='ready')throw Error(t('采集时 WebGL 上下文不可用。'));};
-      let result;
-      if(kind==='suite')result=await captureVehicleStudy({renderer,views:VEHICLE_STUDY_VIEWS,signal:captureAbort.signal,canvasFactory:()=>document.createElement('canvas'),
-        prepare:spec=>{
-          assertContext();surfaceDiagnostics.restore();view(spec.view);lightMode=spec.lighting;scene.environment=lightMode==='studio'?studioEnvironment:daylightEnvironment;scene.environmentIntensity=lightMode==='studio'?.72:.68;
-          baselineActive=spec.role==='reference';car.group.visible=!baselineActive;baselineCache.forEach(({model})=>model.group.visible=baselineActive&&model===baseline);
-          camera.updateMatrixWorld();for(const model of [car,baseline])model.setViewBudget(camera,renderer.getDrawingBufferSize(new THREE.Vector2()).y,{inspection:true});surfaceDiagnostics.apply(allModels());
-        },render:spec=>auditInspectionFrame('vehicle-study-'+spec.id),snapshot:(spec,association)=>metadata({referenceActive:spec.role==='reference',association})});
-      else{
-        view('front-quarter');baselineActive=false;refreshModel();const target=controls.target.clone(),startVector=camera.position.clone().sub(target),radius=Math.hypot(startVector.x,startVector.z),startAngle=Math.atan2(startVector.x,startVector.z);
-        result=await captureVehicleOrbit({renderer,signal:captureAbort.signal,durationS:12,
-          renderAt:({timeS,angleRad})=>{assertContext();surfaceDiagnostics.restore();camera.position.set(target.x+radius*Math.sin(startAngle+angleRad),target.y+startVector.y,target.z+radius*Math.cos(startAngle+angleRad));camera.lookAt(target);camera.updateMatrixWorld();car.setViewBudget(camera,renderer.getDrawingBufferSize(new THREE.Vector2()).y,{inspection:true});surfaceDiagnostics.apply(allModels());if(timeS===0||timeS>=12)auditInspectionFrame('vehicle-orbit-'+timeS.toFixed(3));else renderInspection();},
-          snapshot:(frame,association)=>({...frame,camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),target:target.toArray()},geometryQuality:car.getRenderCost().geometryQuality,...(frame.index===0?{frozenConditions:metadata({association})}:{}),...(frame.timeS>=12?{lastProgramAudit:renderPrograms.snapshot()}:{} )})});
+function readDraft(){
+  const raw=localStorage.getItem(designKey);
+  if(!raw)return null;
+  const data=JSON.parse(raw);
+  return {input:validateDesign(data.draft),supplyMode:data.conditions?.supplyMode,gasModel:data.conditions?.gasModel};
+}
+let layoutSource;
+function layout(name,changes){
+  let source=layoutSource,input,plan;
+  try{
+    if(name==='stock')source={name,input:STOCK};
+    else if(name==='draft'){
+      const draft=readDraft();
+      if(!draft){
+        notice('请先在车辆改装中保存草稿。','Save a draft in Car setup first.');return;
       }
-      download(result.blob,result.name);$('ready').textContent=result.report.status==='completed'?'真实采集包已导出；图像、透明层与性能仍需独立验收。':result.report.status==='cancelled'?'采集已取消；已完成部分与取消身份已导出。':'采集未通过；原始部分与确切失败状态已导出。';
-    }catch(error){$('ready').textContent='对照采集失败：'+error.message;}
-    finally{
-      surfaceDiagnostics.restore();({baselineActive,baselineVersion,baseline,baselineGeometry,cut,sealed,sweep,viewId,photoReference,photoAligned,activeFocalLength,lightMode}=saved);
-      car.setDisplayConfiguration(saved.display);car.setLampMode(saved.lamps);$('lamp-mode').value=saved.lamps;$('reference-version').value=baselineVersion;scene.environment=saved.environment;scene.environmentIntensity=saved.intensity;floor.visible=saved.floor;underLight.visible=saved.underLight;
-      camera.position.copy(saved.position);camera.quaternion.copy(saved.quaternion);controls.target.copy(saved.target);applyCameraFormat();surfaceDiagnostics.setMode(saved.surfaceMode);$('surface-mode').value=saved.surfaceMode;surfaceDiagnostics.apply(allModels());captureBusy=false;captureAbort=null;lastTime=performance.now();$('capture-stop').hidden=true;$('view-caption').textContent=saved.caption;for(const b of [...$('inspection-cameras').children,...$('photo-cameras').children])b.classList.toggle('selected',b.dataset.view===viewId);
-      if(stage.dataset.graphics==='ready'){disabled.forEach(([e,value])=>e.disabled=value);controls.enabled=saved.controlsEnabled;refreshModel();if(resizePending)resize();renderInspection();}else controls.enabled=false;
+      source={name,...draft};
+    }else if(name==='restore')name=layoutSource.name;
+    input=name==='trial'?validateDesign({...source.input,...changes}):source.input;
+    plan=buildDesign(input,source.supplyMode,source.gasModel);
+  }catch{
+    notice('无法读取有效构型，请在车辆改装中检查。','Check the configuration in Car setup.');return;
+  }
+  configuration=plan.params;layoutSource=source;
+  const simulation=new RoadsterSim(configuration,{world:'windlab'});
+  base=simulation.telemetry();model=input;design=name;
+  clearance?.invalidate();
+  pressed($('stock'),name==='stock');pressed($('design'),name==='draft');
+  $('arm-x').textContent=input.liftArmX.toFixed(2)+' m';
+  $('arm-z').textContent=input.liftArmZ.toFixed(2)+' m';
+  $('cargo').textContent=input.payloadKg.toFixed(0)+' kg';
+  space.update(configuration,base,car.displayConfiguration==='two-seat');
+  mountMarkers();poseDirty=true;refresh();return true;
+}
+function finishReadout(){
+  $('paint-name').textContent=paint[getLanguage()];
+  $('paint-role').textContent=['datum','tide'].includes(style.scheme)?pair('强调色','Accent'):pair('主色','Body colour');
+  $('liveries').style.setProperty('--paint',paint.color);
+  if(!$('finish-share').hidden)$('finish-url').value=finishURL(location.href,paint,style);
+}
+// Show the edited part when a previous inspection hid the shell. Keep a
+// freely chosen exterior angle and lighting-only comparisons intact.
+function revealFinish(){
+  if(stage.dataset.graphics!=='ready')return;
+  // A changed preview must not still carry the previous save receipt.
+  $('notice').hidden=true;
+  if(['diffuse','normals','wireframe'].includes(surface.mode))$('surface-mode').value='surface';
+  if(cut){forcedCut=false;setCutaway(false);}
+  if(assemblyView(rig.viewId)||['cockpit','under','suspension'].includes(rig.viewId))view('front-quarter',{autoPanel:false});
+}
+function choosePaint(item){
+  revealFinish();surface.restore();paint=item;car.setColor(item.color);
+  for(const b of $('paints').children)pressed(b,b.dataset.paint===item.color);
+  finishReadout();applySurface();
+}
+async function chooseStyle(next){
+  const ticket=++finishRequest;
+  style=next;
+  finishLoading=true;$('save-paint').disabled=$('finish-link').disabled=$('finish-copy').disabled=true;
+  $('liveries').setAttribute('aria-busy','true');
+  try{
+    // Load before restoring diagnostic materials. An old request cannot
+    // overwrite a more recent choice on a slow connection.
+    if((next.scheme!=='factory'||next.wheels!=='alloy')&&!car.livery)await import('./roadster-livery.js');
+    if(ticket!==finishRequest)return;
+    revealFinish();surface.restore();await car.setLivery(next);
+  }catch{
+    if(ticket!==finishRequest)return;
+    style=car.livery??ORIGINAL;
+    notice('涂装不可用，已保留基础车漆。','Livery unavailable. Base paint retained.');
+  }finally{
+    if(ticket===finishRequest){
+      finishLoading=false;$('save-paint').disabled=$('finish-link').disabled=$('finish-copy').disabled=false;
+      $('liveries').setAttribute('aria-busy','false');
+      for(const b of all('[data-scheme]'))pressed(b,b.dataset.scheme===style.scheme);
+      $('wheel-finish').value=style.wheels;
+      const input=$('car-number');
+      input.disabled=style.scheme==='factory';
+      if(document.activeElement!==input)input.value=input.disabled?'':style.number;
+      finishReadout();applySurface();
     }
   }
-  $('capture-study').onclick=()=>runStudyCapture('suite');$('capture-orbit').onclick=()=>runStudyCapture('orbit');$('capture-stop').onclick=()=>captureAbort?.abort();
-  renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();captureAbort?.abort();cancelAnimationFrame(frameId);fail('当前浏览器 WebGL 上下文已丢失。检视渲染暂停，元数据可导出；请刷新后重试。');});
-  const drawingSize=new THREE.Vector2();let statusTime=-Infinity;
-  function refreshStatus(){if(photoReference)updateReferencePanel();const cost=(baselineActive?baseline:car).getRenderCost();$('inspection-status').textContent=t('细节')+' '+(cost.geometryQuality||cost.quality)+' · '+Math.round(cost.triangles).toLocaleString()+' triangles\n'+RIG.id+'\n'+t('轮距 1.78 m · 轴距 2.84 m · R 0.372 m');}
-  onLanguageChange(()=>{refreshStatus();refreshDisplayIdentity();});
-  function frame(now){if(captureBusy){lastTime=now;frameId=requestAnimationFrame(frame);return;}const dt=Math.max(0,Math.min(.05,(now-lastTime)/1000));lastTime=now;surfaceDiagnostics.restore();
-    if(sweep){$('suspension').value=.325+.085*Math.sin(now*.0007);$('steer').value=.49*Math.sin(now*.0011);}
-    const length=Number($('suspension').value),steer=Number($('steer').value);$('length').textContent=length.toFixed(3)+' m';$('angle').textContent=[.89,-.89].map(x=>(frontWheelSteer(steer,x)*180/Math.PI).toFixed(1)+'°').join(' / ');
-    sim.step(dt,{});const state=sim.telemetry();$('wing-value').textContent=Math.round((state.wing?.deployment||0)*100)+'% 实际';
-    for(const model of [car,...[...baselineCache.values()].map(e=>e.model)]){model.group.position.y=length-.287;model.update(inspectionPose(model,length,steer,state.wing),dt);}
-    controls.update();camera.updateMatrixWorld();for(const model of [car,...[...baselineCache.values()].map(e=>e.model)])model.setViewBudget(camera,renderer.getDrawingBufferSize(drawingSize).y,{inspection:true});surfaceDiagnostics.apply(allModels());renderInspection();
-    if(now-statusTime>250){refreshStatus();statusTime=now;}frameId=requestAnimationFrame(frame);
+}
+function lighting(id){
+  surface.restore();studio.setMode(id);lightMode=id;applySurface();
+  for(const b of all('[data-light]'))pressed(b,b.dataset.light===id);
+  refresh();
+}
+function applySurface(){
+  surface.setMode($('surface-mode').value);
+  surface.apply([car]);refresh();
+}
+function updateReadout(){
+  const cost=car.getRenderCost(),triangles=cost.triangles.toLocaleString();
+  $('inspection-status').textContent=(design==='trial'?pair('试装 · ','Trial · '):'')+pair(triangles+' 个三角形 · '+cost.meshes+' 个可见网格',
+    triangles+' triangles · '+cost.meshes+' visible meshes');
+}
+function reshape(change){
+  surface.restore();change();applySurface();updateReadout();poseDirty=true;
+}
+function setCutaway(on){
+  cut=on;pressed($('cutaway'),on);
+  $('cutaway').textContent=pair(on?'装回外壳':'拆除外壳',on?'Refit body':'Remove body');
+  reshape(()=>car.setCutaway(on));
+}
+function studyLinks(){
+  const id=rig.viewId;
+  $('locate').textContent=id==='mounts'?pair('查看空间','Inspect bays'):pair('查看挂点','Find mounts');
+  $('axes').textContent=id==='thrust'?pair('查看空间','Inspect bays'):pair('查看推力轴','Lift axes');
+}
+function axisReadout(result){
+  if(!result||!thrust.root.visible)return;
+  const {lateralDeg,longitudinalDeg,resultantDeg,verticalFraction,wheel,tray}=result;
+  const angle=v=>(v>=.005?'+':'')+Number(v.toFixed(2))+'°';
+  const text=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value;};
+  text('axis-x',angle(lateralDeg));text('axis-z',angle(longitudinalDeg));
+  text('axis-angle',resultantDeg.toFixed(2)+'°');
+  text('axis-up',(100*verticalFraction).toFixed(2)+'%');
+  text('axis-legend',resultantDeg>.01?
+    pair('箭头示意推力方向，虚线指向车体上方。正角向外，排气与箭头反向。',
+      'Arrows show thrust direction, dashed lines show body up. Positive angles point outwards. Exhaust flows opposite the arrows.'):
+    pair('箭头沿车体向上，排气与箭头反向。箭长不表示推力大小。','Arrows point up along the body, opposite the exhaust. They show direction only.'));
+  const alerts=[];
+  const names=ids=>ids.length===4?pair('四处','All four'):ids.map(id=>
+    pair(({FL:'左前',FR:'右前',RL:'左后',RR:'右后'})[id]+' '+id,id)).join(' / ');
+  if(wheel.length)alerts.push(pair('喷口进入轮组预留区','Outlet in wheel envelope')+' · '+names(wheel));
+  if(tray.length)alerts.push(pair('喷口穿过未开孔底板','Outlet crosses uncut tray')+' · '+names(tray));
+  const hit=String(alerts.length>0);
+  if($('axis-contact').dataset.hit!==hit)$('axis-contact').dataset.hit=hit;
+  const note=alerts.length?pair('橙圈 · ','Orange ring · ')+alerts.join(pair('。','. ')):'';
+  text('axis-contact',note||pair('当前采样未发现重叠。','No overlap in this sample.'));
+  text('axis-alert',note);
+  if($('axis-alert').hidden===!!note)$('axis-alert').hidden=!note;
+}
+function view(id,{autoPanel=true}={}){
+  if(!VIEWS.some(v=>v.id===id))id='front-quarter';
+  const assembly=assemblyView(id),seeThrough=assembly||id==='suspension';
+  if(seeThrough&&!cut){setCutaway(true);forcedCut=true;}
+  if(!seeThrough&&forcedCut){setCutaway(false);forcedCut=false;}
+  const scanning=id==='clearance';
+  if(scanning){autoSweep(false);poseDirty=true;}
+  rig.view(id,scanning?clearance.closeup():null);
+  car.setAssemblyView(assembly,{seats:id==='space'});car.setInteriorView(rig.interior);
+  clearance.visible(scanning);
+  space.visible(id==='space');$('export-overlay').hidden=id!=='space';
+  thrust.root.visible=id==='thrust';
+  $('axis-field').hidden=$('export-axes').hidden=id!=='thrust';
+  if(thrust.root.visible)poseDirty=true;
+  else $('axis-alert').hidden=true;
+  studyLinks();
+  applySurface();updateReadout();
+  if(autoPanel&&(seeThrough||id==='under'))tab(assembly?'space':'hardware');
+  for(const b of $('inspection-cameras').children){
+    pressed(b,b.dataset.view===id);
+    if(b.dataset.view===id)b.scrollIntoView?.({block:'nearest',inline:'nearest'});
   }
-  if(inspectionParams.has('view'))view(inspectionParams.get('view'));
-  if(inspectionParams.get('display')==='official-study'){car.setDisplayConfiguration('official-study');refreshDisplayIdentity();}
-  if(['off','drl','low-beam'].includes(inspectionParams.get('lamps'))){car.setLampMode(inspectionParams.get('lamps'));$('lamp-mode').value=car.lampMode;}
-  if(VEHICLE_SURFACE_MODES.some(m=>m.id===inspectionParams.get('surface')))$('surface-mode').value=inspectionParams.get('surface');
-  if(inspectionParams.get('shadow')==='legacy')$('shadow-correction').checked=false;
-  applySurfaceMode();frameId=requestAnimationFrame(frame);
-}catch(error){fail('此环境无法创建三维渲染上下文：'+error.message+'。这不会证明网站的车辆网格或着色器存在故障。');console.error(error);}
+  viewName='';refresh();
+}
+const marks=[],clipPoint=new T.Vector3();
+function mountMarkers(){
+  marks.length=0;
+  const overlay=$('mount-points');
+  overlay.replaceChildren();
+  const add=(position,kind)=>{
+    const el=document.createElement('i');el.className=kind;
+    overlay.append(el);marks.push({el,position});
+  };
+  for(const jet of base.nozzles.filter(v=>v.kind==='lift'))add(jet.position,'outlet');
+  if(model.payloadKg>0)for(const x of [-1,1])for(const z of [-1,1]){
+    add({x:x*model.payloadArmX,y:0,z:z*model.payloadArmZ},'payload');
+  }
+}
+function projectMarkers(){
+  const overlay=$('mount-points');
+  overlay.hidden=rig.viewId!=='mounts'||busy||document.body.classList.contains('focus');
+  if(overlay.hidden)return;
+  for(const {el,position} of marks){
+    const p=clipPoint.copy(position).project(camera);
+    el.hidden=Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))>1;
+    el.style.left=(50+50*p.x)+'%';el.style.top=(50-50*p.y)+'%';
+  }
+}
+function autoSweep(on){
+  sweep=on;pressed($('sweep'),on);refresh();
+}
+function skirt(on){
+  sealed=on;pressed($('seal'),on);poseDirty=true;refresh();
+}
+function applyPose(dt){
+  const length=number('suspension'),steer=number('steer'),deployment=number('wing-deployment');
+  $('length').textContent=Math.round(length*1000)+' mm';
+  $('angle').textContent=(steer*180/Math.PI).toFixed(1)+'°';
+  $('wing-value').textContent=Math.round(deployment*100)+'%';
+  const down=.31+length;
+  const layoutChanged=pose?.mounts!==base.mounts;
+  pose={...base,altitude:down,steeringCentreDeg:steer*180/Math.PI,contactCount:4,
+    wheelStates:car.wheels.map(w=>({id:w.id,suspensionLength:length,rotation:0,steer:w.z>0?frontWheelSteer(steer,.89*w.side):0})),
+    wing:{deployment,...rearWingPose(deployment)},suctionEnabled:sealed,
+    sealLipExtensions:base.sealLipExtensions.map(()=>sealed?down-.329:.074),
+    electricalSupply:{...base.electricalSupply,fanSpinFraction:sealed?1:0}};
+  car.update(pose,dt);poseDirty=false;
+  if(thrust.root.visible)axisReadout(thrust.update(car));
+  clearance.update(length,steer);
+  for(const i of [0,1]){
+    const wheel=pose.wheelStates[i],link=car.suspensions[i];
+    $('angle-'+wheel.id).textContent=(wheel.steer*180/Math.PI).toFixed(1)+'°';
+    $('length-'+wheel.id).textContent=(link.seatSpanM*1000).toFixed(1)+' mm';
+    $('crank-'+wheel.id).textContent=(link.bell.rotation.z*180/Math.PI).toFixed(1)+'°';
+  }
+  if(layoutChanged)updateReadout();
+}
+function resize(){
+  if(busy){resizePending=true;return;}
+  const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
+  // On a low-DPI desktop supersample the close-up meshes as well as using
+  // MSAA. Preserve a fixed pixel budget for dense screens and 4K desktops.
+  const density=car.quality==='ultra'?1.55:car.quality==='high'?1.18:1;
+  renderer.setPixelRatio(Math.min(Math.max(density,devicePixelRatio||1),2,Math.sqrt(5e6/(w*h))));
+  renderer.setSize(w,h,false);camera.aspect=w/h;rig.fit();viewName='';resizePending=false;
+  $('inspection-cameras').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  refresh();
+}
+const underside=()=>camera.position.y<-.46||rig.floating;
+function render(){
+  studio.setPose({under:underside(),interior:rig.interior,floorY:-.31-number('suspension')});
+  thrust.face(camera);studio.prepare(camera,surface.mode==='surface'&&!cut);
+  clearance.render(camera,busy||document.body.classList.contains('focus'),()=>renderer.render(scene,camera));
+  const current=VIEWS.find(v=>v.id===rig.viewId);
+  const label=(rig.free?pair('自由环视','Orbit'):current[getLanguage()])+'   /   '+Math.round(camera.getFocalLength())+' mm';
+  if(viewName!==label){viewName=label;$('view-caption').textContent=label;}
+  pressed($('orbit'),rig.controls.autoRotate);projectMarkers();
+  space.project(camera,busy||document.body.classList.contains('focus'));
+}
+function frame(now){
+  if(paused)return;
+  raf=requestAnimationFrame(frame);
+  const dt=Math.max(0,Math.min(.05,(now-lastTime)/1000));lastTime=now;
+  if(busy)return;
+  if(sweep){
+    const a=now*.0011;
+    $('steer').value=.49*Math.sin(a);
+    $('suspension').value=.325+.085*Math.cos(.74*a);
+    $('wing-deployment').value=.5+.5*Math.cos(.6*a);
+    poseDirty=true;
+  }
+  rig.controls.update(dt);
+  if(!dirty&&!poseDirty&&!sealed)return;
+  if(poseDirty)applyPose(dt);
+  else if(sealed)car.update(pose,dt);
+  render();dirty=false;
+}
+
+function metadata(frame=null){
+  const lift=pose?.nozzles.filter(n=>n.kind==='lift');
+  return {schema:'roadster.vehicle-workshop',version:1,createdAt:new Date().toISOString(),modelVersion:MODEL_VERSION,
+    modelBuildId:MODEL_BUILD_ID,sourceCommit:deployment?.sourceCommit??null,displayOnly:true,
+    graphicsAvailable:stage.dataset.graphics==='ready',device:graphics,frameAssociation:frame,
+    geometry:VEHICLE_GEOMETRY,design,model,trialBase:design==='trial'?layoutSource.name:undefined,
+    packaging:space?.snapshot(),volumeStudy:rig?.viewId==='space',
+    thrustStudy:thrust?.root.visible?thrust.snapshot():null,
+    clearanceStudy:clearance?.snapshot(!frame||frame.file?.endsWith('.png'),frame?.index>0),
+    view:rig?.snapshot(),lighting:lightMode,exposure:renderer?.toneMappingExposure,
+    environmentIntensity:scene?.environmentIntensity,resolution:renderer?[renderer.domElement.width,renderer.domElement.height]:null,
+    colour:paint.color,livery:car?.livery,lamps:car?.lampMode,display:car?.displayConfiguration,cutaway:cut,mountStudy:!!car?.group.userData.assemblyOnly,surface:surface?.snapshot(),cost:car?.getRenderCost(),
+    pose:pose?{floorY:-pose.altitude,wheelStates:pose.wheelStates,
+      linkage:car.suspensions.map((s,i)=>({wheel:car.wheels[i].id,seatSpanM:s.seatSpanM,rockerRad:s.bell.rotation.z})),wing:pose.wing,sealed,sealLipExtensions:pose.sealLipExtensions,
+      liftIds:lift.map(n=>n.id),liftOutlets:lift.map(n=>n.position),liftDirections:lift.map(n=>n.direction),
+      fanAngles:car.propulsion.fans.map(f=>f.rotation.z)}:null,
+    scope:'Static inspection pose. The model uses SI units. Equipment packaging and wheel linkages are illustrative. No solver outcome or measured aerodynamic coefficients are inferred from these meshes.'};
+}
+const capturePNG=canvas=>new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed')),'image/png'));
+async function save(kind){
+  if(busy)return;
+  if(finishLoading){notice('涂装载入中，请稍候。','The livery is loading. Please try again shortly.');return;}
+  if(stage.dataset.graphics!=='ready'){if(kind==='metadata')await exportJson(metadata(),'roadster-workshop.json');return;}
+  if(clearance.active){
+    if(poseDirty)applyPose(0);
+    if(clearance.running){notice('请等间隙扫查完成后再导出。','Finish the clearance scan before exporting.');return;}
+  }
+  const id='roadster-'+Date.now().toString(36),controls=rig.controls;
+  const enabled=controls.enabled,disabled=all('button,input,select').map(b=>[b,b.disabled]);
+  busy=true;controls.enabled=false;$('mount-points').hidden=true;$('space-labels').hidden=true;
+  for(const [b] of disabled)b.disabled=true;
+  let restore=()=>{};
+  try{
+    if(poseDirty)applyPose(0);
+    if(renderer.getContext().isContextLost())throw Error('WebGL context lost');
+    if(kind==='glb'){
+      notice('正在编写 GLB…','Writing GLB…',30000);
+      const {GLTFExporter}=await import('./vendor/addons/exporters/GLTFExporter.js');
+      const info=metadata({id,file:id+'.glb',materials:'authored'});
+      surface.restore();restore=applySurface;
+      const model=exportModel(car.group,info);
+      const data=await new GLTFExporter().parseAsync(model,{binary:true,onlyVisible:true});
+      $('notice').hidden=true;
+      await exportFile(data,id+'.glb','model/gltf-binary');
+    }else if(kind==='orbit'){
+      const prevCamera=camera.clone(),prevTarget=controls.target.clone(),prevInterior=rig.interior;
+      restore=()=>{
+        camera.copy(prevCamera);controls.target.copy(prevTarget);
+        car.setInteriorView(prevInterior);applySurface();
+      };
+      car.setInteriorView(false);applySurface();
+      camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(12*Math.PI/180)*Math.max(1,1.74/camera.aspect)));
+      camera.updateProjectionMatrix();
+      $('capture-stop').hidden=false;$('capture-stop').disabled=false;
+      $('capture-stop').scrollIntoView({block:'nearest'});
+      recorder=new AbortController();
+      const subject=clearance.orbit();
+      const renderOrbit=angleRad=>{
+        if(renderer.getContext().isContextLost())throw Error('WebGL context lost');
+        rig.captureOrbit(angleRad,subject);studio.setPose({under:!!subject,floorY:-.31-number('suspension')});
+        thrust.face(camera);studio.prepare(camera,surface.mode==='surface'&&!cut);
+        clearance.render(camera,true,()=>renderer.render(scene,camera));
+      };
+      // Lift axes usually start below the chassis. Prepare the above-floor
+      // lighting variant before starting the video clock and stream.
+      if(underside()){
+        renderOrbit(0);
+        // The pending rAF timestamp can predate the program compilation.
+        // Discard that timestamp before sampling the first camera pose.
+        await new Promise(resolve=>{
+          const timer=setTimeout(resolve,250);
+          requestAnimationFrame(()=>{clearTimeout(timer);resolve();});
+        });
+      }
+      const result=await captureVehicleOrbit({renderer,signal:recorder.signal,
+        renderAt({timeS,angleRad}){
+          renderOrbit(angleRad);
+          $('capture-stop').textContent=pair('停止录制','Stop recording')+'  '+timeS.toFixed(1)+' / 12 s';
+        },
+        snapshot:(spec,association)=>{
+          const state=metadata({...spec,...association});state.view.view='turntable';return state;
+        }
+      });
+      if(result.report.status==='failed')notice('录制未完成，下载文件中包含诊断。','Recording incomplete. The download contains details.',6000);
+      await exportFile(result.blob,result.name,result.blob.type);
+    }else if(kind==='metadata'){
+      await exportJson(metadata(),id+'.json');
+    }else{
+      render();
+      const file=id+'.png',info=metadata({id,file}),png=await capturePNG(renderer.domElement);
+      if(kind==='bundle'){
+        const data=await captureArchive([{name:file,data:png},{name:id+'.json',data:JSON.stringify(info,null,2)}]);
+        await exportFile(data,id+'.zip','application/zip');
+      }else await exportFile(png,file,'image/png');
+    }
+  }catch(error){
+    console.error(error);notice('导出失败，请检查浏览器图形与录制支持。','Export failed. Check graphics and recording support.',6000);
+  }finally{
+    restore();recorder=null;$('capture-stop').hidden=true;
+    for(const [b,off] of disabled)b.disabled=off;
+    controls.enabled=enabled;busy=false;lastTime=performance.now();
+    if(resizePending)resize();refresh();
+  }
+}
+
+function bind(){
+  for(const item of PAINTS){
+    const b=document.createElement('button');
+    b.style.setProperty('--paint',item.color);b.title=item.zh;b.dataset.paint=item.color;b.setAttribute('aria-label',item.zh);
+    b.onclick=()=>choosePaint(item);$('paints').append(b);
+  }
+  for(const v of VIEWS){
+    const b=document.createElement('button');b.textContent=v.zh;b.dataset.view=v.id;
+    if(v.id==='under')b.id='under';b.onclick=()=>view(v.id);$('inspection-cameras').append(b);
+  }
+  for(const b of all('[data-scheme]'))b.onclick=()=>chooseStyle({...style,scheme:b.dataset.scheme});
+  $('wheel-finish').onchange=event=>chooseStyle({...style,wheels:event.target.value});
+  const serial=$('car-number');
+  serial.onfocus=()=>serial.select();
+  serial.oninput=event=>{
+    if(event.isComposing)return;
+    const digits=serial.value.normalize('NFKC').replace(/\D/g,'').slice(0,2);
+    serial.value=digits;
+    chooseStyle({...style,number:digits?digits.padStart(2,'0'):''});
+  };
+  serial.onblur=()=>{serial.value=style.number;};
+  serial.onkeydown=event=>{if(event.key==='Enter')serial.blur();};
+  $('save-paint').onclick=()=>{
+    try{
+      saveFinish(paint.color,car.livery);
+      notice('涂装已应用到驾驶。','Finish saved for driving.');
+    }catch{notice('浏览器不允许本地保存。','Local storage unavailable.');}
+  };
+  const link=$('finish-url'),share=$('finish-share');
+  link.onclick=()=>link.select();
+  $('finish-link').onclick=()=>{
+    share.hidden=!share.hidden;
+    $('finish-link').setAttribute('aria-expanded',String(!share.hidden));
+    if(!share.hidden)finishReadout();
+  };
+  $('finish-copy').onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(link.value);
+      notice('已复制外观链接。','Finish link copied.');
+    }catch{
+      link.focus();link.select();
+      notice('请手动复制已选中的链接。','Copy the selected link manually.');
+    }
+  };
+  for(const b of all('[data-light]'))b.onclick=()=>lighting(b.dataset.light);
+  $('lamp-mode').onchange=e=>{car.setLampMode(e.target.value);applySurface();};
+  $('display-configuration').onchange=$('space-seat').onchange=e=>{
+    const value=e.target.value;
+    $('display-configuration').value=value;
+    reshape(()=>car.setDisplayConfiguration(value));
+    space.update(configuration,base,value==='two-seat');
+    if(e.target.id==='space-seat'&&rig.viewId!=='space')view('space');
+  };
+  $('inspection-quality').onchange=e=>{reshape(()=>car.setQuality(e.target.value));clearance.invalidate();resize();};
+  $('surface-mode').onchange=applySurface;
+  $('cutaway').onclick=()=>{
+    forcedCut=false;setCutaway(!cut);
+    if(!cut&&assemblyView(rig.viewId))view('top',{autoPanel:false});
+  };
+  $('sweep').onclick=()=>autoSweep(!sweep);
+  $('seal').onclick=()=>skirt(!sealed);
+  $('reset-pose').onclick=()=>{
+    autoSweep(false);skirt(false);
+    for(const b of all('input[type=range]'))b.value=b.defaultValue;
+    poseDirty=true;
+  };
+  $('linkage').onclick=()=>view('suspension');
+  $('hardware-mounts').onclick=()=>view('mounts');
+  $('locate').onclick=()=>view(rig.viewId==='mounts'?'space':'mounts');
+  $('axes').onclick=()=>view(rig.viewId==='thrust'?'space':'thrust');
+  $('motion-open').onclick=()=>view(clearance.active?'space':'clearance');
+  $('stock').onclick=()=>layout('stock');
+  $('design').onclick=()=>{if(layout('draft')&&!assemblyView(rig.viewId))view('space');};
+  for(const b of all('input[type=range]'))b.oninput=()=>{autoSweep(false);poseDirty=true;};
+  $('orbit').onclick=()=>{
+    if(rig.interior)view('front-quarter',{autoPanel:false});
+    rig.setAutoRotate(!rig.controls.autoRotate);
+  };
+  $('reset-view').onclick=()=>view(rig.viewId,{autoPanel:false});
+  $('expand').onclick=()=>{
+    const on=document.body.classList.toggle('focus');pressed($('expand'),on);resize();
+  };
+  for(const [button,kind] of Object.entries({frame:'frame',bundle:'bundle',glb:'glb',meta:'metadata',orbit:'orbit'})){
+    $('capture-'+button).onclick=()=>save(kind);
+  }
+  $('capture-stop').onclick=()=>recorder?.abort();
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){
+      if(recorder)recorder.abort();
+      else if(document.body.classList.contains('focus'))$('expand').click();
+    }
+    if(busy||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('select,input'))return;
+    if(/^[1-9]$/.test(e.key))view(VIEWS[+e.key-1].id);
+  });
+}
+
+async function start(){
+  renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
+  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.outputColorSpace=T.SRGBColorSpace;
+  const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
+  graphics={renderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),version:gl.getParameter(gl.VERSION)};
+  scene=new T.Scene();camera=new T.PerspectiveCamera(35,1,.012,90);
+  stage.append(renderer.domElement);
+  studio=createStudio(scene,renderer);surface=createVehicleSurfaceDiagnostics(scene);
+  rig=createRig(camera,renderer.domElement,refresh);
+  car=createRoadster({inspection:true,quality:'ultra'});scene.add(car.group);
+  space=createPackagingStudy(scene,pair,refresh,()=>{if(rig.viewId!=='space')view('space');});
+  thrust=createThrustStudy(scene);
+  clearance=createClearanceStudy({
+    scene,car,thrust,spec:VEHICLE_GEOMETRY,pair,refresh,
+    setPose(lengthM,steerRad){
+      if(busy)return;
+      autoSweep(false);
+      $('suspension').value=lengthM;$('steer').value=steerRad;
+      poseDirty=true;refresh();
+    },
+    aim:closeup=>rig.view('clearance',closeup),
+    readLayout:()=>({design,source:layoutSource.name,liftArmX:model.liftArmX,liftArmZ:model.liftArmZ,
+      liftCantXDeg:model.liftCantXDeg,liftCantZDeg:model.liftCantZDeg}),
+    reload:()=>layout(design,model),
+    restore:()=>layout('restore'),
+    trial:values=>layout('trial',values)
+  });
+  layout('stock');bind();
+  let savedPaint;try{savedPaint=localStorage.getItem(PAINT_KEY);}catch{}
+  const preview=readFinishPreview(params,PAINTS);
+  choosePaint(preview?.paint??PAINTS.find(p=>p.color===savedPaint)??PAINTS[0]);
+  await chooseStyle(preview?.style??readLivery());
+  lighting(['daylight','night'].includes(params.get('light'))?params.get('light'):'studio');
+  for(const [key,id] of [['lamps','lamp-mode'],['quality','inspection-quality'],['display','display-configuration'],['surface','surface-mode']]){
+    const value=params.get(key);
+    if(value&&[...$(id).options].some(o=>o.value===value)){
+      $(id).value=value;$(id).dispatchEvent(new Event('change'));
+    }
+  }
+  const draft=params.get('layout')==='draft'&&layout('draft');
+  view(params.get('view')||(draft?'space':'front-quarter'));
+  if(params.get('cutaway')==='1'){forcedCut=false;setCutaway(true);}
+  resize();applyPose(0);render();updateReadout();
+  stage.dataset.graphics='ready';$('loading').hidden=true;
+  if(preview&&style===preview.style&&$('notice').hidden){
+    notice('正在预览链接中的外观，驾驶设置未变。','Previewing a shared finish. Driving settings are unchanged.',2800);
+  }
+  const observer=new ResizeObserver(resize);observer.observe(stage);
+  renderer.domElement.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();paused=true;cancelAnimationFrame(raf);recorder?.abort();
+    unavailable(new Error('WebGL context lost'));
+  });
+  renderer.domElement.addEventListener('webglcontextrestored',()=>location.reload());
+  window.addEventListener('pagehide',event=>{
+    if(event.persisted)return;
+    paused=true;cancelAnimationFrame(raf);observer.disconnect();recorder?.abort();
+    rig.controls.dispose();space.dispose();thrust.dispose();clearance.dispose();surface.dispose();studio.dispose();car.dispose();renderer.dispose();
+  });
+  frame(performance.now());
+}
+$('capture-meta').onclick=()=>save('metadata');
+start().catch(unavailable);

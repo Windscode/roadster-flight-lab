@@ -132,7 +132,7 @@ for(let i=0;i<24;i++){
   box('forum-fan-roof-'+i,[chord+.02,.48,5.0],[x,19.16,z],'ivory',[0,-am-Math.PI/2,0],'plan-roof');
 }
 box('forum-back-screen',[.8,11.8,51],[553,14.42,365],'aged-copper');
-for(const z of [340,390])box('forum-side-screen-'+z,[30,7,.30],[538,12.02,z],'aged-copper');
+for(const z of [340,390])box('forum-side-screen-'+z,[30,7.4,.30],[538,11.82,z],'aged-copper');
 export const CITY_ROUTE_CORRIDOR=createRouteCorridorPlan(CITY_STREETS);
 solids.push(...CITY_ROUTE_CORRIDOR.solids);
 export const CITY_PLAN_SOLIDS=solids;

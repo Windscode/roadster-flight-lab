@@ -43,7 +43,7 @@ for(let step=0;step<180/dt;step++){
 }
 const record=recorder.finish('completed','180 seconds of continuous production-physics loop inputs');validateExperimentRecord(record);
 assert.ok(loops>=1,'Must complete the entire street loop');assert.equal(hullContacts,0);assert.ok(maxLateral<3);
-mkdirSync('.runtime/release-route',{recursive:true});mkdirSync(`qa/browser-${REPORT_VERSION}`,{recursive:true});
-const bytes=Buffer.from(JSON.stringify(record));writeFileSync('.runtime/release-route/route.json',bytes);writeFileSync(`qa/browser-${REPORT_VERSION}/route-record.json.gz`,gzipSync(bytes,{level:9}));
+mkdirSync('.runtime/release-route',{recursive:true});
+const bytes=Buffer.from(JSON.stringify(record));writeFileSync('.runtime/release-route/route.json',bytes);writeFileSync(`.runtime/release-route/route-record.json.gz`,gzipSync(bytes,{level:9}));
 const summary={modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,durationS:record.durationS,steps:record.stepCount,loops,distanceM:distance,maxCentrelineErrorM:maxLateral,minContacts,hullContacts,storedSamples:record.samples.length,inputRuns:record.inputRuns.length,bytes:bytes.length,scope:'Numerical command generator on the complete retained Weave/Crosstown/Foundry/Canal loop. Browser replay/rendering acceptance is separate. No native driver or broader cross-district route claim.'};
-writeFileSync(`qa/browser-${REPORT_VERSION}/route-generation.json`,JSON.stringify(summary,null,2)+'\n');console.log(JSON.stringify(summary));
+writeFileSync(`.runtime/release-route/route-generation.json`,JSON.stringify(summary,null,2)+'\n');console.log(JSON.stringify(summary));

@@ -90,31 +90,43 @@ for(let i=0;i<60;i++)unpowered.advanceFixed({},DT);
 assert.ok(unpowered.telemetry().wing.deployment>.74);
 checks.push({name:'verified-1.0-unpowered-wing-counterexample',deployment:unpowered.telemetry().wing.deployment,auxiliaryJ:unpowered.telemetry().energyAccounting.auxiliaryJ});
 
-// Isolate actuator supply from the deliberately revised coasting resistance.
-// Both sides use the frozen wheel law, and every state field is compared.
-// The current production wheel law is exercised in the driving-study gate.
-class SupplyComparison extends RoadsterSim {
-  _wheels(dt,input){return Before.prototype._wheels.call(this,dt,input);}
-}
+// Compare the actual power and actuator limits against the historical car.
+// The 2.0 valve integral, variable mass, damping and wing model legitimately
+// change position and wheel loads. Require exact state continuation within
+// this model, and verify the supply contract independently in both models.
 for(const [scenario,params]of [['free',{}],['hover',{supplyMode:'finite'}],['free',{roadSurface:'wet'}]]){
-  const current=new SupplyComparison(params),old=new Before(params);current.reset(scenario);old.reset(scenario);
+  const current=new RoadsterSim(params),old=new Before(params);
+  current.reset(scenario);old.reset(scenario);
+  let mirror,maxBalanceErrorJ=0,peakThrustN=0;
   for(let i=0;i<240;i++){
     const input=scenario==='hover'?{lift:i<60?.4:0,pitch:i>=120&&i<180?.15:0}:{throttle:i<100?.35:0,steer:i>=60&&i<120?.2:0,brake:i>=130?.35:0};
     const now=current.advanceFixed(input,DT),prior=old.advanceFixed(input,DT);
-    for(const key of ['position','quaternion','velocity','angularVelocity','wing','energyAccounting','gasMass','thrustN','wheelStates'])
-      assert.deepEqual(now[key],prior[key],`Default ambient ${key} diverged at ${scenario}/${i}`);
-    const reference=structuredClone(prior.reference);
-    // 1.2 exposes the actual height reference used by hover in its displayed position.
-    if(reference.mode==='hover'&&reference.stabilizationMode!=='hold')reference.position.y=reference.height;
-    assert.deepEqual(now.reference,reference);
+    for(const [sim,t] of [[current,now],[old,prior]]){
+      assert.equal(t.fault,null);assert.equal(sim._hasPower,true);
+      assert.ok(t.pressureBar>=sim.params.regulatorBar);
+      assert.ok(t.nozzles.every(n=>n.command>=0&&n.command<=n.maxForce+1e-8&&n.force>=0&&n.force<=n.maxForce+1e-8));
+      close(t.energyAccounting.auxiliaryJ,AUXILIARY_POWER_W*(i+1)*DT);
+      close(t.energyAccounting.unservedAuxiliaryJ,0);
+      maxBalanceErrorJ=Math.max(maxBalanceErrorJ,Math.abs(t.energyAccounting.balanceErrorJ));
+      assert.ok(maxBalanceErrorJ<.02);
+    }
+    assert.deepEqual(now.nozzles.map(n=>[n.id,n.maxForce]),prior.nozzles.map(n=>[n.id,n.maxForce]));
+    assert.equal(now.supplyMode,prior.supplyMode);
+    peakThrustN=Math.max(peakThrustN,now.thrustN);
+    if(mirror){
+      const continued=mirror.advanceFixed(input,DT);
+      for(const key of ['position','quaternion','velocity','angularVelocity','wing','energyAccounting','gasMass','thrustN','nozzles','wheelStates','reference'])
+        assert.deepEqual(now[key],continued[key],`Restored ${key} diverged at ${scenario}/${i}`);
+    }else if(i===119){
+      mirror=new RoadsterSim(params);mirror.importState(JSON.parse(JSON.stringify(current.exportState())));
+    }
   }
-  const baselineState=old.exportState();
-  // The original wheel law always used lift-off braking when enabled by demand.
-  baselineState.params.liftOffBraking=true;
-  assert.deepEqual(current.exportState(),baselineState,'Default terminal state must match the mapped historical configuration');
-  checks.push({name:'default-actuator-supply-with-common-baseline-wheel-law',scenario,params,physicalSteps:240,exactFullState:true});
+  assert.equal(peakThrustN>0,scenario==='hover');
+  assert.deepEqual(current.exportState(),mirror.exportState());
+  checks.push({name:'default-ambient-actuator-limits-and-exact-continuation',scenario,params,physicalSteps:240,
+    sameHistoricalRatedLimits:true,maxBalanceErrorJ,peakThrustN,exactContinuationSteps:120});
 }
-const sources=['dist/nozzle-supply.js','dist/physics-kernel-319.js','dist/physics.js','dist/resource-wheels.js','dist/energy-model.js','dist/vehicle-models.js'];
+const sources=['dist/nozzle-supply.js','dist/physics-kernel-319.js','dist/vehicle-momentum.js','dist/physics.js','dist/resource-wheels.js','dist/energy-model.js','dist/vehicle-models.js'];
 mkdirSync(`qa/physics-${REPORT_VERSION}`,{recursive:true});
 writeFileSync(`qa/physics-${REPORT_VERSION}/actuator-supply.json`,JSON.stringify({status:'passed',modelBuildId:MODEL_BUILD_ID,baselineCommit,baselineSourceHashes:sourceHashes,sourceHashes:Object.fromEntries(sources.map(path=>[path,createHash('sha256').update(readFileSync(path)).digest('hex')])),checks,scope:'Real numerical solver with declared initial gas/energy fixtures. Unified ambient pressure map; conservative control brownout within one integration slice. Auxiliary power remains a lumped engineering load, not identified OEM electrical circuits. No native/GPU or whole-world energy certificate.'},null,2)+'\n');
 console.log(`PASS actuator supply: ${checks.length} checks`);

@@ -8,18 +8,29 @@ import {MODEL_BUILD_ID} from '../dist/model-build.js';
 import {REPORT_VERSION} from '../scripts/qa-report-version.mjs';
 import {replayEligibility,prepareRecordedStateForCurrentModel,executeExperiment,validateExperimentRecord,contentLabel} from '../dist/experiment-records.js';
 const sourceRelease=process.argv[2]??'1.0';
-assert.ok(['1.0','1.1','1.2','1.3'].includes(sourceRelease));
-const sourceVersion=sourceRelease+'.0',path=`qa/browser-${sourceRelease}/${['1.2','1.3'].includes(sourceRelease)?'keyboard-weave':'day-replay'}.json.gz`,bytes=gunzipSync(readFileSync(path)),record=JSON.parse(bytes),original=JSON.stringify(record),createSim=s=>new RoadsterSim(s.params,{world:s.worldType});
+assert.ok(['1.0','1.1','1.2','1.3','1.4'].includes(sourceRelease));
+const sourceVersion=sourceRelease+'.0',path=`qa/browser-${sourceRelease}/${sourceRelease==='1.4'?'keyboard-route':['1.2','1.3'].includes(sourceRelease)?'keyboard-weave':'day-replay'}.json.gz`,bytes=gunzipSync(readFileSync(path)),record=JSON.parse(bytes),original=JSON.stringify(record),createSim=s=>new RoadsterSim(s.params,{world:s.worldType});
 assert.equal(record.identity.modelVersion,sourceVersion);validateExperimentRecord(record);
 assert.equal(replayEligibility(record).exact,false);assert.equal(replayEligibility(record).recompute,true);
 const sim=createSim(record.initialSnapshot.physical),live=sim.exportState();
 assert.throws(()=>prepareRecordedStateForCurrentModel(record,sim),/迁移器/);assert.deepEqual(sim.exportState(),live);
 const mapped=prepareRecordedStateForCurrentModel(record,sim,{recompute:true});
-assert.deepEqual(mapped.compatibility.migration.changed,['modelVersion','params.liftOffBraking']);assert.deepEqual(mapped.compatibility.migration.addedDefaultState,[]);assert.deepEqual(Object.keys(mapped.compatibility.migration.parameterMapping),['liftOffBraking']);assert.equal(mapped.compatibility.migration.parameterMapping.liftOffBraking.value,true);
-const {liftOffBraking,...originalParams}=mapped.physical.params;assert.equal(liftOffBraking,true);
-assert.deepEqual({...mapped.physical,params:originalParams,modelVersion:sourceVersion},record.initialSnapshot.physical);sim.importState(mapped.physical);
+const defaults={...(sourceRelease==='1.4'?{}:{liftOffBraking:true}),liftArmX:.59,liftArmZ:1.42,liftCantXDeg:0,liftCantZDeg:0,payloadKg:0,payloadArmX:.35,payloadArmZ:.65};
+const migration=mapped.compatibility.migration;
+assert.deepEqual(migration.geometryMapping.from,record.initialSnapshot.physical.geometryIdentity);
+assert.deepEqual(migration.geometryMapping.to,sim.exportState().geometryIdentity);
+assert.notEqual(migration.geometryMapping.from.signature,migration.geometryMapping.to.signature);
+assert.deepEqual(migration.changed,['modelVersion','geometryIdentity',...Object.keys(defaults).map(k=>'params.'+k)]);
+assert.deepEqual(migration.addedDefaultState,[]);
+assert.deepEqual(Object.keys(migration.parameterMapping),Object.keys(defaults));
+const originalParams={...mapped.physical.params};
+for(const [key,value]of Object.entries(defaults)){
+  assert.equal(originalParams[key],value);assert.equal(migration.parameterMapping[key].value,value);
+  assert.ok(migration.parameterMapping[key].meaning);delete originalParams[key];
+}
+assert.deepEqual({...mapped.physical,geometryIdentity:migration.geometryMapping.from,params:originalParams,modelVersion:sourceVersion},record.initialSnapshot.physical);sim.importState(mapped.physical);
 const result=await executeExperiment(record,{createSim,recompute:true,yieldEvery:0});
-assert.equal(result.status,'completed');assert.equal(result.completedSteps,({'1.2':12534,'1.3':11721}[sourceRelease]??21600));assert.equal(result.execution,'current-model-recompute');assert.equal(result.reproduction.status,'not_applicable');assert.equal(result.reproduction.expectedAgreement,false);assert.equal(JSON.stringify(record),original);
+assert.equal(result.status,'completed');assert.equal(result.completedSteps,({'1.2':12534,'1.3':11721,'1.4':6772}[sourceRelease]??21600));assert.equal(result.execution,'current-model-recompute');assert.equal(result.reproduction.status,'not_applicable');assert.equal(result.reproduction.expectedAgreement,false);assert.equal(JSON.stringify(record),original);
 const rejects=[];
 for(const [name,mutate]of [['world',s=>{s.geometryIdentity.signature='00000000';}],['missing-state',s=>{delete s.state._observationSeed;}],['missing-parameter',s=>{delete s.params.wheelRadius;}],['extra-parameter',s=>{s.params.futureUnknownParameter=1;}]]){
  const altered=structuredClone(record);mutate(altered.initialSnapshot.physical);altered.initialSnapshot.stateLabel=contentLabel(altered.initialSnapshot.physical);const target=createSim(record.initialSnapshot.physical),before=target.exportState();

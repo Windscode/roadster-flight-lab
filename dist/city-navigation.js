@@ -143,8 +143,11 @@ export class CityNavigator{
  update(telemetry){
   if(telemetry)this.last=telemetry;if(!this.target||!this.last)return this.state;
   const t=this.last;
-  if(t.contactCount===0){this.state={...this.state,status:'airborne',offRoute:false,rejoining:false,...textState({...this.state,status:'airborne'})};return this.state;}
-  const start=locateCityRoad(t,{graph:this.graph});if(!start){this.state=this.empty('unavailable');return this.state;}
+  // Before the first wheel solve the menu is a parked preview. Plot an
+  // estimated road only if the spawn matches a declared road elevation.
+  const parkedPreview=t.simTime===0&&t.mode==='drive'&&Math.abs(t.velocity?.y??0)<1e-6&&locateCityRoad(t,{graph:this.graph});
+  if(t.contactCount===0&&!parkedPreview){this.state={...this.state,status:'airborne',offRoute:false,rejoining:false,...textState({...this.state,status:'airborne'})};return this.state;}
+  const start=parkedPreview||locateCityRoad(t,{graph:this.graph});if(!start){this.state=this.empty('unavailable');return this.state;}
   const targetTelemetry={position:{x:this.target.position[0],y:this.target.position[1]+.6,z:this.target.position[2]},contactCount:4,wheelStates:[{contact:true,contactPointWorld:{y:this.target.position[1]}}]},end=locateCityRoad(targetTelemetry,{graph:this.graph,streetId:this.target.streetId,maxDistanceM:1});
   const route=end&&pathBetween(this.graph,start,end);if(!route){this.state={...this.empty('disconnected'),currentRoad:{id:start.edge.roadId,label:start.edge.label},levelM:start.point[1]};return this.state;}
   const time=t.simTime??0,changed=this.lastRoad&&this.lastRoad!==start.edge.roadId,unexpected=changed&&!this.lastPathRoads.includes(start.edge.roadId);

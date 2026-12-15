@@ -3,7 +3,7 @@ import {writeFileSync,mkdirSync} from 'node:fs';
 import * as THREE from '../dist/vendor/three.module.js';
 import {createRouteSurfacePreset,prepareRouteSurface,routeSurfaceHash} from '../dist/route-surface.js';
 import {WeaveRouteTiming,weaveTimingMarks,validSectorRows,WEAVE_STOP_RADIUS_M} from '../dist/route-sectors.js';
-import {attachRoadSurface} from '../dist/road-surface-material.js';
+import {createRouteMarkings} from '../dist/route-markings.js';
 import {REPORT_VERSION} from '../scripts/qa-report-version.mjs';
 
 const d=createRouteSurfacePreset(),step=1/120;
@@ -14,12 +14,19 @@ function sample(s,i,{speed=12,lane=0,level=0,supported=4}={}){
     velocity:{x:turn?speed:0,z:turn?0:speed,y:0},angularVelocity:{x:0,y:0,z:0},rollDeg:0,pitchDeg:0,
     energyKWh:.12-i*.0000001,energyAccounting:{recoveredJ:i*2},onboardGasConsumedKg:i*.0001,externalGasSuppliedKg:0};
 }
-const marks=weaveTimingMarks(d),material=new THREE.MeshStandardMaterial(),road=attachRoadSurface(material,{});
+const marks=weaveTimingMarks(d),scene=new THREE.Group(),road=createRouteMarkings(scene);
 road.setRouteSurfaceDescription(d);
 assert.deepEqual(marks,[{x:-200,z:-320,dx:0,dz:1},{x:-200,z:-200,dx:0,dz:1},{x:-200,z:-145,dx:0,dz:1}]);
-assert.deepEqual(road.uniforms.roadGates.value.map(v=>v.toArray()),marks.map(m=>[m.x,m.z,m.dx,m.dz]));
-assert.deepEqual(road.uniforms.roadStop.value.toArray(),[-145,-132.5,WEAVE_STOP_RADIUS_M,5]);
-road.setRouteSurfaceDescription(null);assert.equal(road.uniforms.roadStop.value.w,0);material.dispose();
+assert.deepEqual(road.plan.gates,marks);
+assert.deepEqual(road.plan.stop,{x:-145,z:-132.5,radius:WEAVE_STOP_RADIUS_M});
+assert.equal(scene.children.length,1);
+const mesh=scene.children[0],p=mesh.geometry.attributes.position;
+assert.ok(p.array.every(Number.isFinite));
+for(let i=0;i<p.count;i++)assert.ok(p.getY(i)>.025&&p.getY(i)<.04);
+road.setRouteSurfaceDescription(d);assert.equal(scene.children[0],mesh);
+let freed=0;mesh.geometry.addEventListener('dispose',()=>freed++);
+road.setRouteSurfaceDescription(null);assert.equal(scene.children.length,0);assert.equal(freed,1);
+road.dispose();road.dispose();
 const frozen=prepareRouteSurface(d),original=routeSurfaceHash(frozen);d.regions[0].priority+=1;
 assert.notEqual(routeSurfaceHash(d),original);assert.ok(Object.isFrozen(frozen.regions[0].bounds));assert.equal(routeSurfaceHash(frozen),original);
 

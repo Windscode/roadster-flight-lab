@@ -1,6 +1,5 @@
-import {sampleRollManeuver} from './vehicle-models.js';
 import {sampleManeuverHeadroom} from './maneuver-clearance.js';
-import {createManeuverEnvelope} from './maneuver-envelope.js';
+import {createManeuverEnvelope,maneuverPowerHorizonS,planRotationLaunch} from './maneuver-envelope.js';
 
 // A commanded angular trajectory, not an animation or a body-state override.
 // Its longer pitch lever arm is accompanied by the actual, much larger Ixx.
@@ -50,36 +49,32 @@ export function startPitchManeuver(sim,defaultParameters){
   const authority=sim.getControlAuthority(),pitchTorque=Math.min(authority.positiveTorqueUpperNm.x,-authority.negativeTorqueLowerNm.x);
   const referenceTorque=b.inertia.x*profile.accelerationRadS2,torqueMargin=pitchTorque/Math.max(1,referenceTorque);
   if(torqueMargin<1.65)return reject('双向俯仰力矩 / 阀门跟踪余量不足');
-  const lever=Math.abs(sim._nozzles[0].position.z),minimumRotationClearanceM=2.65;
-  const launchVelocity=p.gravity*profile.cruiseS*.5+1.8;
+  const minimumRotationClearanceM=2.65;
+  const {lever,counterFlow,launchVelocity,estimatedVy,estimatedY,rotationPeak,braking}=planRotationLaunch(sim,
+    {profile,pitch:true,below,grounded,netAccel,minimumRotationClearanceM});
   const launchTime=Math.max(0,launchVelocity-b.velocity.y)/netAccel+4*p.valveRiseTime+.15;
   const arrestDistance=Math.max(0,-b.velocity.y)**2/(2*netAccel)+Math.max(0,-b.velocity.y)*4*p.valveRiseTime;
   if(!grounded&&below&&below.distance<2.4+arrestDistance)return reject('下降速度下的车长旋转 / 制动净空不足');
-  let estimatedY=0,estimatedVy=launchVelocity,peakY=0,peakVy=launchVelocity,rotationPeak=0;
-  for(let i=0;i<240;i++){
-    const sample=sampleRollManeuver(profile,(i+.5)/240*profile.durationS),step=profile.durationS/240;
-    const coupledLift=b.inertia.x/b.mass/lever*Math.abs(sample.accelerationRadS2);
-    estimatedVy+=(coupledLift*Math.cos(sample.angleRad)-p.gravity)*step;estimatedY+=estimatedVy*step;
-    peakVy+=(coupledLift*Math.max(0,Math.cos(sample.angleRad))-p.gravity)*step;peakY+=peakVy*step;rotationPeak=Math.max(rotationPeak,peakY);
-  }
   const launchRise=Math.max(0,minimumRotationClearanceM-(below?.distance??origin.y),(b.velocity.y+launchVelocity)*launchTime*.5);
   const peakRise=launchRise+rotationPeak+2.4;
   // Sample the current footprint and its nominal horizontal coast path. These
   // rays reject obvious roofs; they are explicitly not a swept-volume proof.
   const clearanceEnvelope=createManeuverEnvelope(sim,{name:'pitch',originGrounded:grounded,profile,launchVelocity,launchAccelerationMps2:netAccel,minimumRotationClearanceM},defaultParameters);
   const headroom=sampleManeuverHeadroom(sim,{rangeM:peakRise+2.5,requiredM:peakRise+2.4,horizonS:5,envelope:clearanceEnvelope});
-  if(headroom.blocked)return reject(headroom.envelope?.operatingGuard==='open-overhead-corridor'?'当前工况超出已验证的顶棚预测范围，请在露天开阔区域自动后翻；手动研究仍可用。':'分阶段净空估计认为车长旋转包络 / 预计滑行路径上方净空不足');
+  if(headroom.blocked)return reject(headroom.envelope?.operatingGuard==='open-overhead-corridor'?'当前工况超出已验证的顶棚预测范围，请在上方净空充足的露天区域自动后翻；手动研究仍可用。':'分阶段净空估计认为车长旋转包络 / 预计滑行路径上方净空不足');
   const launchImpulse=b.mass*(Math.max(0,launchVelocity-b.velocity.y)+p.gravity*launchTime);
-  const rotationImpulse=2*b.inertia.x*profile.rateRadS/lever;
-  const arrestSpeed=Math.max(0,-estimatedVy),arrestTime=arrestSpeed/netAccel+4*p.valveRiseTime+.15;
+  const rotationImpulse=2*b.inertia.x*profile.rateRadS/lever*counterFlow;
+  const arrestSpeed=Math.max(0,Math.max(0,braking.roadMps)-estimatedVy),arrestTime=arrestSpeed/netAccel+4*p.valveRiseTime+.15;
   const arrestImpulse=b.mass*(arrestSpeed+p.gravity*arrestTime),reserveImpulse=b.mass*p.gravity*1.5;
-  const requiredImpulse=1.16*(launchImpulse+rotationImpulse+arrestImpulse+reserveImpulse),availableImpulse=sim._hoverBudget().impulseNs;
+  const budget=sim._hoverBudget(),powerHorizonS=maneuverPowerHorizonS(launchTime,profile.durationS,arrestTime);
+  if(budget.powerSeconds<powerHorizonS)return reject('剩余电量无法覆盖起跳、旋转与回稳所需的辅助供电');
+  const requiredImpulse=1.16*(launchImpulse+rotationImpulse+arrestImpulse+reserveImpulse),availableImpulse=budget.impulseNs;
   if(p.supplyMode==='finite'&&availableImpulse<requiredImpulse)return reject(`剩余冲量 ${(availableImpulse/1000).toFixed(1)} kN·s 低于后翻 / 回稳预算 ${(requiredImpulse/1000).toFixed(1)} kN·s`);
   sim.setMode('hover');
   sim._maneuver={name:'pitch',phase:'climb',time:0,angle:0,duration:profile.durationS,origin,originGrounded:grounded,returnHeight:origin.y,
     launchVelocity,launchTime,launchAccelerationMps2:netAccel,minimumRotationClearanceM,profile,actualPitchRad:0,
     requiredImpulseNs:requiredImpulse,plannedPeakHeight:origin.y+peakRise,autoLand:grounded,
-    preflight:{policy:'controlled-pitch-1',operationalEnvelope:{...envelope,initialHorizontalMps:Math.hypot(b.velocity.x,b.velocity.z),initialLateralMps:localVelocity.x,initialYawRateRadS:localRate.y,initialSteer:sim._lastInput?.steer??0,supportSlopeDeg:slopeDeg,windPeakMps:windPeak},referenceTorqueNm:referenceTorque,pitchTorqueUpperNm:pitchTorque,torqueMargin,leverArmM:lever,
+    preflight:{policy:'controlled-pitch-1',powerHorizonS,braking,operationalEnvelope:{...envelope,initialHorizontalMps:Math.hypot(b.velocity.x,b.velocity.z),initialLateralMps:localVelocity.x,initialYawRateRadS:localRate.y,initialSteer:sim._lastInput?.steer??0,supportSlopeDeg:slopeDeg,windPeakMps:windPeak},referenceTorqueNm:referenceTorque,pitchTorqueUpperNm:pitchTorque,torqueMargin,leverArmM:lever,
       availableAccelMps2:availableAccel,launchImpulseNs:launchImpulse,rotationImpulseNs:rotationImpulse,arrestImpulseNs:arrestImpulse,
       settlingImpulseNs:reserveImpulse,impulseMargin:1.16,predictedRotationEndVerticalMps:estimatedVy,
       predictedRotationDisplacementM:estimatedY,availableImpulseNs:Number.isFinite(availableImpulse)?availableImpulse:null,

@@ -1,20 +1,26 @@
+import {TOWER_STARTS} from './tower-courses.js';
+import {MomentumBody,wheelSpinStep,spinState} from './vehicle-momentum.js';
 import * as CANNON from './vendor/cannon-es.js';
-import {roadWheelAngle,nozzleExhaustVelocity,hoverBudget,rearWingPose,quickRollManeuverProfile,sampleRollManeuver} from './vehicle-models.js';
-import {nozzlePressureFactor,deliverableGasMass} from './nozzle-supply.js';
+import {nozzleExhaustVelocity,hoverBudget,rearWingPose,rearWingLoad,quickRollManeuverProfile,sampleRollManeuver} from './vehicle-models.js';
+import {chargedMassKg,supplyPressureBar,temperatureAfterDischarge} from './tank-state.js';
+import {availablePressureFactor,deliverableGasMass,valveSlice,dischargeStepMass} from './nozzle-supply.js';
 import {exportSimulationState,importSimulationState} from './simulation-snapshot.js';
-import {solveStaticWrench,staticWrenchFeasible} from './trim-feasibility.js';
+import {solveStaticWrench,staticWrenchFeasible,exactWrenchForces} from './trim-feasibility.js';
 import {sampleVehicleClearance} from './vehicle-clearance.js';
 import {sampleManeuverHeadroom} from './maneuver-clearance.js';
-import {createManeuverEnvelope,maneuverLaunchForce,landingDescentSpeed} from './maneuver-envelope.js';
+import {createManeuverEnvelope,maneuverLaunchForce,landingDescentSpeed,maneuverPowerHorizonS,planRotationLaunch} from './maneuver-envelope.js';
 import {resetSafetyJournal,noteSafetyInput,rememberValidStep,preserveFailure,getFailureReport,contactDiagnostics,motionDiagnostics,maneuverDiagnostics,noteManeuverAction,noteManeuverEnd} from './simulation-safety.js';
 import {DEFAULT_OBSERVATION,observationConfiguration,measureControlState,controllerBody} from './control-observation.js';
-import {integrateWheel,regularizedSlip,lateralTireForce} from './tire-dynamics.js';
+import {applyResourceWheels,settleTireWork,WHEEL_LOCATIONS} from './resource-wheels.js';
+import {AUXILIARY_POWER_W,RESOURCE_DEFAULTS} from './energy-model.js';
 import {prepareRouteSurface,queryRouteSurface,routeSurfaceHash} from './route-surface.js';
 import {describePilotInputIntent} from './pilot-input-intent.js';
-import {circularWheelSupport} from './wheel-contact-envelope.js';
 import {contactStepSchedule} from './contact-step-schedule.js';
 import {startPitchManeuver,manualPitchEnvelope} from './pitch-maneuver.js';
+import {OverlapHistory} from './overlap-history.js';
+import {TrafficFleet,installTraffic} from './traffic.js';
 import {installCoulombContactFriction} from './contact-friction.js';
+import {WheelStop,installWheelStops,refineWheelStop} from './wheel-stop.js';
 import {installContactLedger} from './contact-ledger.js';
 import {CITY,CITY_COLLIDERS,CITY_LOCATIONS} from './city-data.js';
 import {STREET_COLLIDERS} from './street-life.js';
@@ -46,7 +52,9 @@ export const DEFAULT_PARAMS = Object.freeze({
 export const PHYSICS_HZ=120, TELEMETRY_HZ=20;
 
 export const SCENARIOS = Object.freeze({
+  ...TOWER_STARTS,
   ...Object.fromEntries(CITY_LOCATIONS.map(s=>[s.id,{label:s.label,position:s.position,rotation:[0,s.yaw||0,0],mode:'drive'}])),
+  traffic: {label:'织桥街 · 通勤车流',position:[-202.55,.62,-345],rotation:[0,0,0],mode:'drive'},
   free: { label: '自由试验场', position: [0, 0.62, -28], rotation: [0, 0, 0], mode: 'drive' },
   hover: { label: '悬停试验 · 空中初态', position: [0, 4, -5], rotation: [0, 0, 0], mode: 'hover' },
   ceiling: { label: '倒挂保持 · 顶下初态', position: [36, 7.395, 18], rotation: [0, 0, Math.PI], mode: 'drive' },
@@ -59,17 +67,8 @@ const finite = (x,fallback=0) => Number.isFinite(Number(x)) ? Number(x) : fallba
 const plain = v => ({x:v.x,y:v.y,z:v.z});
 const quatArray = q => [q.x,q.y,q.z,q.w];
 const Y = V(0,1,0), Z = V(0,0,1), X = V(1,0,0);
-const WHEEL_LOCATIONS = [[-.89,.06,1.42],[.89,.06,1.42],[-.89,.06,-1.42],[.89,.06,-1.42]];
 const WHEEL_NAMES = ['FR','FL','RR','RL']; // Driver-relative: right is local -X.
 
-const angularMomentum = (q,omega,inertia) => {
-  const local=q.conjugate().vmult(omega);
-  return q.vmult(V(local.x*inertia.x,local.y*inertia.y,local.z*inertia.z));
-};
-const angularVelocityFromMomentum = (q,momentum,inertia) => {
-  const local=q.conjugate().vmult(momentum);
-  return q.vmult(V(local.x/inertia.x,local.y/inertia.y,local.z/inertia.z));
-};
 const rotateWorld = (q,omega,dt) => {
   const speed=omega.length();
   if(speed<1e-12)return q.clone();
@@ -79,53 +78,20 @@ const rotateWorld = (q,omega,dt) => {
 };
 
 /**
- * Cannon 0.20 omits the Euler gyroscopic term in Body.integrate. Only this
- * vehicle's rotational integrator is replaced. Advancing world angular
- * momentum and solving omega = R I_body^-1 R^T L is equivalent to
- * I_world omegaDot = tau - omega × (I_world omega).
- * This is an inertial equation, not an actuator or an attitude constraint.
- * Cannon still performs all collision impulses, damping and translation.
- */
-class MomentumBody extends CANNON.Body {
-  integrate(dt,quatNormalize,quatNormalizeFast) {
-    if(this.type!==CANNON.Body.DYNAMIC || this.sleepState===CANNON.Body.SLEEPING) {
-      super.integrate(dt,quatNormalize,quatNormalizeFast);return;
-    }
-    const q0=this.quaternion.clone(),omega0=this.angularVelocity.clone(),torque=this.torque.clone();
-    const l0=angularMomentum(q0,omega0,this.inertia);
-    const impulse=V(torque.x*this.angularFactor.x,torque.y*this.angularFactor.y,torque.z*this.angularFactor.z).scale(dt);
-    const lmid=l0.vadd(impulse.scale(.5)),l1=l0.vadd(impulse);
-    // Run Cannon's translational half with rotation disabled, then restore the
-    // external torque bookkeeping for the world's standard force clearing.
-    this.angularVelocity.setZero();this.torque.setZero();
-    super.integrate(dt,quatNormalize,quatNormalizeFast);
-    this.torque.copy(torque);
-    let midOmega=angularVelocityFromMomentum(q0,lmid,this.inertia);
-    // Implicit midpoint orientation solved with four local fixed-point passes.
-    // At 120 Hz the tested maximum maneuver increment remains small.
-    for(let i=0;i<4;i++) {
-      const qmid=rotateWorld(q0,midOmega,dt*.5);
-      midOmega=angularVelocityFromMomentum(qmid,lmid,this.inertia);
-    }
-    this.quaternion.copy(rotateWorld(q0,midOmega,dt));
-    this.angularVelocity.copy(angularVelocityFromMomentum(this.quaternion,l1,this.inertia));
-    this.aabbNeedsUpdate=true;this.updateInertiaWorld(true);
-  }
-}
-
-/**
  * SI units throughout. Fixed 120 Hz pilot/controller input; the same force and
  * Cannon equations refine to 960 Hz near fast hard contact.
  * Controls are forces at actuators/contact patches; no commanded body pose.
  */
 export class RoadsterSim {
   constructor(params={},options={}) {
-    this.params = {...DEFAULT_PARAMS,...params};
+    this.params = {...DEFAULT_PARAMS,...RESOURCE_DEFAULTS,...params};
     this.worldType=options.world==='windlab'?'windlab':'city';this._wind=null;this._routeSurface=null;
     this._observationConfig={...DEFAULT_OBSERVATION};this._nozzleFault=null;
     this.world = new CANNON.World({gravity:V(0,-this.params.gravity,0)});
     // Sparse contact history avoids clearing N(N-1)/2 static-city pairs at 120 Hz.
     // Cannon's native object matrix preserves contact / collision event semantics.
+    this.world.bodyOverlapKeeper=new OverlapHistory();
+    this.world.shapeOverlapKeeper=new OverlapHistory();
     this.world.collisionMatrix = new CANNON.ObjectCollisionMatrix();
     this.world.collisionMatrixPrevious = new CANNON.ObjectCollisionMatrix();
     this.world.solver.iterations = 16;
@@ -140,7 +106,9 @@ export class RoadsterSim {
     this._wheelStopMaterial=new CANNON.Material({friction:0,restitution:.01});this._wheelStopMaterial.name='wheel-bump-stop';
     this.geometry = [];
     this._createWorld();
-    this.body = new MomentumBody({mass:this.params.dryMass,linearDamping:.004,angularDamping:.065,
+    // All damping comes from modelled contacts and air-relative forces.
+    // Cannon's world-frame damping also slowed a car co-moving with a wind.
+    this.body = new MomentumBody({mass:this.params.dryMass,linearDamping:0,angularDamping:0,
       collisionFilterGroup:2,collisionFilterMask:1,allowSleep:false});
     this.body.addShape(new CANNON.Box(V(.93,.25,1.62)));
     this.body.addShape(new CANNON.Box(V(.86,.14,.36)),V(0,.05,1.84));
@@ -148,7 +116,7 @@ export class RoadsterSim {
     this.body.addShape(new CANNON.Box(V(.71,.26,.86)),V(0,.37,-.28));
     this.world.addBody(this.body);
     this._wheelStopIndices=[];
-    for(const a of WHEEL_LOCATIONS){const shape=new CANNON.Cylinder(this.params.wheelRadius,this.params.wheelRadius,.265,20);shape.material=this._wheelStopMaterial;const q=new CANNON.Quaternion();q.setFromAxisAngle(V(0,0,1),Math.PI/2);this._wheelStopIndices.push(this.body.shapes.length);this.body.addShape(shape,V(a[0],a[1]-this.params.suspensionMin,a[2]),q);}
+    for(const a of WHEEL_LOCATIONS){const shape=new WheelStop(this.params.wheelRadius);shape.material=this._wheelStopMaterial;const q=new CANNON.Quaternion();q.setFromAxisAngle(V(0,0,1),Math.PI/2);this._wheelStopIndices.push(this.body.shapes.length);this.body.addShape(shape,V(a[0],a[1]-this.params.suspensionMin,a[2]),q);}
     this._ray = new CANNON.RaycastResult();
     this._wheelRays = WHEEL_LOCATIONS.map(()=>new CANNON.RaycastResult());
     this._pads = [[-.69,-.20,1.04],[.69,-.20,1.04],[-.69,-.20,-1.04],[.69,-.20,-1.04]].map(a=>V(...a));
@@ -159,7 +127,7 @@ export class RoadsterSim {
     this._nozzles.push(this._nozzle('front-brake',V(0,0,2.07),V(0,0,-1),'longitudinal'));
     this.wheelStates = WHEEL_LOCATIONS.map((a,i)=>({id:WHEEL_NAMES[i],steer:0,rotation:0,suspensionLength:.30,
       contact:false,position:{x:a[0],y:a[1]-.30,z:a[2]},normalLoadN:0,slipAngle:0}));
-    installCoulombContactFriction(this);installContactLedger(this);
+    installWheelStops(this);installCoulombContactFriction(this);installContactLedger(this);
     this.stabilizationMode='off';this.airStabilization=false;
     this.reset(this.worldType==='windlab'?'windlab':'free');
   }
@@ -202,6 +170,10 @@ export class RoadsterSim {
   }
 
   getWorldGeometry() { return this.geometry; }
+  trafficAudioSources(){
+    return this._traffic?.cars.map(({id,kind,body})=>({id,kind,position:plain(body.position),velocity:plain(body.velocity)}));
+  }
+  trafficTransforms(alpha=1){return this._traffic?.visual(alpha,this)??null;}
 
   cameraGeometryNear(from,to,radius){
     // Narrow phase inflates each LOCAL box axis by radius. Its world AABB
@@ -211,34 +183,43 @@ export class RoadsterSim {
       lowerBound:V(Math.min(from.x,to.x)-pad,Math.min(from.y,to.y)-pad,Math.min(from.z,to.z)-pad),
       upperBound:V(Math.max(from.x,to.x)+pad,Math.max(from.y,to.y)+pad,Math.max(from.z,to.z)+pad)
     });
-    const indices=this.world.broadphase.aabbQuery(this.world,bounds,[])
-      .map(body=>body.userData?.geometryIndex).filter(Number.isInteger);
-    return indices.sort((a,b)=>a-b).map(i=>this.geometry[i]);
+    const candidates=this.world.broadphase.aabbQuery(this.world,bounds,[]);
+    const result=candidates.map(body=>body.userData?.geometryIndex).filter(Number.isInteger)
+      .sort((a,b)=>a-b).map(i=>this.geometry[i]);
+    return this._traffic?.cameraGeometry(candidates,result)??result;
   }
 
   _resetMass() {
-    this.gasInitialMass = this.params.initialPressureBar*1e5*(this.params.tankLitres/1000)/(287.05*this.params.gasTemperatureK);
+    this.gasInitialMass = chargedMassKg(this.params);
     this.gasMass=this.gasInitialMass;
     this.gasTemperature=this.params.gasTemperatureK;
     this._updateMass(true);
   }
 
-  _updateMass(force=false) {
-    const m=this.params.dryMass+this.gasMass;
-    if(force || Math.abs(this.body.mass-m)>.3) {
-      this.body.mass=m;this.body.updateMassProperties();
-      // Explicit inertia approximation for a low battery chassis. Cannon's
-      // compound AABB inertia would put too much mass in the roof envelope.
-      this.body.inertia.set(m*1.59,m*1.88,m*.43);
-      this.body.invInertia.set(1/this.body.inertia.x,1/this.body.inertia.y,1/this.body.inertia.z);
-      this.body.updateInertiaWorld(true);
-    }
+  // The low-battery chassis has an explicit principal-axis inertia model.
+  // Subclasses can supply a mass layout without changing the Cannon contract.
+  _setInertia(m) {
+    this.body.inertia.set(m*1.59,m*1.88,m*.43);
+  }
+
+  _updateMass(force=false,m=this.params.dryMass+this.gasMass) {
+    const b=this.body;
+    if(!force&&m===b.mass)return;
+    // Cannon's updateMassProperties() estimates inertia from a world AABB.
+    // The envelope rotates with the car, the body-frame inertia must not.
+    b.mass=m;b.invMass=1/m;
+    this._setInertia(m);
+    b.invInertia.set(1/b.inertia.x,1/b.inertia.y,1/b.inertia.z);
+    b.updateInertiaWorld(true);
+    b.updateSolveMassProperties();
   }
 
   reset(scenario='free') {
     if(this.worldType==='windlab')scenario='windlab';
     else if(!SCENARIOS[scenario])scenario='free';
     const s=scenario==='windlab'?{...WIND_LAB_SPAWN,rotation:[0,0,0]}:SCENARIOS[scenario];this.scenario=scenario;
+    installTraffic(this,scenario==='traffic'?new TrafficFleet():null);
+    this.body._wheelStep=null;
     this.body.position.set(...s.position);this.body.quaternion.setFromEuler(...s.rotation,'XYZ');
     this.body.velocity.setZero();this.body.angularVelocity.setZero();this.body.force.setZero();this.body.torque.setZero();this.body.vlambda.setZero();this.body.wlambda.setZero();
     // A reset starts a new contact configuration. Old manifolds can contain
@@ -251,6 +232,7 @@ export class RoadsterSim {
     this.mode=s.mode;this.suctionEnabled=scenario==='ceiling'||scenario==='ramp';
     this._fanLevel=this.suctionEnabled?1:0;this._sealLipExtensions=SEAL_OUTLINE.map(()=>this.suctionEnabled?.30:SKIRT_RETRACTED_EXTENSION);this._sealLipContacts=SEAL_OUTLINE.map(()=>null);
     this.simTime=0;this._integration=null;this._accumulator=0;this._energyUsed=0;this._motorWork=0;this._stepCount=0;
+    delete this._launchDatumM;
     this._heightTarget=s.position[1];this._headingTarget=s.rotation[1];
     // A reset releases the old world hold; it is not a new request to arm G.
     if(this.stabilizationMode==='hold')this.stabilizationMode='off';
@@ -265,10 +247,10 @@ export class RoadsterSim {
     this._gLoad=1;this._contactCount=0;this._suctionForce=0;this._thrustN=0;this._pressureLimited=false;
     this._motorForceN=0;this._regenForceN=0;this._longitudinalAcceleration=0;this._steerCentre=0;this._massFlowKgS=0;this._impulseNs=0;this._effectiveExhaustVelocity=nozzleExhaustVelocity(this.params,this.pressureBar(),this.gasTemperature);
     this.status='就绪';this._fault=null;this._thrustWanted=0;this._lastInput={};this._fallReset=false;
-    this._nozzles.forEach(n=>{n.force=0;n.command=0;n.maxForce=0;});
+    this._nozzles.forEach(n=>{n.force=0;n.command=0;n.maxForce=0;delete n.valveEndN;});
     this.wheelStates.forEach((w,i)=>{w.steer=0;w.suspensionLength=.30;w.position={x:WHEEL_LOCATIONS[i][0],y:WHEEL_LOCATIONS[i][1]-.30,z:WHEEL_LOCATIONS[i][2]};w.contactPointWorld=null;w.contactObjectId=null;w.contactGeometry=null;w.contactNormalWorld=plain(this.body.quaternion.vmult(Y));w.slipAngle=0;w.gripUse=0;w.longitudinalForceN=0;w.lateralForceN=0;w.lateralSpeedMps=null;w.longitudinalSpeedMps=null;w.rotation=0;w.angularVelocityRadS=0;w.contact=false;w.normalLoadN=0;w.relaxedSlip=0;w.slipRatio=0;w.absPressure=1;w.tcsFactor=1;w.absActive=false;w.tcsActive=false;w.corneringTractionActive=false;w.corneringDriveScale=1;w.wheelEnergyJ=0;w.brakeDemandN=0;w.serviceBrakeDemandN=0;w.regenBrakeDemandN=0;w.brakeTorqueNm=0;w.serviceBrakeTorqueNm=0;w.regenBrakeTorqueNm=0;w.rollingBrakeTorqueNm=0;w.surfaceId=null;w.surfaceMaterial=null;w.surfaceLabel=null;w.surfaceLabelEn=null;w.surfaceKind=null;w.opticalWetness=0;w.rollingTexture=1;w.slipPowerW=0;w.contactNormalSpeedMps=0;w.contactAirTimeS=0;});
     for(const index of this._wheelStopIndices){this.body.shapeOrientations[index].setFromEuler(0,0,Math.PI/2,'YXZ');}
-    this._wing={deployment:this.params.wingMode==='fixed'?this.params.wingDeployment:0,command:0,dragN:0,downforceN:0,dynamicPressurePa:0,forceBody:{x:0,y:0,z:0},...rearWingPose(this.params.wingMode==='fixed'?this.params.wingDeployment:0)};
+    this._wing={deployment:this.params.wingMode==='fixed'?this.params.wingDeployment:0,command:0,dragN:0,downforceN:0,dynamicPressurePa:0,relativePowerW:0,forceBody:{x:0,y:0,z:0},...rearWingPose(this.params.wingMode==='fixed'?this.params.wingDeployment:0)};
     this._observationSeed=this._observationConfig.seed>>>0;this._observationHistory=[];this._observation=null;this._observationBody=null;
     this._gasConsumedKg=0;this._externalGasKg=0;this._brakeDissipationJ=0;this._tireDissipationJ=0;
     this._contactFeedback={sequence:0,lastEvent:null,rigidPairs:{},scope:'Read-only contact-onset feedback; equivalent corner normal energy is not a damage model.'};
@@ -330,10 +312,10 @@ export class RoadsterSim {
     // ledger reaches its bounded per-step event count.
     for(const c of this.world.contacts){const isA=c.bi===this.body;if(!isA&&c.bj!==this.body)continue;const other=isA?c.bj:c.bi,index=this.body.shapes.indexOf(isA?c.si:c.sj),staticShape=other.shapes.indexOf(isA?c.sj:c.si);if(index>=0&&index<4)pairs[(other.userData?.id??'unnamed-static')+':'+staticShape+':'+index]=this.simTime;}
     for(const event of events){if(event.slice!==slice||event.vehicleShape>=4)continue;const key=event.pairId;
-      if(!(key in feedback.rigidPairs)&&event.preVelocityMps<-.25&&event.impulseNs>5)onsets.push(event);}
+      if(!(key in feedback.rigidPairs)&&(event.relativePreMps??event.preVelocityMps)<-.25&&event.impulseNs>5)onsets.push(event);}
     const last=feedback.lastEvent;
     if(onsets.length&&(!last||this.simTime-last.timeS>.12)){
-      feedback.lastEvent={id:++feedback.sequence,kind:'hull-impact',timeS:this.simTime,physicalStep:this._stepCount,wheelIds:[],normalEnergyJ:onsets.reduce((sum,e)=>sum+Math.max(0,-e.workJ),0),normalImpulseNs:onsets.reduce((sum,e)=>sum+Math.max(0,e.impulseNs),0),normalSpeedMps:Math.max(...onsets.map(e=>-e.preVelocityMps)),position:plain(this.body.position),measurement:'observed rigid normal constraint energy loss and impulse at first contact; no damage verdict'};
+      feedback.lastEvent={id:++feedback.sequence,kind:'hull-impact',timeS:this.simTime,physicalStep:this._stepCount,wheelIds:[],normalEnergyJ:onsets.reduce((sum,e)=>sum+Math.max(0,-(e.pairWorkJ??e.workJ)),0),normalImpulseNs:onsets.reduce((sum,e)=>sum+Math.max(0,e.impulseNs),0),normalSpeedMps:Math.max(...onsets.map(e=>-(e.relativePreMps??e.preVelocityMps))),position:plain(this.body.position),measurement:'observed rigid normal constraint energy loss and impulse at first contact; no damage verdict'};
     }
     feedback.rigidPairs=pairs;
   }
@@ -351,24 +333,53 @@ export class RoadsterSim {
   }
   _levelQuaternion(){const q=new CANNON.Quaternion();q.setFromEuler(0,this._stableHeading,0,'YXZ');return q;}
   getControlAuthority(){
-    const p=this.params,b=this.body,derate=nozzlePressureFactor(this.pressureBar(),p.regulatorBar,p.ambientPressureBar)*Number(this._hasPower);
+    const p=this.params,b=this.body,derate=availablePressureFactor(p,this.pressureBar())*Number(this._hasPower);
     const maxes=this._nozzles.map(n=>(n.kind==='lift'?p.liftNozzleMax:n.kind==='roll'?p.sideNozzleMax:p.axialNozzleMax)*derate*(this._nozzleFault?.id===n.id?this._nozzleFault.scale:1));
     const positive=[0,0,0],negative=[0,0,0];let verticalUpper=0;
     this._nozzles.forEach((n,i)=>{verticalUpper+=Math.max(0,b.quaternion.vmult(n.direction).y)*maxes[i];for(let k=0;k<3;k++){positive[k]+=Math.max(0,n.column[k+3])*maxes[i];negative[k]+=Math.min(0,n.column[k+3])*maxes[i];}});
-    const weight=b.mass*p.gravity,lift=maxes.slice(0,4).reduce((a,v)=>a+v,0);
-    return{massKg:b.mass,weightN:weight,pressureBar:this.pressureBar(),regulatorBar:p.regulatorBar,liftMaxN:lift,hoverThrustRatio:lift/Math.max(1,weight),hoverReserveN:lift-weight,
+    const weight=b.mass*p.gravity,lift=maxes.slice(0,4).reduce((a,v)=>a+v,0)*this._nozzles[0].direction.y;
+    const balancedLiftMaxN=this._availableLiftForce();
+    const currentPoseTrim=this._assessHoldTrim(maxes,b.quaternion),levelTargetTrim=this._assessHoldTrim(maxes,this._levelQuaternion());
+    const trimmedVerticalMaxN=weight*(currentPoseTrim.maximumScale??0);
+    return{massKg:b.mass,weightN:weight,pressureBar:this.pressureBar(),regulatorBar:p.regulatorBar,liftMaxN:lift,balancedLiftMaxN,hoverThrustRatio:balancedLiftMaxN/Math.max(1,weight),hoverReserveN:balancedLiftMaxN-weight,
       bodyUpDot:b.quaternion.vmult(Y).y,verticalForceUpperBoundN:verticalUpper,verticalForceReserveUpperBoundN:verticalUpper-weight,
       positiveTorqueUpperNm:{x:positive[0],y:positive[1],z:positive[2]},negativeTorqueLowerNm:{x:negative[0],y:negative[1],z:negative[2]},
-      currentPoseTrimFeasible:this._holdTrimFeasible(maxes,b.quaternion),levelTargetTrimFeasible:this._holdTrimFeasible(maxes,this._levelQuaternion()),
-      currentPoseTrim:this._assessHoldTrim(maxes,b.quaternion),levelTargetTrim:this._assessHoldTrim(maxes,this._levelQuaternion()),
+      trimmedVerticalMaxN,trimmedVerticalReserveN:trimmedVerticalMaxN-weight,
+      currentPoseTrimFeasible:currentPoseTrim.staticFeasible,levelTargetTrimFeasible:levelTargetTrim.staticFeasible,
+      currentPoseTrim,levelTargetTrim,
       allocationResidual:this._allocationError,saturatedNozzles:this._nozzles.filter(n=>n.maxForce>0&&n.command>=n.maxForce*.985).map(n=>n.id),
       boundMeaning:'independent-axis bounds; not simultaneously achievable, valve lag and allocation coupling remain'};
   }
   setNozzleFault({id,scale}={}){if(!this._nozzles.some(n=>n.id===id)||!Number.isFinite(scale)||scale<0||scale>1)return false;this._nozzleFault={id,scale};return true;}
   clearNozzleFault(){this._nozzleFault=null;}
-  _liftHealthFactor(){return this._nozzleFault?.id.startsWith('lift-')?(3+this._nozzleFault.scale)/4:1;}
-  _availableLiftForce(){const p=this.params;return 4*p.liftNozzleMax*this._liftHealthFactor()*nozzlePressureFactor(this.pressureBar(),p.regulatorBar,p.ambientPressureBar)*Number(this._hasPower);}
-  _hoverBudget(){if(!this._hasPower)return{seconds:0,impulseNs:0};const p=this._liftHealthFactor()<1?{...this.params,liftNozzleMax:this.params.liftNozzleMax*this._liftHealthFactor()}:this.params;return hoverBudget(p,this.gasMass,this.gasTemperature);}
+  // At zero applied moment the two diagonals each carry equal loads.
+  // With one weak lift jet, excess on the good diagonal costs yaw torque
+  // 2 |k| (good - weak). The lateral pair can supply 2 sideZ * maxSide.
+  _liftYawRatio(){
+    return Math.abs(this._nozzles[0].column[4]/this._nozzles[4].position.z);
+  }
+  _balancedLiftFactor(){
+    if(!this._nozzleFault?.id.startsWith('lift-'))return 1;
+    const weak=this._nozzleFault.scale,ratio=this._liftYawRatio();
+    return ratio===0?(1+weak)/2:Math.min((1+weak)/2,
+      weak+this.params.sideNozzleMax/(2*ratio*this.params.liftNozzleMax));
+  }
+  _availableLiftForce(){
+    const p=this.params;
+    return 4*p.liftNozzleMax*this._nozzles[0].direction.y*this._balancedLiftFactor()*
+      availablePressureFactor(p,this.pressureBar())*Number(this._hasPower);
+  }
+  _hoverBudget(){
+    const p=this.params;
+    const geometry={balancedFactor:this._balancedLiftFactor(),yawRatio:this._liftYawRatio(),
+      weakScale:this._nozzleFault?.id.startsWith('lift-')?this._nozzleFault.scale:1};
+    const powerSeconds=Math.max(0,(p.batteryKWh-this._energyUsed)*3.6e6/AUXILIARY_POWER_W);
+    return {...hoverBudget(p,this.gasMass,this.gasTemperature,this._hasPower?powerSeconds:0,geometry),powerSeconds};
+  }
+
+  _launchTargetM() {
+    return Math.min(300,(this._launchDatumM??0)+this.params.hoverHeight);
+  }
 
   setMode(mode) {
     if(!['drive','hover','manual'].includes(mode)) return;
@@ -382,7 +393,22 @@ export class RoadsterSim {
     this._positionTarget.copy(this.body.position);
     // H/E may be entered while already coasting: brake first, then capture.
     this._manualQuaternionTarget=this.body.quaternion.clone();this._manualReferenceRate=V();this._manualCommandInput=V();this._landingContactTime=0;this._manualTranslationActive=mode==='hover'&&Math.hypot(this.body.velocity.x,this.body.velocity.z)>.08;this._stabilizationActive=false;
-    if(mode==='hover' && this.body.position.y<1.3) this._heightTarget=this.params.hoverHeight;
+    // H requests a launch above the current road. Elevated surfaces include
+    // the terrace and skyway. At reset the first wheel solve is still pending.
+    // Sample beneath the CG, never the tallest wheel, even on a gradient.
+    if(mode==='hover' && this.body.quaternion.vmult(Y).y>.65 &&
+        (this.simTime===0||this._contactCount>=2)){
+      const surface=this.traceSurface(this.body.position,{x:0,y:-1,z:0},1.3);
+      if(surface?.normal?.y>.65){
+        const datum=this.body.position.y-surface.distance;
+        // Capture the takeoff datum only on actual support. Flying above a
+        // valley, jogging the height or selecting H in air must never move
+        // the slider's reference plane. Flat starts retain the old snapshot.
+        if(Math.abs(datum)>1e-8)this._launchDatumM=datum;
+        else delete this._launchDatumM;
+        this._heightTarget=this._launchTargetM();
+      }
+    }
     this._stableHeight=this._heightTarget;this._stableHeading=this._headingTarget;
     if(mode!=='drive')this.suctionEnabled=false;
     this.status=mode==='hover'?'高度 / 姿态闭环接管':mode==='manual'?'手动喷口控制':'轮胎驱动';
@@ -394,6 +420,9 @@ export class RoadsterSim {
   }
   setStabilizationMode(mode){
     if(!['off','level','hold'].includes(mode))return false;
+    // G arms the next free-flight phase. A fixed pose is a competing
+    // explicit position/attitude command and takes control immediately.
+    if(mode==='hold'&&this._maneuver)this.setMode('hover');
     if(!this._maneuver){
       // Every G transition captures the physical state now, including level ->
       // off after sustained translation. Never revive a pre-G world target.
@@ -483,7 +512,7 @@ export class RoadsterSim {
       // Normal parameter editing retains its explicit refill behavior.
       if(refillGas)this._resetMass();else this._updateMass(true);
     }
-    if(key==='hoverHeight') this._heightTarget=this.params.hoverHeight;
+    if(key==='hoverHeight') this._heightTarget=this._launchTargetM();
   }
 
   startManeuver(name) {
@@ -504,6 +533,7 @@ export class RoadsterSim {
     }
     if(name==='roll') {
       if(this._maneuver?.name==='roll'){this.status='滚转预检：快翻正在执行，请等待完成或先取消';return false;}
+      if(this._maneuver){this.status='滚转预检：已有自动动作，请完成或取消后再开始';return false;}
       const p=this.params,b=this.body,profile=quickRollManeuverProfile(),duration=profile.durationS,origin=plain(b.position);
       if(b.quaternion.vmult(Y).y<Math.cos(10*Math.PI/180)){this.status='滚转预检：快翻要求初始倾角不超过 10°，请先回正车身（G）';return false;}
       if(b.angularVelocity.length()>.5){this.status='滚转预检：初始角速度过大，请先松键制动或用 G 回正';return false;}
@@ -516,45 +546,34 @@ export class RoadsterSim {
       // The geometric torque upper bound is not simultaneous full-wrench
       // authority. Leave 40% for tracking, valve response and pitch/yaw control.
       if(torqueMargin<1.65){this.status='滚转预检：快翻的双向滚转 / 制动力矩余量不足，请检查压力、喷口或惯量';return false;}
-      // The old g*T/2 launch assumed an unsupported entire rotation. The fast
-      // profile accelerates only through upright quarter-turns; its inverted
-      // constant-rate coast lasts 0.5 s. Keep an explicit 1.55 m/s valve/tracking
-      // reserve, instead of binding takeoff to the pilot's comfort acceleration.
-      const launchVelocity=p.gravity*profile.cruiseS*.5+1.55;
-      const launchTime=Math.max(0,launchVelocity-b.velocity.y)/netAccel+4*p.valveRiseTime+.15;
       const minimumRotationClearanceM=1.55;
+      const {lever,counterFlow,launchVelocity,estimatedVy,estimatedY,rotationPeak,braking}=planRotationLaunch(this,
+        {profile,pitch:false,below,grounded,netAccel,minimumRotationClearanceM});
+      const launchTime=Math.max(0,launchVelocity-b.velocity.y)/netAccel+4*p.valveRiseTime+.15;
       const launchRise=Math.max(0,minimumRotationClearanceM-(below?.distance??origin.y),(b.velocity.y+launchVelocity)*launchTime*.5);
       const arrestDistance=Math.max(0,-b.velocity.y)**2/(2*netAccel)+Math.max(0,-b.velocity.y)*4*p.valveRiseTime;
       if(!grounded&&below&&below.distance<1.1+arrestDistance){this.status='滚转预检：当前下降速度下没有足够起跳制动净空';return false;}
-      // Nominal vertical contribution of real differential main jets, with its
-      // signed world-up direction. The maximum-positive version separately
-      // bounds ceiling headroom; it is not granted as fictitious lift.
-      let estimatedY=0,estimatedVy=launchVelocity,peakY=0,peakVy=launchVelocity,rotationPeak=0;
-      for(let i=0;i<200;i++){
-        const sample=sampleRollManeuver(profile,(i+.5)/200*duration),angle=sample.angleRad,alpha=sample.accelerationRadS2;
-        const rollAccel=b.inertia.z/b.mass/.59*Math.abs(alpha),step=duration/200;
-        estimatedVy+=(rollAccel*Math.cos(angle)-p.gravity)*step;estimatedY+=estimatedVy*step;
-        peakVy+=(rollAccel*Math.max(0,Math.cos(angle))-p.gravity)*step;peakY+=peakVy*step;rotationPeak=Math.max(rotationPeak,peakY);
-      }
       const peakRise=launchRise+rotationPeak+1.8;
       // Account for takeoff, actual reference angular impulse, the predicted
       // remaining downward speed, then 1.5 s settling and 16% explicit margin.
       // Counting half of g*T again for arrest double-counted the fast profile's
       // differential-jet support and rejected otherwise feasible finite runs.
       const launchImpulse=b.mass*(Math.max(0,launchVelocity-b.velocity.y)+p.gravity*launchTime);
-      const rotationImpulse=2*b.inertia.z*profile.rateRadS/.59;
-      const arrestSpeed=Math.max(0,-estimatedVy),arrestTime=arrestSpeed/netAccel+4*p.valveRiseTime+.15;
+      const rotationImpulse=2*b.inertia.z*profile.rateRadS/lever*counterFlow;
+      const arrestSpeed=Math.max(0,Math.max(0,braking.roadMps)-estimatedVy),arrestTime=arrestSpeed/netAccel+4*p.valveRiseTime+.15;
       const envelope=createManeuverEnvelope(this,{name:'roll',originGrounded:grounded,profile,launchVelocity,launchAccelerationMps2:netAccel,minimumRotationClearanceM},DEFAULT_PARAMS);
       const overhead=sampleManeuverHeadroom(this,{rangeM:peakRise+1.5,requiredM:peakRise+1.2,horizonS:launchTime+duration+arrestTime+1.5,envelope});
-      if(overhead.blocked){this.status=overhead.envelope?.operatingGuard==='open-overhead-corridor'?'滚转预检：当前工况超出已验证的顶棚预测范围，请在露天开阔区域自动快翻；手动研究仍可用。':'滚转预检：分阶段净空估计认为快翻旋转 / 制动包络或预计滑行路径上方净空不足';return false;}
+      if(overhead.blocked){this.status=overhead.envelope?.operatingGuard==='open-overhead-corridor'?'滚转预检：当前工况超出已验证的顶棚预测范围，请在上方净空充足的露天区域自动快翻；手动研究仍可用。':'滚转预检：分阶段净空估计认为快翻旋转 / 制动包络或预计滑行路径上方净空不足';return false;}
       const arrestImpulse=b.mass*(arrestSpeed+p.gravity*arrestTime),reserveImpulse=b.mass*p.gravity*1.5;
-      const requiredImpulse=1.16*(launchImpulse+rotationImpulse+arrestImpulse+reserveImpulse),availableImpulse=this._hoverBudget().impulseNs;
+      const budget=this._hoverBudget(),powerHorizonS=maneuverPowerHorizonS(launchTime,duration,arrestTime);
+      if(budget.powerSeconds<powerHorizonS){this.status='滚转预检：剩余电量无法覆盖起跳、旋转与回稳所需的辅助供电';return false;}
+      const requiredImpulse=1.16*(launchImpulse+rotationImpulse+arrestImpulse+reserveImpulse),availableImpulse=budget.impulseNs;
       if(p.supplyMode==='finite'&&availableImpulse<requiredImpulse){this.status=`滚转预检：剩余冲量不足：可用 ${(availableImpulse/1000).toFixed(1)} kN·s，快翻 / 回稳预算 ${(requiredImpulse/1000).toFixed(1)} kN·s`;return false;}
       this.setMode('hover');
       this._maneuver={name:'roll',phase:'climb',time:0,angle:0,duration,origin,originGrounded:grounded,returnHeight:origin.y,
         launchVelocity,launchTime,launchAccelerationMps2:netAccel,minimumRotationClearanceM,profile,actualRollRad:0,
         requiredImpulseNs:requiredImpulse,plannedPeakHeight:origin.y+peakRise,autoLand:grounded,
-        preflight:{policy:'quick-roll-1',referenceTorqueNm:referenceTorque,rollTorqueUpperNm:rollTorque,torqueMargin,availableAccelMps2:availableAccel,
+        preflight:{policy:'quick-roll-1',powerHorizonS,braking,leverArmM:lever,referenceTorqueNm:referenceTorque,rollTorqueUpperNm:rollTorque,torqueMargin,availableAccelMps2:availableAccel,
           launchImpulseNs:launchImpulse,rotationImpulseNs:rotationImpulse,arrestImpulseNs:arrestImpulse,settlingImpulseNs:reserveImpulse,impulseMargin:1.16,
           predictedRotationEndVerticalMps:estimatedVy,predictedRotationDisplacementM:estimatedY,availableImpulseNs:Number.isFinite(availableImpulse)?availableImpulse:null,headroom:overhead}};
       this._heightTarget=origin.y;this.status=grounded?'快翻：短起跳，完成一周后着陆':'快翻：完成一周并返回起始高度';return true;
@@ -587,190 +606,17 @@ export class RoadsterSim {
 
   pressureBar() {
     const p=this.params;
-    return p.supplyMode==='bench'?p.initialPressureBar:this.gasMass*287.05*this.gasTemperature/(p.tankLitres/1000)/1e5;
+    return supplyPressureBar(p,this.gasMass,this.gasTemperature);
   }
 
   _applyWorldForce(force,localPoint) {
     this.body.applyForce(force,this.body.quaternion.vmult(localPoint));
   }
 
-  _wheels(dt,input) {
-    const b=this.body,p=this.params,up=b.quaternion.vmult(Y);
-    // Lateral sliding does not make a fast car slow: using only body-forward
-    // speed made the steering envelope grow as beta grew. Use the complete
-    // tangent-plane speed and the actual road's load-weighted contact grip.
-    const planarSpeed=Math.sqrt(Math.max(0,b.velocity.lengthSquared()-b.velocity.dot(up)**2));
-    const previousLoad=this.wheelStates.reduce((sum,w)=>sum+(w.contact?w.normalLoadN:0),0);
-    const steeringMu=previousLoad>1?this.wheelStates.reduce((sum,w)=>sum+(w.contact?this._surfaceMu(w.contactPointWorld||b.position,w.contactNormalWorld?.y??1)*w.normalLoadN:0),0)/previousLoad:this._surfaceMu(b.position);
-    const steerTarget=roadWheelAngle(input.steer,planarSpeed,p,steeringMu);
-    this._steerCentre+=clamp((steerTarget-this._steerCentre)*(1-Math.exp(-dt/.10)),-1.8*dt,1.8*dt);
-    const contacts=[],contactOnsets=[];
-    for(let i=0;i<4;i++) {
-      const mount=V(...WHEEL_LOCATIONS[i]),from=b.pointToWorldFrame(mount);
-      const extension=p.suspensionRest+p.suspensionDroop;
-      const ray=this._wheelRays[i],w=this.wheelStates[i],wasContact=w.contact,airTime=w.contactAirTimeS||0;
-      const turn=this._steerCentre,radius=2.84/Math.max(1e-6,Math.tan(Math.abs(turn)));
-      w.steer=i<2?Math.sign(turn)*Math.atan(2.84/(radius-Math.sign(turn)*mount.x)):0;
-      // A wheel can strike a curb or land before its suspension ray reports
-      // support. Its collider must follow the same steering command in air.
-      const stopQ=new CANNON.Quaternion();stopQ.setFromEuler(0,w.steer,Math.PI/2,'YXZ');b.shapeOrientations[this._wheelStopIndices[i]].copy(stopQ);b.aabbNeedsUpdate=true;
-      const wheelForward=b.quaternion.vmult(V(Math.sin(w.steer),0,Math.cos(w.steer)));
-      const hit=circularWheelSupport(this.world,{mount:from,up,forward:wheelForward,radius:p.wheelRadius,minLength:p.suspensionMin-p.wheelRadius,maxLength:extension},ray);
-      w.contactGeometry=hit?{...ray.wheelSupport}:null;
-      const alignment=hit?ray.hitNormalWorld.dot(up):0;
-      w.contactNormalWorld=hit?plain(ray.hitNormalWorld):plain(up);
-      w.contactPointWorld=hit?plain(ray.hitPointWorld):null;w.contactObjectId=hit?ray.body?.userData?.id??null:null;
-      const length=hit?ray.distance-p.wheelRadius:extension;
-      w.contact=!!hit && length<=extension && alignment>.30;
-      w.suspensionLength=clamp(length,p.suspensionMin,extension);
-      w.position={x:mount.x,y:mount.y-w.suspensionLength,z:mount.z};w.normalLoadN=0;
-      w.brakeDemandN=0;w.longitudinalForceN=0;w.lateralForceN=0;w.gripUse=0;
-      w.lateralSpeedMps=null;w.longitudinalSpeedMps=null;w.lateralDemandN=0;w.rollingContactWeight=0;w.slipPowerW=0;w.surfaceId=null;w.surfaceMaterial=null;w.surfaceLabel=null;w.surfaceLabelEn=null;w.surfaceKind=null;w.opticalWetness=0;w.rollingTexture=1;w.contactNormalSpeedMps=0;
-      if(!w.contact) { w.relaxedSlip=0;w.contactAirTimeS=airTime+dt;continue; }
-      const relative=ray.hitPointWorld.vsub(b.position);
-      const velocity=b.angularVelocity.cross(relative).vadd(b.velocity);
-      const vn=velocity.dot(ray.hitNormalWorld);
-      const compression=p.suspensionRest-length;
-      const bump=Math.max(0,p.suspensionMin+.015-length);
-      const spring=clamp((p.springRate*compression-p.suspensionDamping*vn+600000*bump)/Math.max(.4,alignment),0,b.mass*p.gravity*2.3);
-      w.contact=spring>1;
-      if(!w.contact){w.contactAirTimeS=airTime+dt;continue;}
-      w.contactAirTimeS=0;w.contactNormalSpeedMps=vn;
-      const surface=this._surfaceAt(w.contactPointWorld,ray.hitNormalWorld.y);
-      w.surfaceId=surface?.surfaceId??'legacy-'+p.roadSurface;w.surfaceMaterial=surface?.materialId??p.roadSurface;w.surfaceLabel=surface?.label??({dry:'干沥青',wet:'全局湿路',split:'世界X分界'}[p.roadSurface]);w.surfaceLabelEn=surface?.labelEn??p.roadSurface;w.surfaceKind=surface?.kind??'asphalt';w.opticalWetness=surface?.opticalWetness??null;w.rollingTexture=surface?.rollingTexture??1;
-      if(!wasContact&&airTime>=.06&&vn<-.18&&this.simTime>.15)contactOnsets.push({wheelId:w.id,normalSpeedMps:-vn,normalEnergyJ:.5*(b.mass/4)*vn*vn,normalImpulseNs:spring*dt});
-      w.normalLoadN=spring;
-      b.applyForce(ray.hitNormalWorld.scale(spring),relative);
-      const forward=b.quaternion.vmult(V(Math.sin(w.steer),0,Math.cos(w.steer)));
-      forward.vsub(ray.hitNormalWorld.scale(forward.dot(ray.hitNormalWorld)),forward);forward.normalize();
-      const right=ray.hitNormalWorld.cross(forward);right.normalize();
-      const vlong=velocity.dot(forward),vlat=velocity.dot(right);
-      w.lateralSpeedMps=vlat;w.longitudinalSpeedMps=vlong;
-      w.slipAngle=Math.atan2(vlat,Math.abs(vlong)+.6);
-      contacts.push({w,relative,normal:ray.hitNormalWorld.clone(),forward,right,vlong,vlat});
-    }
-    this._contactCount=contacts.length;this._noteContactOnsets(contactOnsets);
-    const n=Math.max(1,contacts.length),g=this.world.gravity;
-    const totalLoad=Math.max(1,contacts.reduce((sum,c)=>sum+c.w.normalLoadN,0));
-    this._motorForceN=0;this._regenForceN=0;
-    let driveForce=this._hasPower&&input.brake<.01&&(this.mode==='drive'||contacts.length>0)?input.throttle*p.maxMotorForce:0;
-    const speed=Math.abs(b.velocity.dot(b.quaternion.vmult(Z)));
-    // Keep the existing 60/40 service-axle budgets. Sharing equal quarters
-    // inside an axle overloaded the lightly loaded inside tire during a bend.
-    // An unloaded wheel gets no extra share while its axle partner is grounded;
-    // an entirely airborne axle retains its budget for braking wheel spin.
-    const axleLoads=[this.wheelStates[0].normalLoadN+this.wheelStates[1].normalLoadN,this.wheelStates[2].normalLoadN+this.wheelStates[3].normalLoadN];
-    const serviceShares=this.wheelStates.map((w,i)=>axleLoads[i>>1]>1?(i<2?.6:.4)*w.normalLoadN/axleLoads[i>>1]:(i<2?.30:.20));
-    const pedal=Math.abs(input.throttle),pedalU=clamp((pedal-.010)/.010,0,1),pedalBlend=pedalU*pedalU*(3-2*pedalU);
-    const liftOff=this._hasPower&&contacts.length?Math.min(p.brakeForce,p.regenForce,p.regenPower/Math.max(speed,1))*(1-pedalBlend):0;
-    const serviceRequest=input.brake*p.brakeForce,totalBrakeRequest=Math.max(liftOff,serviceRequest);
-    const takeover=liftOff>0?clamp(serviceRequest/liftOff,0,1):1,serviceBlend=takeover*takeover*(3-2*takeover);
-    const regenRequest=liftOff*(1-serviceBlend),serviceRemainder=totalBrakeRequest-regenRequest;
-    const regenDemands=this.wheelStates.map(w=>regenRequest*w.normalLoadN/totalLoad);
-    const serviceDemands=serviceShares.map(share=>serviceRemainder*share);
-    // A small brake-pedal movement must not release the existing low-speed
-    // parking hold. Top-ups share only the unused vehicle brake budget.
-    const parkTopUps=this.wheelStates.map((w,i)=>{
-      const c=contacts.find(c=>c.w===w),holding=pedal<.010&&c&&Math.abs(c.vlong)<.18;
-      return holding?Math.max(0,p.brakeForce*serviceShares[i]-serviceDemands[i]-regenDemands[i]):0;
-    });
-    const parkSum=parkTopUps.reduce((sum,value)=>sum+value,0),parkScale=Math.min(1,Math.max(0,p.brakeForce-totalBrakeRequest)/Math.max(1e-12,parkSum));
-    for(let i=0;i<4;i++)serviceDemands[i]+=parkTopUps[i]*parkScale;
-    const poweredWheels=p.tractionAssist?this.wheelStates.filter(w=>w.contact):this.wheelStates;
-    const motorSpeed=Math.max(speed,...poweredWheels.map(w=>Math.abs(w.angularVelocityRadS*p.wheelRadius)));
-    driveForce=clamp(driveForce,-p.motorPower/Math.max(8,motorSpeed),p.motorPower/Math.max(8,motorSpeed));
-    const pilotDriveForce=driveForce;
-    let corneringDriveScale=1;
-    if(p.tractionAssist&&contacts.length&&Math.abs(driveForce)>1){
-      // Preserve lateral authority before wheelspin develops. The old TCS
-      // regulated longitudinal slip alone and could spend the same friction
-      // budget twice when W and A/D were held together. Reduce one common
-      // motor request using the most constrained contact, preserving the
-      // existing load shares; this never adds a yaw moment or modifies motion.
-      const requestedAy=Math.min(planarSpeed*planarSpeed*Math.abs(Math.tan(steerTarget))/2.84,
-        Math.min(p.steeringAccelG,.85*steeringMu)*p.gravity*Math.abs(input.steer));
-      for(const c of contacts){
-        const index=this.wheelStates.indexOf(c.w),capacity=this._surfaceMu(c.w.contactPointWorld,c.w.contactNormalWorld?.y??1)*c.w.normalLoadN;
-        const corner=(index<2?p.cornerStiffnessFront:p.cornerStiffnessRear)*Math.pow(Math.max(1,c.w.normalLoadN)/5500,.9);
-        const currentDemand=Math.abs(Math.tanh(corner*c.w.slipAngle/Math.max(1,capacity))*capacity);
-        const lateralDemand=Math.max(currentDemand,c.w.normalLoadN*requestedAy/p.gravity);
-        // A 6% command reserve at full steering covers transient load changes.
-        // Straight-line drive retains the complete existing torque budget.
-        const commandCapacity=capacity*(1-.06*Math.abs(input.steer));
-        const longitudinalLimit=Math.sqrt(Math.max(0,commandCapacity*commandCapacity-lateralDemand*lateralDemand));
-        corneringDriveScale=Math.min(corneringDriveScale,longitudinalLimit/Math.max(1,Math.abs(driveForce)*c.w.normalLoadN/totalLoad));
-      }
-      driveForce*=corneringDriveScale;
-    }
-    const contactByWheel=new Map(contacts.map(c=>[c.w,c]));
-    // One axle torque/power budget is normalized across all four wheels. With
-    // TCS, unloaded wheels are cut rather than receiving an additional quarter
-    // of the already distributed grounded budget. Without TCS the fixed 25%
-    // shares allow real airborne spin and waste part of the available power.
-    const rawShares=this.wheelStates.map(w=>p.tractionAssist?(w.contact?w.normalLoadN/totalLoad:0):.25);
-    const shareScale=1/Math.max(1,rawShares.reduce((sum,value)=>sum+value,0));
-    const shares=rawShares.map(value=>value*shareScale),totalTorque=driveForce*p.wheelRadius;
-    const accounting=this._driveAccounting={torqueBudgetNm:Math.abs(pilotDriveForce*p.wheelRadius),requestedTorqueNm:0,postTcsTorqueNm:0,actualTorqueNm:0,
-      mechanicalPowerLimitW:p.motorPower,mechanicalPowerW:0,electricalPowerW:0,mechanicalWorkJ:0,electricalWorkJ:0,
-      powerLimited:false,airbornePolicy:p.tractionAssist?'unloaded-drive-cut':'equal-four-wheel-shares',shares:[...shares],corneringDriveScale,corneringTractionActive:corneringDriveScale<.98,steeringSurfaceMu:steeringMu,steeringSpeedMps:planarSpeed,
-      brakeMechanicalWorkJ:0,liftOffBrakeMechanicalWorkJ:0,electricalRecoveredWorkJ:0};
-    for(let i=0;i<4;i++) {
-      const w=this.wheelStates[i],c=contactByWheel.get(w),effectiveMass=b.mass/n;
-      const driveTorque=totalTorque*shares[i],maxDrivePowerW=p.motorPower*shares[i];
-      accounting.requestedTorqueNm+=Math.abs(driveTorque);
-      w.serviceBrakeDemandN=serviceDemands[i];w.regenBrakeDemandN=regenDemands[i];w.brakeDemandN=serviceDemands[i]+regenDemands[i];
-      w.corneringDriveScale=corneringDriveScale;w.corneringTractionActive=!!c&&corneringDriveScale<.98&&Math.abs(pilotDriveForce*shares[i])>1;
-      if(!c){
-        // Free wheels retain spin and respond to axle/brake torque. Rotation is
-        // never inferred from chassis speed, including immediately after lift.
-        const result=integrateWheel(w,{dt,vlong:0,normalLoadN:0,mu:0,lateralForceN:0,
-          driveTorqueNm:driveTorque,maxDrivePowerW,brakeTorqueNm:w.brakeDemandN*p.wheelRadius,regenTorqueNm:w.regenBrakeDemandN*p.wheelRadius,
-          radius:p.wheelRadius,inertia:p.wheelInertia,effectiveMass,absEnabled:false,tcsEnabled:p.tractionAssist});
-        b.torque.vadd(b.quaternion.vmult(V(Math.cos(w.steer),0,-Math.sin(w.steer))).scale(-result.spinMomentumChangeNms/dt),b.torque);
-        this._motorWork+=result.driveWorkJ/.9;this._brakeDissipationJ+=result.brakeEnergyJ;
-        accounting.brakeMechanicalWorkJ+=result.brakeEnergyJ;accounting.liftOffBrakeMechanicalWorkJ+=result.regenBrakeEnergyJ;
-        this._motorForceN+=w.driveTorqueNm/p.wheelRadius;
-        accounting.postTcsTorqueNm+=Math.abs(w.postTcsTorqueRequestNm);accounting.actualTorqueNm+=Math.abs(w.driveTorqueNm);accounting.mechanicalWorkJ+=result.driveWorkJ;accounting.powerLimited||=w.drivePowerLimited;
-        w.longitudinalForceN=0;w.lateralForceN=0;w.gripUse=0;w.slipRatio=null;continue;
-      }
-      const mu=this._surfaceMu(w.contactPointWorld,w.contactNormalWorld?.y??1),capacity=mu*w.normalLoadN;
-      const corner=(i<2?p.cornerStiffnessFront:p.cornerStiffnessRear)*Math.pow(Math.max(1,w.normalLoadN)/5500,.9);
-      const relaxation=clamp(p.tireRelaxationLength/(Math.abs(c.vlong)+.8),.008,.25);
-      w.relaxedSlip+=(w.slipAngle-(w.relaxedSlip||0))*(1-Math.exp(-dt/relaxation));
-      const lateralContact=lateralTireForce({vlong:c.vlong,vlat:c.vlat,normalLoadN:w.normalLoadN,mu,cornerStiffness:corner,relaxedSlip:w.relaxedSlip,effectiveMass,gravityLateral:g.dot(c.right)});
-      const lateral=lateralContact.forceN;w.lateralDemandN=lateral;w.rollingContactWeight=lateralContact.rollingWeight;
-      // A brake torque distribution is not an ABS. Each wheel below has real
-      // rotational inertia, contact reaction torque and a slip regulator that
-      // releases/reapplies its requested pressure after measured wheel slip.
-      // TCS only releases its already budgeted torque; it never creates a new pool.
-      // The pedal first takes over the existing lift-off deceleration, then
-      // adds service braking. max(R, S) is continuous and nondecreasing in S;
-      // its smooth allocation crossfade never adds R on top of the 42 kN cap.
-      // "regen" remains an equivalent motor-retarding channel: all passive
-      // wheel work is dissipated in this model; no battery energy is credited.
-      const brake=w.brakeDemandN;
-      const result=integrateWheel(w,{dt,vlong:c.vlong,normalLoadN:w.normalLoadN,mu,lateralForceN:lateral,
-        driveTorqueNm:driveTorque,maxDrivePowerW,brakeTorqueNm:brake*p.wheelRadius,regenTorqueNm:w.regenBrakeDemandN*p.wheelRadius,
-        rollingTorqueNm:w.normalLoadN*.011*p.wheelRadius*pedalBlend,
-        radius:p.wheelRadius,inertia:p.wheelInertia,effectiveMass,gravityLong:g.dot(c.forward),absEnabled:p.absEnabled,tcsEnabled:p.tractionAssist});
-      w.tcsActive||=w.corneringTractionActive;
-      const flong=result.longitudinalForceN,flat=result.lateralForceN;
-      w.longitudinalForceN=flong;w.lateralForceN=flat;w.gripUse=capacity?Math.hypot(flong,flat)/capacity:0;
-      this._motorForceN+=w.driveTorqueNm/p.wheelRadius;
-      this._regenForceN+=w.regenBrakeTorqueNm/p.wheelRadius;
-      b.applyForce(c.forward.scale(flong).vadd(c.right.scale(flat)),c.relative);
-      // Contact forces act on the complete vehicle. Subtract the wheel's
-      // changing relative spin momentum from chassis pitch torque; otherwise
-      // axle acceleration creates unaccounted angular momentum. Steering-axis
-      // gyroscopic cross terms remain outside this reduced four-wheel model.
-      b.torque.vadd(b.quaternion.vmult(V(Math.cos(w.steer),0,-Math.sin(w.steer))).scale(-result.spinMomentumChangeNms/dt),b.torque);
-      this._motorWork+=result.driveWorkJ/.9;
-      accounting.postTcsTorqueNm+=Math.abs(w.postTcsTorqueRequestNm);accounting.actualTorqueNm+=Math.abs(w.driveTorqueNm);accounting.mechanicalWorkJ+=result.driveWorkJ;accounting.powerLimited||=w.drivePowerLimited;
-      w.slipPowerW=Math.max(0,result.tireEnergyJ/dt)+Math.max(0,-flat*c.vlat);
-      this._brakeDissipationJ+=result.brakeEnergyJ;this._tireDissipationJ+=result.tireEnergyJ+Math.max(0,-flat*c.vlat)*dt;
-      accounting.brakeMechanicalWorkJ+=result.brakeEnergyJ;accounting.liftOffBrakeMechanicalWorkJ+=result.regenBrakeEnergyJ;
-    }
-    accounting.mechanicalPowerW=accounting.mechanicalWorkJ/dt;accounting.electricalWorkJ=accounting.mechanicalWorkJ/.9;accounting.electricalPowerW=accounting.electricalWorkJ/dt;
+  _wheels(dt,input,support,deferPark=false) {
+    const b=this.body;
+    b._wheelStep=wheelSpinStep(b.quaternion,b.angularVelocity,this.wheelStates,this.params.wheelInertia);
+    return applyResourceWheels.call(this,dt,input,support,deferPark);
   }
 
   _suction(dt) {
@@ -820,12 +666,25 @@ export class RoadsterSim {
     const inertia=[b.inertia.x,b.inertia.y,b.inertia.z];
     // x pitch, y yaw, z roll in this forward-Z frame.
     const frequencies=[frequency,2.6,frequency*1.25];
-    const wd=inv.vmult(targetOmega),ad=inv.vmult(targetAlpha),gyro=omega.cross(V(omega.x*inertia[0],omega.y*inertia[1],omega.z*inertia[2]));
-    return e.map((v,i)=>clamp(inertia[i]*(frequencies[i]**2*v-2*.94*frequencies[i]*([omega.x,omega.y,omega.z][i]-[wd.x,wd.y,wd.z][i])+[ad.x,ad.y,ad.z][i])+[gyro.x,gyro.y,gyro.z][i],-65000,65000));
+    const wd=inv.vmult(targetOmega),ad=inv.vmult(targetAlpha);
+    // Request the gyroscopic moment through real jets, including rolling
+    // wheels. Free-spin acceleration uses the unlocked body inertia.
+    const momentum=V(omega.x*inertia[0],omega.y*inertia[1],omega.z*inertia[2]);
+    const alpha=e.map((v,i)=>frequencies[i]**2*v-2*.94*frequencies[i]*([omega.x,omega.y,omega.z][i]-[wd.x,wd.y,wd.z][i])+[ad.x,ad.y,ad.z][i]);
+    const torque=V(...alpha.map((v,i)=>inertia[i]*v)),J=this.params.wheelInertia;
+    for(const w of this.wheelStates){
+      const x=Math.cos(w.steer),z=-Math.sin(w.steer),h=J*w.angularVelocityRadS;
+      momentum.x+=x*h;momentum.z+=z*h;
+      const axial=J*(x*alpha[0]+z*alpha[2]);
+      torque.x-=x*axial;torque.z-=z*axial;
+    }
+    torque.vadd(omega.cross(momentum),torque);
+    return [torque.x,torque.y,torque.z].map(v=>clamp(v,-65000,65000));
   }
 
   _completeLanding(){
     if(this._maneuver)noteManeuverEnd(this,this._maneuver.abortReason?'aborted-landed':'completed',this._maneuver.abortReason??'wheel-supported-landing',this._maneuver,{finalizeAfterStep:true});
+    delete this._launchDatumM;
     this._maneuver=null;this.mode='drive';this._heightTarget=this.body.position.y;
     this._positionTarget.copy(this.body.position);this._heightIntegral=0;this._heightJogging=false;this._stableJogging=false;
     this._manualQuaternionTarget=this.body.quaternion.clone();this._manualReferenceRate=V();this._manualCommandInput.setZero();this._manualTranslationActive=false;this._landingContactTime=0;
@@ -946,6 +805,17 @@ export class RoadsterSim {
         this._heightTarget=maneuver.returnHeight;this._positionTarget.copy(b.position);this._heightIntegral=0;
       }
     }
+    if(maneuver?.abortReason){
+      // A short side scrape can clear and still allow a real landing. A
+      // continuous half-second with the chassis blocked (e.g. straddling a
+      // narrow ledge) must not command lift indefinitely on a bench supply.
+      maneuver.hullContactS=hullContact?(maneuver.hullContactS??0)+dt:0;
+      if(maneuver.hullContactS>=.50-1e-12){
+        noteManeuverEnd(this,'aborted-obstructed','sustained-hull-contact',maneuver,{finalizeAfterStep:true});
+        this.setMode('drive');this._thrustWanted=0;
+        return [0,0,0,0,0,0];
+      }
+    }
     if(this.mode==='hover'&&this.stabilizationMode!=='hold'&&!this._maneuver){
       if(hullContact){
         // Collision is not permission to start a new controller. When H/E
@@ -981,10 +851,10 @@ export class RoadsterSim {
     // request temporarily owns pitch through the existing bounded rate path;
     // release returns to G. It must not disappear at the first airborne tick.
     const pilotPitch=this.stabilizationMode==='level'&&this.mode==='hover'&&!adhered&&!this._maneuver&&Math.abs(input.pitch)>.01;
-    const stabilize=this.airStabilization&&this._contactCount===0&&!adhered&&!this._maneuver&&!pilotPitch;
+    const stabilize=this.airStabilization&&this._contactCount===0&&!adhered&&!hullContact&&!this._maneuver&&!pilotPitch;
     this._levelRecovery.active=this.stabilizationMode==='level'&&stabilize;
-    this._levelRecovery.status=this.stabilizationMode!=='level'?'inactive':adhered||this._contactCount>0?'surface':stabilize?'recovering':'armed';
-    if(this.stabilizationMode==='level'&&!this._maneuver&&(adhered||this._contactCount>0&&input.lift<=.01&&(this._stabilizationActive||this._heightTarget<=b.position.y+.15))){
+    this._levelRecovery.status=this.stabilizationMode!=='level'?'inactive':adhered||hullContact||this._contactCount>0?'surface':stabilize?'recovering':'armed';
+    if(this.stabilizationMode==='level'&&!this._maneuver&&(adhered||hullContact||this._contactCount>0&&input.lift<=.01&&(this._stabilizationActive||this._heightTarget<=b.position.y+.15))){
       // G yields to actual tyre/adhesion support. Do not fall through to the
       // H controller and resurrect its pre-G attitude/position at touchdown.
       this._stabilizationActive=false;this._holdActive=false;this._thrustWanted=0;
@@ -993,7 +863,6 @@ export class RoadsterSim {
     }
     this._holdActive=false;
     if(this.stabilizationMode==='hold'){
-      const hullContact=this.world.contacts.some(c=>{const shape=c.bi===this.body?c.si:c.bj===this.body?c.sj:null;return shape&&shape.material!==this._wheelStopMaterial;});
       if(this._poseTargetExplicit&&groundSupport&&this._holdPositionTarget.y>b.position.y+.15&&!this.suctionEnabled)this._poseTakeoffActive=true;
       if(hullContact||this.suctionEnabled||b.position.y>this._poseTakeoffOriginHeight+1.8)this._poseTakeoffActive=false;
       const takeoff=this._poseTakeoffActive&&this._holdPositionTarget.y>b.position.y+.15&&!this.suctionEnabled;
@@ -1055,7 +924,7 @@ export class RoadsterSim {
       const local=b.quaternion.conjugate().vmult(b.velocity);
       const fx=clamp(m*(input.roll*7-local.x)*1.35,-8500,8500),fz=clamp(m*(input.throttle*10-local.z)*1.35,-10000,10000);
       this._thrustWanted=lift;this._heightTarget=this._stableHeight;
-      return[fx,clamp(lift,0,4*p.liftNozzleMax),input.boost?p.axialNozzleMax:fz,...torque];
+      return[fx,clamp(lift,0,4*p.liftNozzleMax*this._nozzles[0].direction.y),input.boost?p.axialNozzleMax:fz,...torque];
     }
     this._stabilizationActive=false;
     if(this.mode==='drive') {
@@ -1063,7 +932,7 @@ export class RoadsterSim {
       return desired;
     }
     if(this.mode==='manual') {
-      desired[1]=Math.max(0,input.lift)*4*p.liftNozzleMax;
+      desired[1]=Math.max(0,input.lift)*4*p.liftNozzleMax*this._nozzles[0].direction.y;
       desired[2]=input.boost?p.axialNozzleMax:input.throttle*p.axialNozzleMax;
       desired[3]=-input.pitch*12000;desired[4]=input.steer*11000;desired[5]=-input.roll*28000;
       return desired;
@@ -1099,17 +968,27 @@ export class RoadsterSim {
     let rollRunning=false;
     if(this._maneuver) {
       const a=this._maneuver;a.time+=dt;
-      if(a.name==='pitch'&&!a.abortReason&&(!this._hasPower||this._availableLiftForce()<m*p.gravity*1.15)){
+      if((a.name==='pitch'||a.name==='roll')&&!a.abortReason&&(!this._hasPower||this._availableLiftForce()<m*p.gravity*1.15)){
         a.abortReason='动作中可用升力 / 供电下降；完整动作已撤销，按剩余真实执行器尝试回稳';
-        // The requested U includes this bounded recovery. Never claim a safe
+        // X and U include a bounded recovery. Never claim a safe
         // landing after an unrecoverable in-flight loss of pressure or power.
         if(a.phase==='climb'){a.phase=a.originGrounded?'land':'recover';a.time=0;this._heightIntegral=0;}
+      }
+      if(a.phase==='recover'&&this._contactCount>=2){
+        // Unexpected ground support is not a return to the starting
+        // altitude. Finish the landing instead of attempting a relaunch.
+        a.abortReason??='unplanned-touchdown';a.phase='land';a.time=0;
       }
       // A driving pitch flip returns level to its moving road contact. A
       // ten-metre-per-second hover target otherwise pitches against held W
       // while the tyres accelerate, preventing three-wheel landing handoff.
       if(a.name==='pitch'){pitchRef=0;rollRef=0;}
       if(a.name==='land'||a.phase==='land') {
+        // Four stable wheels after a fall do not mean a controlled landing.
+        // Use contact-normal speed before suspension braking, so the same
+        // engineering limit applies on a slope as on the level pad.
+        if(!this._hasPower||this._availableLiftForce()<=0)a.abortReason??='landing-supply-lost';
+        if(this.wheelStates.some(w=>w.contact&&w.contactNormalSpeedMps < -1.4))a.abortReason??='hard-touchdown';
         const surface=this.traceSurface(b.position,{x:0,y:-1,z:0},220),surfaceY=surface?b.position.y-surface.distance:0;
         const supportNormal=surface?.normal&&surface.normal.y>.7?V(surface.normal.x,surface.normal.y,surface.normal.z):Y.clone();
         const supportHeight=.60/supportNormal.y,clearance=Math.max(0,b.position.y-surfaceY-supportHeight),descent=landingDescentSpeed(clearance);
@@ -1150,7 +1029,7 @@ export class RoadsterSim {
           // A migrated historical mid-maneuver retains its stored comfort cap;
           // it is explicit current-model recomputation, never old-solver replay.
           const launchLimit=a.launchAccelerationMps2??Infinity;
-          const thrust=maneuverLaunchForce(m,p.gravity,b.velocity.y,a.launchVelocity,launchLimit,4*p.liftNozzleMax);
+          const thrust=maneuverLaunchForce(m,p.gravity,b.velocity.y,a.launchVelocity,launchLimit,4*p.liftNozzleMax*this._nozzles[0].direction.y);
           return[0,thrust,0,...this._attitudeTorque(launchTarget,p.attitudeResponse)];
         } else if(a.phase==='rotate') {
           rollRunning=true;
@@ -1200,7 +1079,16 @@ export class RoadsterSim {
     // With only upward main jets the vehicle cannot support gravity when
     // inverted in free air. A roll contains an actual ballistic interval.
     const thrust=rollRunning?0:m*(p.gravity+liftAccel)/Math.max(.28,upDot);
-    desired=[0,clamp(thrust,0,4*p.liftNozzleMax),input.boost?p.axialNozzleMax:0,...torque];
+    desired=[0,clamp(thrust,0,4*p.liftNozzleMax*this._nozzles[0].direction.y),input.boost?p.axialNozzleMax:0,...torque];
+    if(landingTarget&&this._maneuver?.name==='land'&&!input.boost&&upDot>.7){
+      // L aligns the chassis with the support plane. Pure body-Y thrust
+      // would then accelerate a hovering car downhill by g tan(slope).
+      // Request a world-vertical resultant from the existing bounded jets.
+      // Horizontal momentum, aerodynamic drift and tyre load transfer remain
+      // physical. X/U keep their own moving touchdown and recovery behavior.
+      const local=b.quaternion.conjugate().vmult(V(0,clamp(m*(p.gravity+liftAccel),0,4*p.liftNozzleMax*this._nozzles[0].direction.y),0));
+      desired=[local.x,local.y,local.z,...torque];
+    }
     this._thrustWanted=desired[1];
     return desired;
   }
@@ -1208,12 +1096,11 @@ export class RoadsterSim {
   _thrusters(dt,desired,input={}) {
     const p=this.params,b=this.body;
     const pressure=this.pressureBar();
-    const derate=nozzlePressureFactor(pressure,p.regulatorBar,p.ambientPressureBar);
+    const derate=availablePressureFactor(p,pressure);
     const maxes=this._nozzles.map(n=>(n.kind==='lift'?p.liftNozzleMax:n.kind==='roll'?p.sideNozzleMax:p.axialNozzleMax)*derate*Number(this._hasPower)*(this._nozzleFault?.id===n.id?this._nozzleFault.scale:1));
     // Weighted projected coordinate descent for a bounded, non-negative thrust
     // allocation. Every resulting body moment equals r × F at a real nozzle.
     const weights=[.8,1.5,.8,1.5,1.2,1.7],scales=[24000,80000,22000,70000,32000,30000];
-    const columns=this._nozzles.map((n,i)=>n.column.map((c,k)=>c*maxes[i]/scales[k]));
     const direct=input.frontJets>0||input.rearJets>0,objective=[...desired];
     // Ordinary pilot rate control keeps the complete requested wrench below,
     // but negative body-Y force is outside this one-way lift geometry. Asking
@@ -1224,11 +1111,16 @@ export class RoadsterSim {
     const pilotRate=!direct&&this.mode==='hover'&&!this._maneuver&&this.stabilizationMode!=='hold'&&!this._stabilizationActive;
     if(pilotRate&&desired[1]<0)objective[1]=0;
     if(this._integration)this._integration.allocation={policy:'pilot-rate-unilateral-lift-objective-1',active:pilotRate&&desired[1]<0,reason:pilotRate&&desired[1]<0?'negative-body-lift-unavailable-preserve-attitude-torque':null,requestedWrench:[...desired],objectiveWrench:[...objective]};
+    // A reachable simultaneous six-axis request has an analytic solution.
+    // The penalty in the iterative fallback otherwise biases even a steady
+    // hover and can leave small opposing commands after a high-rate turn.
+    const exact=direct?null:exactWrenchForces(this._nozzles,maxes,objective);
+    const columns=exact||direct?null:this._nozzles.map((n,i)=>n.column.map((c,k)=>c*maxes[i]/scales[k]));
     const forces=this._nozzles.map(()=>0),residual=objective.map((d,k)=>d/scales[k]);
     // Start at zero: retaining the previous unconstrained null-space component
     // made opposing side jets keep wasting gas after a maneuver had ended.
     if(direct){this._stabilizationActive=false;this._holdActive=false;this._levelRecovery.active=false;this._levelRecovery.status=this.stabilizationMode==='level'?'armed':'inactive';this._verticalControl={commandMps:0,targetMps:0,accelerationLimitMps2:this.params.verticalAccelerationMps2,braking:false,pilotActive:false};}
-    for(let pass=0;pass<(direct?0:28);pass++) {
+    for(let pass=0;pass<(columns?28:0);pass++) {
       for(let i=0;i<this._nozzles.length;i++) {
         const col=columns[i];
         let numer=-1e-5*maxes[i]/22000,denom=1e-9;
@@ -1237,7 +1129,8 @@ export class RoadsterSim {
         forces[i]=next;for(let k=0;k<6;k++)residual[k]-=col[k]*change;
       }
     }
-    const commands=forces.map((force,i)=>force*maxes[i]);
+    const commands=exact??forces.map((force,i)=>force*maxes[i]);
+    if(this._integration)this._integration.allocation.solver=direct?'direct-valves':exact?'exact-bounded-wrench':'projected-least-squares';
     if(direct){
       // Pilot-selected valves bypass attitude allocation. A front-only firing
       // must produce its real pitch moment, without compensating rear thrust.
@@ -1250,8 +1143,8 @@ export class RoadsterSim {
     for(const [a,c]of [[4,5],[6,7],[8,9]]){const cancel=Math.min(commands[a],commands[c]);commands[a]-=cancel;commands[c]-=cancel;}
     this._nozzles.forEach((n,i)=>{
       n.maxForce=maxes[i];n.command=commands[i];
-      const tau=n.command>n.force?p.valveRiseTime:p.valveFallTime;
-      n.force=clamp(n.force+(n.command-n.force)*(1-Math.exp(-dt/tau)),0,maxes[i]);
+      const valve=valveSlice(n.valveEndN??n.force,n.command,n.maxForce,dt,p);
+      n.force=valve.meanN;n.valveEndN=valve.endN;
     });
     const sum=this._nozzles.reduce((a,n)=>a+n.force,0);
     const ve=nozzleExhaustVelocity(p,pressure,this.gasTemperature);this._effectiveExhaustVelocity=ve;
@@ -1262,6 +1155,9 @@ export class RoadsterSim {
     this._desiredWrench=[...desired];this._achievedWrench=Array(6).fill(0);
     this._nozzles.forEach((n,i)=>{
       n.force*=availableScale;
+      // A pressure-limited last fraction of a slice leaves no unspent
+      // actuator impulse for the next one, even if the tank warms again.
+      if(availableScale<1)n.valveEndN=0;
       b.applyLocalForce(n.direction.scale(n.force),n.position);
       this._thrustN+=n.force;
       n.column.forEach((c,k)=>this._achievedWrench[k]+=c*n.force);
@@ -1270,12 +1166,10 @@ export class RoadsterSim {
     if(p.supplyMode==='bench')this._externalGasKg+=this._massFlowKgS*dt;else this._gasConsumedKg+=this._massFlowKgS*dt;
     if(p.supplyMode!=='bench'){
       const previous=this.gasMass;this.gasMass=Math.max(0,previous-deliveredMass);
-      if(p.gasModel==='adiabatic'&&previous>1e-10)this.gasTemperature*=Math.pow(this.gasMass/previous,p.gasGamma-1);
-      else this.gasTemperature=p.gasTemperatureK;
-      this.gasTemperature+=(p.gasTemperatureK-this.gasTemperature)*(1-Math.exp(-dt/p.tankThermalTime));
+      this.gasTemperature=temperatureAfterDischarge(p,previous,this.gasMass,this.gasTemperature,dt);
     }
     this._allocationError=Math.hypot(...desired.map((d,k)=>(d-this._achievedWrench[k])/scales[k]));
-    this._pressureLimited=derate<.99 || ((this.mode==='hover'||this._holdActive)&&this._thrustWanted>maxes.slice(0,4).reduce((a,c)=>a+c,0)*.95);
+    this._pressureLimited=derate<.99 || ((this.mode==='hover'||this._holdActive)&&this._thrustWanted>maxes.slice(0,4).reduce((a,c)=>a+c,0)*this._nozzles[0].direction.y*.95);
     if(this.stabilizationMode==='hold'){
       this._holdFeasible=this._holdTrimFeasible(maxes);
       if(this._holdActive){
@@ -1291,10 +1185,15 @@ export class RoadsterSim {
     recovery.torqueSaturated=this._nozzles.some(n=>n.maxForce>0&&n.command>=n.maxForce*.985)&&desired.slice(3).some(v=>Math.abs(v)>100);
     if(recovery.active){
       const targetFeasible=this._holdTrimFeasible(maxes,this._levelQuaternion());
-      recovery.status=!targetFeasible?'limited':recovery.tiltErrorDeg<.8&&b.angularVelocity.length()<.05?'level':
+      // The derivative of the body up vector is omega cross up. Yaw
+      // around that vector changes heading, not the levelling error.
+      const tiltRate=b.angularVelocity.cross(b.quaternion.vmult(Y)).length();
+      recovery.status=!targetFeasible?'limited':recovery.tiltErrorDeg<.8&&tiltRate<.05?'level':
         recovery.torqueSaturated||!recovery.verticalSupportFeasible?'limited':'recovering';
     }
-    this._updateMass();
+    if(p.supplyMode==='finite'&&deliveredMass>0){
+      this._updateMass(false,dischargeStepMass(p.dryMass+this.gasMass+deliveredMass,deliveredMass));
+    }
   }
 
   _assessHoldTrim(maxes,target=this._holdQuaternionTarget,{includeReserve=false}={}) {
@@ -1310,7 +1209,7 @@ export class RoadsterSim {
   }
 
   getHoldTrimAssessment({target='current',includeReserve=true}={}) {
-    const p=this.params,derate=nozzlePressureFactor(this.pressureBar(),p.regulatorBar,p.ambientPressureBar)*Number(this._hasPower);
+    const p=this.params,derate=availablePressureFactor(p,this.pressureBar())*Number(this._hasPower);
     const maxes=this._nozzles.map(n=>(n.kind==='lift'?p.liftNozzleMax:n.kind==='roll'?p.sideNozzleMax:p.axialNozzleMax)*derate*(this._nozzleFault?.id===n.id?this._nozzleFault.scale:1));
     const q=target==='current'?this.body.quaternion:target==='level'?this._levelQuaternion():target==='hold'?this._holdQuaternionTarget:target;
     return this._assessHoldTrim(maxes,q,{includeReserve});
@@ -1337,24 +1236,41 @@ export class RoadsterSim {
     // forces still use that physical deployment, rather than the request.
     if(this._hasPower)wing.deployment+=clamp(wing.command-wing.deployment,-p.wingActuatorRate*dt,p.wingActuatorRate*dt);
     Object.assign(wing,rearWingPose(wing.deployment));
-    wing.dynamicPressurePa=.5*p.airDensity*localV.z*localV.z;
-    wing.dragN=wing.dynamicPressurePa*p.wingAreaM2*p.wingDragCoefficient*wing.deployment;
-    wing.downforceN=wing.dynamicPressurePa*p.wingAreaM2*p.wingDownforceCoefficient*wing.deployment;
-    const wingForce=V(0,-wing.downforceN,-Math.sign(localV.z)*wing.dragN);wing.forceBody=plain(wingForce);
-    b.applyLocalForce(wingForce,V(wing.applicationPoint.x,wing.applicationPoint.y,wing.applicationPoint.z));
+    // The wing travels at v_CG + omega x r. Model a two-dimensional section
+    // in the YZ plane. Lift is normal to section flow and drag opposes it.
+    // The forward-flow map fades as cos²(incidence), with drag alone in
+    // reverse. Spanwise crossflow and unsteady separation are not resolved.
+    const point=V(wing.applicationPoint.x,wing.applicationPoint.y,wing.applicationPoint.z);
+    const section=b.quaternion.conjugate().vmult(b.angularVelocity).cross(point).vadd(localV);
+    const {forceBody:f}=rearWingLoad(p,wing.deployment,section,wing);
+    b.applyLocalForce(V(f.x,f.y,f.z),point);
     // Aerodynamic angular damping is implemented as forces at four corners.
     for(const r of [V(-.9,0,1.7),V(.9,0,1.7),V(-.9,0,-1.7),V(.9,0,-1.7)]) {
       const rw=b.quaternion.vmult(r),vr=b.angularVelocity.cross(rw);
-      b.applyForce(vr.scale(-8*vr.length()),rw);
+      b.applyForce(vr.scale(-8*(p.airDensity/1.225)*vr.length()),rw);
     }
-    this._energyUsed+=800*dt/3.6e6;
+    this._energyUsed+=AUXILIARY_POWER_W*dt/3.6e6;
   }
 
   _advance(dt,raw) {
-    const schedule=contactStepSchedule(this,dt);
+    const schedule=contactStepSchedule(this,dt);refineWheelStop(this,dt,schedule);
+    this._traffic?.refine(this.body,dt,schedule);
     const startOnboard=this._gasConsumedKg,startExternal=this._externalGasKg,startImpulse=this._impulseNs;
     this._integration={controlStep:this._stepCount+1,controlDtS:dt,substeps:schedule.count,completedSubsteps:0,substepDtS:dt/schedule.count,contactMicrosteps:0,wheelContactMicrosteps:0,rigidContactMicrosteps:0,maxWheelContacts:0,maxRigidContacts:0,reason:schedule.reason,objectId:schedule.objectId??null,observationPolicy:this._observationConfig.enabled?'one-noisy-delayed-sample-per-control-step':'ideal-state-at-each-integration-slice'};
-    for(let substep=0;substep<schedule.count;substep++){this._advanceContactSlice(dt/schedule.count,raw,substep===0);if(this._fault)return;}
+    // Each contact slice covers exactly dt/count. Accumulate telemetry
+    // separately from the valve end state used by the next integration.
+    const means=schedule.count>1?this._nozzles.map(()=>({commandN:0,forceN:0})):null;
+    for(let substep=0;substep<schedule.count;substep++){
+      this._advanceContactSlice(dt/schedule.count,raw,substep===0);
+      if(this._fault)return;
+      if(means)for(let i=0;i<means.length;i++){
+        means[i].commandN+=this._nozzles[i].command/schedule.count;
+        means[i].forceN+=this._nozzles[i].force/schedule.count;
+      }
+    }
+    if(means)this._integration.jetMeans=Object.freeze(Object.fromEntries(
+      this._nozzles.map((n,i)=>[n.id,Object.freeze(means[i])])));
+
     Object.assign(this._integration,{onboardGasDeltaKg:this._gasConsumedKg-startOnboard,externalGasDeltaKg:this._externalGasKg-startExternal,gasThroughputKg:this._gasConsumedKg-startOnboard+this._externalGasKg-startExternal,deliveredImpulseNs:this._impulseNs-startImpulse});
     rememberValidStep(this,dt);
   }
@@ -1387,16 +1303,25 @@ export class RoadsterSim {
     }
     this._lastInput=input;
     this._motorWork=0;
-    this._wheels(dt,input);this._suction(dt);
+    const finishParking=this._wheels(dt,input,undefined,true);this._suction(dt);
     // Sensor delay and seeded noise retain the caller/control sampling rate.
     // Internal contact slices hold that observation; ideal truth remains live.
     if(sampleObservation||!this._observationConfig.enabled)measureControlState(this);
     const direct=input.frontJets>0||input.rearJets>0;
     const desired=direct?Array(6).fill(0):this._controller(dt,input);this._thrusters(dt,desired,input);this._aero(dt);
+    finishParking?.();
     if(direct){this._heightTarget=this.body.position.y;this._headingTarget=this._angles().heading;this._positionTarget.copy(this.body.position);this._heightIntegral=0;}
-    this._energyUsed+=this._motorWork/3.6e6;
-    this._energyUsed=clamp(this._energyUsed,0,this.params.batteryKWh);
-    const before=this.body.velocity.clone();this.world.step(dt);this._noteRigidContactFeedback(dt);this.simTime+=dt;
+    // Wheel power is reserved above. Post actual positive shaft work and
+    // accepted generation only after the final carrier speed is known.
+    const before=this.body.velocity.clone(),wheelStep=this.body._wheelStep;
+    this._traffic?.before(this,dt);
+    this.world.step(dt);
+    this._traffic?.after(this,dt);
+    settleTireWork(this,wheelStep,dt);
+    // Commit the instantaneous mass and inertia after integrating through
+    // the decreasing-mass interval. Snapshots never retain the step mean.
+    this._updateMass();
+    this._noteRigidContactFeedback(dt);this.simTime+=dt;
     // Commit the caller's physical step only at its final contact slice. A
     // failure inside a partial slice retains the containing step and completed
     // slice count in the diagnostic without pretending a full 120 Hz tick ran.
@@ -1406,7 +1331,7 @@ export class RoadsterSim {
     const accel=this.body.velocity.vsub(before).scale(1/dt).vsub(this.world.gravity);
     this._longitudinalAcceleration=this.body.velocity.vsub(before).scale(1/dt).dot(this.body.quaternion.vmult(Z));
     this._gLoad+=(accel.length()/this.params.gravity-this._gLoad)*Math.min(1,dt*8);
-    this._sanity(true,integration.completedSubsteps===integration.substeps?'after-fixed-step':'after-contact-substep');
+    this._sanity(integration.completedSubsteps===integration.substeps?'after-fixed-step':'after-contact-substep');
     if(this._fault) this.status=this._fault;
     else if(!this._hasPower)this.status='电池耗尽：电驱、风扇与喷口已失去供电';
     else if(this.params.supplyMode==='finite'&&this.pressureBar()<this.params.ambientPressureBar+.2&&(this.mode!=='drive'||this.airStabilization)) this.status='气源压差耗尽：推进器失去支撑';
@@ -1425,8 +1350,9 @@ export class RoadsterSim {
     }
   }
 
-  _sanity(normalize=true,phase='after-fixed-step') {
+  _sanity(phase='after-fixed-step') {
     const b=this.body,fields={};
+    const invalidTraffic=this._traffic?.invalidField();if(invalidTraffic)fields['traffic.'+invalidTraffic]=NaN;
     for(const [name,value]of Object.entries({position:b.position,velocity:b.velocity,quaternion:b.quaternion,angularVelocity:b.angularVelocity}))for(const key of name==='quaternion'?['x','y','z','w']:['x','y','z'])fields[name+'.'+key]=value[key];
     Object.assign(fields,{gasMass:this.gasMass,gasTemperature:this.gasTemperature,energyUsed:this._energyUsed,simTime:this.simTime});
     const nonFiniteFields=Object.entries(fields).filter(([,value])=>!Number.isFinite(value)).map(([path,value])=>({path,value:Number.isNaN(value)?'NaN':value>0?'Infinity':'-Infinity'}));
@@ -1437,15 +1363,18 @@ export class RoadsterSim {
       preserveFailure(this,{kind:nonFiniteFields.length?'non-finite-state':badQuaternion?'invalid-quaternion':'safety-domain',reason,phase,nonFiniteFields});
       this.reset(this.scenario);this._fault=reason;this.status=reason;return false;
     }
-    if(normalize)b.quaternion.normalize();return true;
+    // MomentumBody.integrate normalizes once, before refreshing the world
+    // inertia. A second normalization here would change the saved orientation
+    // while leaving the collision solver's inverse inertia at its old value.
+    return true;
   }
 
-  advanceFixed(input={},dt=1/PHYSICS_HZ){if(!Number.isFinite(dt)||dt<1/240-1e-12||dt>1/60+1e-12)throw new Error('显式物理步长限于 60–240 Hz');if(this._fault||!this._sanity(false,'before-fixed-step'))return this.telemetry();this._advance(dt,input);return this.telemetry();}
+  advanceFixed(input={},dt=1/PHYSICS_HZ){if(!Number.isFinite(dt)||dt<1/240-1e-12||dt>1/60+1e-12)throw new Error('显式物理步长限于 60–240 Hz');if(this._fault||!this._sanity('before-fixed-step'))return this.telemetry();this._advance(dt,input);return this.telemetry();}
 
-  step(dt,input={},onSample,onFixedStep) {
+  step(dt,input={},onSample,onFixedStep,shouldPause) {
     // Rendering may call step without advancing a physical tick. Normalizing
     // here introduced frame-rate-dependent roundoff in the feedback state.
-    if(this._fault||!this._sanity(false,'before-render-step')){const failed=this.telemetry();if(onFixedStep)onFixedStep(failed,{},1/PHYSICS_HZ);if(onSample)onSample(failed);return failed;}
+    if(this._fault||!this._sanity('before-render-step')){const failed=this.telemetry();if(onFixedStep)onFixedStep(failed,{},1/PHYSICS_HZ);if(onSample)onSample(failed);return failed;}
     if(!Number.isFinite(dt)||dt<=0) return this.telemetry();
     this._accumulator+=Math.min(dt,.1);
     const fixed=1/PHYSICS_HZ;
@@ -1457,6 +1386,9 @@ export class RoadsterSim {
       const sample=onFixedStep||onSample&&this._stepCount%(PHYSICS_HZ/TELEMETRY_HZ)===0?this.telemetry():null;
       if(onFixedStep)onFixedStep(sample,{...this._lastInput},fixed);
       if(onSample&&this._stepCount%(PHYSICS_HZ/TELEMETRY_HZ)===0)onSample(sample);
+      // A lesson may finish on the first of several ticks in a frame. Keep the
+      // displayed endpoint equal to the recorded state, down to the exact tick.
+      if(shouldPause?.()){this._accumulator=0;break;}
     }
     return this.telemetry();
   }
@@ -1518,12 +1450,14 @@ export class RoadsterSim {
       absEnabled:p.absEnabled,roadSurface:this.getRoadSurface(),contactFeedback:{sequence:this._contactFeedback.sequence,lastEvent:this._contactFeedback.lastEvent?structuredClone(this._contactFeedback.lastEvent):null,scope:this._contactFeedback.scope},observation:this.getObservation(),reference:this.getReference(),nozzleFault:this._nozzleFault?{...this._nozzleFault}:null,
       wing:{...this._wing,position:{...this._wing.position},forceBody:{...this._wing.forceBody},applicationPoint:{...this._wing.applicationPoint},mode:p.wingMode,actuatorRatePerS:p.wingActuatorRate},
       onboardGasConsumedKg:this._gasConsumedKg,externalGasSuppliedKg:this._externalGasKg,brakeDissipationJ:this._brakeDissipationJ,tireDissipationJ:this._tireDissipationJ,
-      massFlowKgS:this._massFlowKgS,effectiveExhaustVelocity:this._effectiveExhaustVelocity,deliveredImpulseNs:this._impulseNs,hoverSecondsEstimate:budget.seconds,usableHoverImpulseNs:budget.impulseNs,nozzleModel:p.nozzleModel,
+      massFlowKgS:this._massFlowKgS,effectiveExhaustVelocity:this._effectiveExhaustVelocity,deliveredImpulseNs:this._impulseNs,hoverSecondsEstimate:budget.seconds,
+      hoverGasSecondsEstimate:budget.gasSeconds,hoverPowerSecondsEstimate:budget.powerSeconds,usableHoverImpulseNs:budget.impulseNs,nozzleModel:p.nozzleModel,
       researchHeightControl:{...this._researchHeightControl,lastFault:this._researchHeightControl.lastFault?{...this._researchHeightControl.lastFault}:null},
-      controlAuthority:this.getControlAuthority(),controlOwnership:this.getControlOwnership(),driveAccounting:{...this._driveAccounting,shares:[...this._driveAccounting.shares]},verticalControl:{...this._verticalControl},levelRecovery:{...this._levelRecovery},
+      controlAuthority:this.getControlAuthority(),controlOwnership:this.getControlOwnership(),driveAccounting:{...this._driveAccounting,shares:[...this._driveAccounting.shares],
+        ...(this._driveAccounting.lateralElasticJ?{lateralElasticJ:[...this._driveAccounting.lateralElasticJ]}:{})},verticalControl:{...this._verticalControl},levelRecovery:{...this._levelRecovery},
       motorForceN:this._motorForceN,regenForceN:this._regenForceN,motorLoad:Math.abs(this._motorForceN)/Math.max(1,p.maxMotorForce),
       longitudinalAcceleration:this._longitudinalAcceleration,driverInput:{...this._lastInput},pilotIntent:this.getPilotInputIntent(),
-      altitude,altitudeDatum:'重心至世界竖直向下最近碰撞面的距离',heightWorld:b.position.y,
+      altitude,altitudeHit:!!hit,altitudeDatum:'重心至世界竖直向下最近碰撞面的距离',heightWorld:b.position.y,
       verticalSpeed:b.velocity.y,rollDeg:a.roll*180/Math.PI,pitchDeg:a.pitch*180/Math.PI,
       headingDeg:((a.heading*180/Math.PI)%360+360)%360,
       mass:b.mass,pressureBar:this.pressureBar(),gasTemperatureK:this.gasTemperature,
@@ -1538,13 +1472,14 @@ export class RoadsterSim {
       holdPositionError:holdError.position,holdAttitudeErrorDeg:holdError.attitude,holdSpeed:b.velocity.length(),holdWrenchResidual:this._allocationError,
       holdPositionTarget:this._holdPositionTarget?plain(this._holdPositionTarget):null,
       holdQuaternionTarget:this._holdQuaternionTarget?{x:this._holdQuaternionTarget.x,y:this._holdQuaternionTarget.y,z:this._holdQuaternionTarget.z,w:this._holdQuaternionTarget.w}:null,
-      targetAltitude:this._heightTarget,maneuver:this._maneuver?{...this._maneuver}:null,
+      targetAltitude:this._heightTarget,launchDatumM:this._launchDatumM??0,maneuver:this._maneuver?{...this._maneuver}:null,
+      spinDynamics:spinState(b,this.wheelStates,p.wheelInertia),
       physicalStep:this._stepCount,rigidContactCount:this.world.contacts.reduce((n,c)=>n+Number(c.bi===b||c.bj===b),0),integration:this._integration?{...this._integration}:null,attitudeTravel:motionDiagnostics(this),maneuverFeedback:maneuverDiagnostics(this),manualPitchEnvelope:manualPitchEnvelope(this),
       position:plain(b.position),velocity:plain(b.velocity),quaternion:{x:b.quaternion.x,y:b.quaternion.y,z:b.quaternion.z,w:b.quaternion.w},
       angularVelocity:plain(b.angularVelocity),fault:this._fault,failure:this._fault?getFailureReport(this):null,
       desiredWrench:[...this._desiredWrench],achievedWrench:[...this._achievedWrench],allocationError:this._allocationError,
-      thrustMargin:this._nozzles.slice(0,4).reduce((s,n)=>s+n.maxForce,0)/Math.max(1,b.mass*p.gravity),
-      nozzles:this._nozzles.map(n=>({id:n.id,kind:n.kind,position:plain(n.position),direction:plain(n.direction),force:n.force,command:n.command,maxForce:n.maxForce,healthScale:this._nozzleFault?.id===n.id?this._nozzleFault.scale:1,ratedForce:n.kind==='lift'?p.liftNozzleMax:n.kind==='roll'?p.sideNozzleMax:p.axialNozzleMax})),
+      thrustMargin:this._availableLiftForce()/Math.max(1,b.mass*p.gravity),
+      nozzles:this._nozzles.map(n=>({id:n.id,kind:n.kind,position:plain(n.position),direction:plain(n.direction),force:n.force,valveEndN:n.valveEndN,command:n.command,maxForce:n.maxForce,healthScale:this._nozzleFault?.id===n.id?this._nozzleFault.scale:1,ratedForce:n.kind==='lift'?p.liftNozzleMax:n.kind==='roll'?p.sideNozzleMax:p.axialNozzleMax})),
       wheelStates:this.wheelStates.map(w=>({...w,position:{...w.position},contactNormalWorld:w.contactNormalWorld?{...w.contactNormalWorld}:null,contactPointWorld:w.contactPointWorld?{...w.contactPointWorld}:null})),
     };
   }

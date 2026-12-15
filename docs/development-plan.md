@@ -1,24 +1,39 @@
-# Development after 1.3
+# Roadster Flight Lab 长期开发计划
 
-The first product release continues 3.24 `6d55c5f`, 3.23 `bb2fd93`, 3.22 `5e3664e` and 3.21 `94e5b73`. The 3.x numbers describe pre-release iterations. Preserve their branches, exact bytes and historical evidence. [1.0 scope and audit](release-1.0.md) distinguishes shipped behavior from approximations; the live `deployment.json` identifies publication.
+当前基线为 2.0。上一正式版本是 [1.4.0，4028dc8](https://github.com/Windscode/roadster-flight-lab/tree/v1.4.0)。[版本说明](release-2.0.md)列出本次交付，[验收记录](validation.md)说明哪些结论有实测支持。下文的后续阶段按依赖排序，不承诺发布时间。
 
-1.0 closes the known low-gravity roof-screening gap, compares full portable initial states, explicitly recomputes compatible 3.24 records, rounds the front body transition, stabilizes night-light shader counts, serializes reflection/material preparation, and connects existing routes and remapped controls to the home experience. Do not repeat these features as new work.
+## 产品与范围
 
-1.1 continues the published 1.0 commit `88ddb11`. It corrects ambient-pressure actuator limits and depleted electrical supply, budgets power during landing estimates, closes measured front-body gaps, bounds and completes shader/resource preparation, protects concurrent experiment archives and makes individual analyses accessible. [The 1.1 audit](release-1.1.md) records concrete counterexamples and boundaries. Preserve the full city and its shared physical/recording contracts; these changes do not add city districts or certify industrial accuracy.
+以一辆能在城市驾驶、离地和着陆的概念跑车为中心。第一次打开时，一条清楚的路线应能带玩家从起步走到一次可评价的着陆。熟悉操作后可以自己选路线、车辆构型、资源限制和控制方式。实验者可以只改变一个条件，检查操纵、受力和资源变化，再回到同一时刻重跑。
 
-1.2 continues the published 1.1 commit `9eda86e`. It bounds within-step tank discharge at ambient equilibrium, projects residual valve forces in the landing estimate, connects hidden car linkages to their visible pivots, and gives the Weave route three visible timing gates, a marked stop and comparable per-sector results. South Bank and the foundry have distinct shop fit-outs. [The 1.2 audit](release-1.2.md) contains the numerical comparisons and browser scope.
+保留两个研究环境。风场用 Roadster 隔离控制问题。机架工坊允许任意喷口和偏载，港区在同一机架下加上起落架，供起降和落震验证。后者暂时不作为城市中另一辆可驾驶车。每增加一个入口，都要回答用户在哪里设定条件、怎样执行、依据什么判断结果、如何比较和重跑。已有流程能容纳的功能，优先放回原处。
 
-1.3 continues 1.2 (`0d40843`). Coasting uses loaded-wheel rolling resistance, the workshop follows the driving steering geometry, and six stops measure recovered electrical energy alongside friction heat. A spatial query narrows camera collision candidates while retaining the original hit; the interchange and Weave bend have new street-level cues. [The 1.3 audit](release-1.3.md) records the tested cases and outstanding hardware coverage.
+## 接手审查与取舍
 
-1.4 separates coasting preference from pedal regeneration, quantifies eight-second lift-off runs, opens the wheel barrel around the brake rotor and adds tyre-grip-aware approach guidance on Weave Street. [The 1.4 audit](release-1.4.md) includes browser evidence and removal of redundant wheel geometry.
-
-| Next priority | Reason and acceptance |
+| 从 1.4 观察到的问题 | 2.0 的处理与复核 |
 | --- | --- |
-| Extend validated automatic-maneuver domains | Finite gas, wind and nondefault models currently require an open overhead corridor for automatic maneuvers. Establish measured parameter families with close/late roofs, disturbances and resource exhaustion before relaxing guards; keep actuator and grip limits. |
-| Broaden rendering acceptance | Repeat retained day/night route inputs on other GPUs and screen sizes; include cockpit/camera turns, quality changes and long sessions. Keep load/preparation time separate from active frame distributions and retain all long frames. |
-| Vehicle proportions and materials | Continue canopy, front/side relationship, arches, cabin and underside from verified public references. Matched inspection/chase views, declared assumptions and bounded draw/texture cost are required. |
-| District identity | Develop coherent shop functions, materials, furniture and transitions around the full existing road network. Preserve driveable widths, consistent collision, performance and daytime readability. |
-| Research depth | Expand identification and robustness tasks using the same physics, input and record contracts. Preserve exact provenance, migration boundaries and meaningful paired comparisons. |
-| Lifecycle before hot reload | Cached city/lab switching is supported; independent scene recreation needs complete geometry, instance-buffer, texture, light and listener disposal before becoming a feature. |
+| 键盘驾驶、升降、着陆和实验初态可用。120 Hz 仿真与历史重算值得保留。整车入口与内核很大，额外加状态容易遗漏快照和能量账 | 保留 JS 固定步和角动量积分。将安装、轮功、气动测量、场景准备、录制分析和机架控制分别放入独立模块。新状态要经重置、暂停、恢复、复盘检查。[动力学](physics.md) |
+| 接触和轮速分开结算时，转向、碰撞与回收可能出现额外回功。静态推力够也可能在动态任务中失效 | 用接触功、轴功、能量增量和阀门平均冲量查根因，保留极端反例与步长敏感性。航线预演和实际挑战共用控制与供给。[短跳](air-routes.md) |
+| 旧美术包含多个车身分支，轮拱和机构空间难检查。驾驶高度下商街与远景缺少区别 | 重建车辆曲面、机构、城市、交通、风场与工坊。保留经检验的道路坐标和碰撞基础，先保证场景连续性。按真实轮位检查干涉，用相同驾驶输入看近景、雨夜和飞行。[车辆](vehicle-art.md) · [城市](city-art.md) |
+| 旧菜单在窄屏拥挤，入口混杂。平均帧率会排除部分正常输入时段，无法单独说明操控体验 | 将自由探索、专项训练、工程工具分层，提供五步入门与可交互手册。比较冷启动和全帧间隔，实测触摸布局、WebGL 不可用时的研究路径和连续驾驶。[浏览器验收](../qa/browser-2.0/acceptance.json) |
+| 原始试验、归档和历史截图混在工作树中。旧默认检查仍依赖缺件归档 | 保留必要回归数据、授权、恢复清单与版本标签。运行时、发布证据和本地实验输出分开。Pages 校验提交中的实际字节。[开发指南](DEVELOPMENT.md) |
 
-Runtime source lives in `dist/`. Never replace it with stale remote files or normalize archived LF/CRLF bytes. Rebuild source identity, run the current release gate including DOM, check static publication, commit intended files, stage fresh Pages output, push normally and verify the live identity.
+## 四条主线
+
+| 主线 | 已建立的基线 | 下一项高收益工作与通过条件 |
+| --- | --- | --- |
+| 车辆仿真与操控 | 轮速过零分段积分、悬架、碰撞、再生制动和尾翼。起飞、翻转、姿态与高度辅助、着陆、地面接管。供电、恒压外供和有限气源分账 | 优先复查高速偏航时的单轮转速误差和触底后相位敏感性。固定同一几何、初态、转向和踏板，比较 60、120、240 Hz 与更细参考。同时交付普通路面、极端碰撞和接管的结果。若一处提升扩大其他模式的能量误差，保留原实现并公开反例 |
+| 车辆模型与结构 | 原创 Roadster 02，工坊近景、分层机构、转向扫查、喷口与轮组间隙、状态驱动的灯光和喷流。静态与动画 GLB | 先检查车身、轮拱和舱盖反射线连续性，扩充连杆与支管间隙测量。用同焦距多视角、极限行程和跨档切换验收，同时记录简化碰撞形体与网格的差异。未公开的内部结构继续标为设计假设 |
+| 完整城市与画面 | 同一座可驾驶与飞越的城市。分区街景、室内人物、交通、海岸、天气、驾驶舱与后方视野 | [两次长测](release-2.0.md)显示平均值和百分位都可能掩盖极端长帧。先复查帧间隔超过 80 ms 的原因和加载时的请求数，再补低档和移动设备的持续帧时间、显存压力与图形上下文恢复实测。按驾驶路径找重复立面和目标辨认困难的路口。每项美术变化都测载入、实际行进与远近切换。增加实体前同步检查碰撞、净空、规划和旧记录 |
+| 研究功能与玩法 | 控制公式、辨识、观测估计、推力分配、试飞包线、空地接力与逐步复盘 | 用同一批风扰、气量、延迟和单口故障条件比较控制策略。保留未参加设计的种子。比较成功率、末端偏差、着陆冲击和资源余量，同时提供逐步证据。挑战中的手动轨迹可作为同工况基线 |
+
+## 技术路线与阶段
+
+1. **先保持可重复。** 浏览器仍用静态 ES 模块、Three.js 和 WebGL 2。物理以 SI 量独立运行，Worker 执行批量任务，渲染消费实际状态。优先从大型入口提取有输入输出和反例的纯计算，避免为了更换框架改写记录格式。每次改动按[验收指南](validation.md)选择最小复现和受影响路径。
+2. **再提高参数可信度。** 寻找有单位、试验条件和可用许可的轮胎、阀门和阻力数据。保留现有参数作为版本化对照。训练与留出样本分开，同时给误差、适用范围与不可辨识项。没有测量依据时只比较模型内部趋势。
+3. **扩展到更多构型。** 先在机架中核对重心、完整惯量张量、分配饱和、装配与支脚接触，再决定哪些能力进入实车。城市实车目前只开放具备对称性和明确力臂的改装。改动必须同时体现在外观、碰撞、控制、消耗和记录中。
+4. **保留独立探索方向。** 变重力、真空热模型和轨道参考系需另做无推力轨道、角动量与质量流验证。在独立数值试验成立以前，维持近地空域范围。只有测量确认 JS、内存或加载成为瓶颈时，再评估 WebAssembly、分区加载或原生工具。
+
+## 每个阶段的收尾
+
+一个阶段以可体验、能验证的结果结束。对照目标运行驾驶或实验、保留代表性的成功与失败，核对输入接管、暂停、资源、复算与导出，记录已知局限。对结果无实质增益的装饰、重复报告和新增设置不进入发布。

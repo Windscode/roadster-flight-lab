@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111821">
+  <title>港区试飞场 · Roadster Flight Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 40'%3E%3Cpath fill='%23ff6933' d='M3 34 20 6h29L36 25h-8l9 9H25L15 22h16l6-9H24L12 34Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./flight-range.css">
+  <link rel="stylesheet" href="./range-grid.css">
+  <link rel="stylesheet" href="./export-download.css">
+</head>
+<body data-export-corner="range" data-page="plan" data-state="ready" data-view="follow">
+  <header class="header">
+    <a class="brand" href="./" aria-label="Roadster Flight Lab">
+      <svg viewBox="0 0 56 40" aria-hidden="true"><path d="M3 34 20 6h29L36 25h-8l9 9H25L15 22h16l6-9H24L12 34Z"/></svg>
+      <span>FLIGHT LAB</span>
+    </a>
+    <h1 data-en="Flight range">港区试飞场</h1>
+    <div class="spacer"></div>
+    <a id="to-studio" class="link" href="./frame-studio.html" rel="noopener" target="_blank"><span data-en="Build">机架工坊</span> ↗</a>
+    <button id="help" aria-haspopup="dialog" data-en="Guide">指南</button>
+    <button id="import" data-en="Open">导入</button>
+    <button id="export" aria-haspopup="dialog" data-en="Export">导出</button>
+    <select id="language" aria-label="语言 / Language"><option value="zh">中文</option><option value="en">EN</option></select>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </header>
+  <main>
+    <aside>
+      <nav id="pages">
+        <button data-page="plan" data-en="Mission" aria-pressed="true">任务</button>
+        <button data-page="results" data-en="Results" aria-pressed="false" disabled>结果</button>
+        <button data-page="history" data-en="History" aria-pressed="false">历史</button>
+      </nav>
+      <div id="panels">
+        <section id="plan">
+          <div class="section-head"><h2 data-en="Test article">试飞机架</h2>
+            <button class="text" id="draft" data-en="Read workshop draft">读取工坊草稿</button>
+          </div>
+          <select id="article" aria-label="机型 / Airframe">
+            <option value="balanced" data-en="R4  /  Balanced quad">R4  /  对称四喷口</option>
+            <option value="hex" data-en="R6  /  Six lift jets">R6  /  环形六喷口</option>
+            <option value="offset" data-en="R4  /  Offset ballast">R4  /  偏置载荷</option>
+            <option value="overload" data-en="R4  /  Outboard ballast">R4  /  外悬重载</option>
+            <option value="custom" data-en="Custom assembly" hidden disabled>自定义装配</option>
+          </select>
+          <div id="specs"></div><div id="warning" class="notice" hidden></div>
+          <div class="section-head"><h2 data-en="Flight plan">飞行计划</h2><span class="small">03 / VESPER</span></div>
+          <div class="missions">
+            <button data-plan="hop">
+              <svg viewBox="0 0 28 20"><path d="M2 17h4m16 0h4M4 14C4 1 24 1 24 14m-4-3.5 4 4 3-4"/></svg>
+              <span data-en="Short hop">短跳</span></button>
+            <button data-plan="traverse">
+              <svg viewBox="0 0 28 20"><path d="M2 17h24M2 15C4 7 9 7 13 7h12m-5-5 5 5-5 5"/></svg>
+              <span data-en="Traverse">横越</span></button>
+            <button data-plan="return">
+              <svg viewBox="0 0 28 20"><path d="M5 17h18M10 14V5a4 4 0 0 1 8 0v8m-4-4 4 4 4-4"/></svg>
+              <span data-en="Vertical">垂直</span></button>
+            <button data-plan="drop">
+              <svg viewBox="0 0 28 20"><path d="M3 17h22M14 2v11m-6-6 6 6 6-6M3 4h4m14 0h4"/></svg>
+              <span data-en="Drop">落震</span></button>
+            <button data-plan="survey">
+              <svg viewBox="0 0 28 20"><path d="M8 5h12q4 0 5 10c0 4-4 1-7-1h-8c-3 2-7 5-7 1Q4 5 8 5ZM7 10h5m-2.5-2.5v5m8-2h.2m2.5-2h.2"/></svg>
+              <span data-en="Pilot">手飞</span></button>
+          </div>
+          <p id="aim"></p>
+          <form id="setup" novalidate></form>
+          <p class="note" data-en="Closed test deck. Static air apart from the specified crosswind. Changing light affects only the view.">封闭试验甲板。风速由任务指定，光照仅影响画面。</p>
+        </section>
+        <section id="results" hidden></section>
+        <section id="history" hidden></section>
+        <section id="live" hidden></section>
+      </div>
+      <div id="commands">
+        <div id="plan-actions">
+          <div id="pair-actions">
+            <select id="pair" aria-label="对照项目 / Matched trials">
+              <option value="attitude" data-en="Level vs bank">平飞与倾转</option>
+              <option value="observer" data-en="Optical vs fusion">光学与融合</option>
+              <option value="failure" data-en="Healthy vs fault">正常与降级</option>
+              <option value="layout" data-en="Demo · R4 vs R6">示例 · 四与六喷口失效</option>
+            </select>
+            <button id="compare" data-en="Compare">跑对照</button>
+          </div>
+          <div class="buttons">
+            <button id="start" class="primary"><span class="mark">▶</span><span data-en="Fly live">实时试飞</span></button>
+            <button id="quick" data-en="Solve">快速计算</button>
+            <button id="envelope" data-en="Envelope">试飞包线</button>
+          </div>
+        </div>
+        <div id="live-actions" class="buttons" hidden>
+          <button id="live-pause" class="primary" data-en="Pause">暂停</button>
+          <button id="abort" data-en="End & review">结束复盘</button>
+        </div>
+        <div id="other-actions" class="buttons" hidden>
+          <button id="back" data-en="Back to setup">返回任务</button>
+          <button id="reopen-grid" hidden data-en="Envelope">返回包线</button>
+          <button id="use" class="primary" data-en="Use this setup">沿用配置</button>
+        </div>
+        <div id="solver-actions" class="buttons" hidden>
+          <span data-en="Solving at 120 Hz…">正在以 120 Hz 计算…</span>
+          <button id="cancel" data-en="Cancel">取消</button>
+        </div>
+      </div>
+    </aside>
+    <article>
+      <section id="stage">
+        <canvas id="scene" aria-label="三维试飞场 / 3D flight range"></canvas>
+        <canvas id="diagram" aria-label="正投影视图 / Plan and elevation" hidden></canvas>
+        <div id="loading" role="status"><b>03</b> <span data-en="Preparing Vesper…">准备港区场地…</span></div>
+        <div class="top glass"><span id="signal"></span><b id="phase"></b><time id="clock"></time></div>
+        <div class="optics glass">
+          <select id="camera" aria-label="镜头 / Camera">
+            <option value="follow" data-en="Orbit">环绕</option><option value="chase" data-en="Chase">跟随</option>
+            <option value="gear" data-en="Strut">支脚</option><option value="deck" data-en="Overhead">俯视</option>
+            <option value="diagram" data-en="Plot">投影图</option>
+          </select>
+          <select id="sun" aria-label="光照 / Lighting">
+            <option value="day" data-en="Day">日间</option><option value="dusk" data-en="Dusk">暮光</option><option value="night" data-en="Night">夜间</option>
+          </select>
+          <button id="guide" aria-pressed="true" data-en="Path">航迹</button>
+          <button id="expand" aria-label="展开 / Expand" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+          </button>
+        </div>
+        <div id="toast" role="status" hidden></div>
+        <div id="strike" hidden><b></b></div>
+        <div id="steer-hint" class="glass" hidden></div>
+        <div id="manual" hidden>
+          <div id="xy-stick">
+            <button data-stick="forward" aria-label="前 / Forward">▲</button>
+            <button data-stick="left" aria-label="左 / Left">◀</button>
+            <button data-stick="reverse" aria-label="后 / Reverse">▼</button>
+            <button data-stick="right" aria-label="右 / Right">▶</button>
+          </div>
+          <div id="height-stick">
+            <button data-stick="liftUp" aria-label="升 / Up">＋</button>
+            <button data-stick="liftDown" aria-label="降 / Down">−</button>
+            <button id="land" data-en="Land">降落</button>
+          </div>
+        </div>
+        <div id="hud"></div>
+        <div id="feet" class="glass"></div>
+        <div id="full-controls" hidden><button id="focus-play"></button><button id="focus-end" data-en="End">结束</button></div>
+      </section>
+      <section id="timeline">
+        <div class="controls">
+          <button id="play" aria-label="播放 / Play">▶</button>
+          <button id="prev" aria-label="上一步 / Previous step">‹</button><button id="next" aria-label="下一步 / Next step">›</button>
+          <select id="rate" aria-label="播放倍率 / Playback speed">
+            <option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option>
+            <option value="1" selected>1×</option><option value="2">2×</option>
+          </select>
+          <time id="readout"></time>
+          <div class="spacer"></div>
+          <div id="slots" hidden><button data-slot="0">A</button><button data-slot="1">B</button></div>
+          <select id="channel" aria-label="信号 / Channel"></select>
+        </div>
+        <div id="chart">
+          <canvas id="plot" aria-label="试飞曲线 / Time series"></canvas>
+          <input id="seek" type="range" min="0" value="0" step="1" aria-label="时间轴 / Timeline">
+        </div>
+        <div id="events"></div>
+      </section>
+    </article>
+  </main>
+  <dialog id="modal"><div id="content"></div></dialog>
+  <script type="module" src="./flight-range.js"></script>
+</body>
+</html>

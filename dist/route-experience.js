@@ -8,16 +8,22 @@ import {ResourceHistory} from './resource-history.js';
 const L=(zh,en)=>getLanguage()==='en'?en:zh;
 const gasLabel=run=>run.finite?L('车载用气','Tank gas'):L('外部供气','External gas');
 const f=(v,n=1)=>Number.isFinite(v)?v.toFixed(n):'—';
-export function createRouteExperience({mount,hudMount,getSim,getPaused,getContext,getRecording=()=>null,getSessionMode=()=> 'live',onPrepare,onStart,onFinish,onInspect,onOpen,onSound,onHead,recordEvent=()=>{},notify=()=>{}}){
+export function createRouteExperience({mount,hudMount,getSim,getPaused,getContext,getRecording=()=>null,getSessionMode=()=> 'live',hasReturn=()=>false,onReturn=()=>false,onPrepare,onStart,onFinish,onInspect,onOpen,onSound,onHead,recordEvent=()=>{},notify=()=>{}}){
   const doc=mount.ownerDocument,section=doc.createElement('section');section.className='route-experience';section.dataset.noI18n='';
-  section.innerHTML='<p class="route-eyebrow">01 / WEAVE STREET · 302.5 m</p><h3 data-route="title"></h3><p data-route="intro"></p><label><span data-route="condition-label"></span><select data-route="condition"><option value="dry-day"></option><option value="after-rain"></option><option value="after-rain-night"></option></select></label><div class="route-actions"><button data-route-action="prepare"></button><button data-route-action="start"></button><button data-route-action="end"></button><button data-route-action="retry" hidden></button></div><label class="route-feedback"><input type="checkbox" data-route="sound"><span data-route="sound-label"></span></label><label class="route-feedback"><input type="checkbox" data-route="head" checked><span data-route="head-label"></span></label><p data-route="status" role="status"></p><p class="field-help" data-route="limits"></p><button data-route-action="inspect"></button>';
+  section.innerHTML='<p class="route-eyebrow">01 / WEAVE STREET · 302.5 m</p><h3 data-route="title"></h3><p data-route="intro"></p><div class="route-source" data-route="source" hidden><span data-route="source-label"></span><button data-route-action="return"></button></div><label><span data-route="condition-label"></span><select data-route="condition"><option value="dry-day"></option><option value="after-rain"></option><option value="after-rain-night"></option></select></label><div class="route-actions"><button data-route-action="prepare"></button><button data-route-action="start"></button><button data-route-action="end"></button><button data-route-action="retry" hidden></button></div><label class="route-feedback"><input type="checkbox" data-route="sound"><span data-route="sound-label"></span></label><label class="route-feedback"><input type="checkbox" data-route="head" checked><span data-route="head-label"></span></label><p data-route="status" role="status"></p><p class="field-help" data-route="limits"></p><button data-route-action="inspect"></button>';
   mount.prepend(section);const $=key=>section.querySelector('[data-route="'+key+'"]'),action=key=>section.querySelector('[data-route-action="'+key+'"]');
-  const hud=doc.createElement('aside');hud.className='route-driving-card';hud.dataset.noI18n='';hud.hidden=true;hud.innerHTML='<div><strong data-live="title"></strong><button data-live="open">↗</button></div><p data-live="instruction"></p><div data-live="wheels"></div><small data-live="detail"></small><div data-live="result" hidden><button data-live="splits"></button> <button data-live="retry"></button></div>';hudMount.append(hud);
+  const hud=doc.createElement('aside');hud.className='route-driving-card';hud.dataset.noI18n='';hud.hidden=true;hud.innerHTML='<div><strong data-live="title"></strong><span data-live="compact"></span><button data-live="open">↗</button></div><p data-live="instruction"></p><div data-live="wheels"></div><small data-live="detail"></small><div data-live="result" hidden><button data-live="splits"></button> <button data-live="retry"></button></div>';hudMount.append(hud);
   const live=key=>hud.querySelector('[data-live="'+key+'"]');live('open').onclick=onOpen;
   const wheelBadges=Array.from({length:4},()=>live('wheels').appendChild(doc.createElement('span')));
-  const style=doc.createElement('style');style.textContent='.route-experience{padding:18px 16px;margin:4px 0 22px;background:#172a2de8;border:1px solid #8bb3a866;border-radius:10px}.route-experience h3{font-size:21px;margin:5px 0 12px}.route-experience p{line-height:1.6}.route-experience label{display:block}.route-experience select{width:100%;margin-top:6px}.route-eyebrow{font-size:10px;letter-spacing:1.2px;color:#aed1bb}.route-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.route-sector-table{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:12px;font-variant-numeric:tabular-nums}.route-sector-table th,.route-sector-table td{text-align:right;padding:5px 3px;border-bottom:1px solid #91ac9a35}.route-sector-table th:first-child{text-align:left}.route-sector-table small{display:block;color:#b9cdae}.route-feedback{font-size:12px;margin:8px 0}.route-driving-card{position:relative;width:100%;box-sizing:border-box;flex:0 0 auto;padding:10px 14px;border:1px solid #8ab4a55c;background:#102427e8;border-radius:8px;color:#deeee3;font-size:12px;pointer-events:auto;z-index:18}.route-driving-card[hidden],.route-driving-card [hidden]{display:none!important}.route-driving-card [data-live=result]{display:flex;gap:8px;margin-top:8px}.route-driving-card [data-live=result] button{border:1px solid #69948b;border-radius:5px;padding:5px 9px}.route-driving-card [data-live=retry]{background:#38554b}.route-driving-card>div:first-child{display:flex;justify-content:space-between;align-items:center}.route-driving-card button{padding:2px 8px;background:transparent;border:0;color:inherit}.route-driving-card p{margin:7px 0}.route-driving-card [data-live=wheels]{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:10px}.route-driving-card [data-live=wheels]>span{padding:4px 6px;background:#c5dec40a;border-left:2px solid #99bea5}.route-driving-card small{display:block;margin-top:6px;color:#a9c1b8;line-height:1.5}@media(max-width:750px){.route-driving-card{padding:9px 11px}}';section.append(style);
   const resourceControls=doc.createElement('div');resourceControls.innerHTML='<label><span data-resource="mode-label"></span><select data-resource="mode"><option value="finite"></option><option value="practice"></option></select></label><p data-resource="budget"></p><p data-resource="accounting"></p><details><summary data-resource="history-title"></summary><p data-resource="comparison"></p><div data-resource="history"></div></details><p data-resource="storage" role="status"></p><button data-resource="retry-save" hidden></button> <button data-resource="export"></button>';
-  section.insertBefore(resourceControls,$('limits'));const resource=key=>resourceControls.querySelector('[data-resource="'+key+'"]');
+  section.insertBefore(resourceControls,$('limits'));const resource=key=>section.querySelector('[data-resource="'+key+'"]');
+  const setup=doc.createElement('div');
+  setup.className='route-setup';
+  setup.innerHTML='<label><span data-route="throttle-label"></span><select data-route="throttle"><option value="current"></option><option value="coast"></option><option value="regen"></option></select></label>';
+  section.insertBefore(setup,$('condition').parentElement);
+  setup.prepend($('condition').parentElement,resource('mode').parentElement);
+  section.insertBefore(resource('budget'),section.querySelector('.route-actions'));
+  // Resource lookups span the setup form and the post-run panel.
   let mission=null,preparation=null,busy=false;const history=new ResourceHistory(),resourceHistory=history.runs;
   function renderStorage(){
     const state=history.snapshot(),status=resource('storage'),retry=resource('retry-save');
@@ -69,21 +75,26 @@ export function createRouteExperience({mount,hudMount,getSim,getPaused,getContex
     notify(saved?L('本次摘要已保存。','Session summaries saved.'):resource('storage').textContent,6500);
   };
   resource('export').onclick=()=>exportJson(()=>history.archive(),'roadster-resource-runs.json',{doc});
-  resource('mode').onchange=()=>{showBudget();preparation=null;message=L('模式已改变；必须重新准备，不能沿用上次资源初态。','Mode changed. Prepare again; the previous initial state cannot be reused.');update();};
+  $('condition').onchange=$('throttle').onchange=resource('mode').onchange=()=>{showBudget();preparation=null;message=L('条件已改变，请重新准备路线。','Settings changed. Prepare the route again.');update();};
   let descriptor=null,run=null,recordId=null,lastResult=null,lastRegion='',message='';
   function showBudget(){
     resource('budget').textContent=resource('mode').value==='finite'?
-      L('65 秒内完成 302.5 m。起始可用电量 120 Wh，车载气罐 100 bar / 600 L。终点需保留 5 Wh 和 5 kg 气。短点按起步，提前松开加速键可回充。','Finish 302.5 m within 65 s. Start with 120 Wh available and a 100 bar / 600 L tank. Retain 5 Wh and 5 kg at the finish. Start with short throttle pulses and lift early to regenerate.'):
+      L('65 秒内完成 302.5 m。起始可用电量 120 Wh，车载气罐 100 bar / 600 L。终点需保留 5 Wh 和 5 kg 气。键盘推荐松油滑行，少做反复加减速，入弯前制动。','Finish 302.5 m within 65 s. Start with 120 Wh available and a 100 bar / 600 L tank. Retain 5 Wh and 5 kg at the finish. For keyboards try coasting, keep an even pace and brake before turning.'):
       L('自由练习使用外部恒压气源和充满的电池，按四段记录时间、电耗和外部供气量。可在路口前停下来熟悉转弯。','Practice starts with a full battery and an external constant-pressure supply. Four sectors record time, battery work and gas throughput. Take your time at the turn.');
   }
   function render(){
+    $('throttle-label').textContent=L('松开油门','Accelerator release');
+    const labels=[L('沿用车辆设置','Use vehicle settings'),L('自由滑行 · 键盘推荐','Coast · keyboard'),L('再生减速','Regenerative braking')];
+    for(const [i,option]of Array.from($('throttle').options).entries())option.textContent=labels[i];
     resource('mode-label').textContent=L('驾驶方式','Run mode');resource('mode').options[0].textContent=L('有限资源挑战','Finite-resource mission');resource('mode').options[1].textContent=L('自由练习（外部恒压气源）','Free practice (external constant-pressure gas)');
     showBudget();
     resource('history-title').textContent=L('最近 6 次收支与复盘；未保存的会话结果全部保留','Last six runs and replay; all unsaved session results retained');renderHistory();
-    $('title').textContent=L('一段路，读懂车的反应','One street. Read the car.');
-    $('intro').textContent=L('沿车道向前通过三道金色计时线（60、180、235 m）。入弯前减速，左转后在青色圈内停稳半秒。建议 30 km/h。赛后可展开分段收支。','Cross the three amber timing lines in the lane (60, 180 and 235 m). Brake before the left turn and stop inside the teal ring for half a second. Try 30 km/h. Open the splits after your run.');
-    $('condition-label').textContent=L('下一次准备条件','Next preparation');
+    $('title').textContent=L('织桥街 · 节能计时','Weave Street · Energy trial');
+    $('intro').textContent=L('沿车道向前通过三道计时线（60、180、235 m）。入弯前减速，左转后在青色圈内停稳半秒。建议 30 km/h。赛后可展开分段收支。','Cross the three timing lines in the lane (60, 180 and 235 m). Brake before the left turn and stop inside the teal ring for half a second. Try 30 km/h. Open the splits after your run.');
+    $('condition-label').textContent=L('路面与天气','Road & weather');
     for(const [value,zh,en]of [['dry-day','干燥白天 · 标定路面','Dry day · mapped road'],['after-rain','雨后白天 · 局部潮湿','After rain · daylight'],['after-rain-night','雨后夜间 · 同一物理路面','After rain · night, same grip']])$('condition').querySelector('[value="'+value+'"]').textContent=L(zh,en);
+    $('source-label').textContent=L('当前使用独立试验车。返回时恢复原车、车流和天气。','Driving a test car. Return to restore the parked car, traffic and weather.');
+    action('return').textContent=L('返回原车','Return to car');
     action('prepare').textContent=L('准备路线 · 复位并暂停','Prepare route · reset and pause');action('start').textContent=L('开始驾驶并记录','Drive and record');action('end').textContent=L('结束本次记录','Finish recording');
     action('retry').textContent=live('retry').textContent=L('重试这条路线','Retry this route');
     live('splits').textContent=L('查看分段收支','Review splits');
@@ -98,11 +109,16 @@ export function createRouteExperience({mount,hudMount,getSim,getPaused,getContex
     if(name==='retry'){
       if(!run?.finished||getSessionMode()!=='live'||getRecording()?.recording)return;
       if(!getPaused())onOpen();
+      $('throttle').value=run.throttle;
       $('condition').value=run.preset;resource('mode').value=run.finite?'finite':'practice';showBudget();
     }
     if(name==='prepare'||name==='retry'){
       if(!getPaused()||getSessionMode()!=='live'||run&&!run.finished)throw Error(L('先暂停并结束当前路线。','Pause and end the current route first.'));
-      preparation=null;const finite=resource('mode').value==='finite';const result=await onPrepare($('condition').value,{prepareSim:sim=>prepareResourceRoute(sim,finite)});preparation=completeResourcePreparation(getSim(),finite);mission=null;descriptor=result.descriptor;run=null;recordId=null;lastRegion='';message=L('初态已准备；开始后用已绑定的前进 / 制动动作驾驶。','Prepared. Start and use your bound forward / brake actions.');
+      preparation=null;const finite=resource('mode').value==='finite';const result=await onPrepare($('condition').value,{prepareSim:sim=>{
+        const release=$('throttle').value;
+        if(release!=='current')sim.setParam('liftOffBraking',release==='regen');
+        prepareResourceRoute(sim,finite);
+      }});preparation=completeResourcePreparation(getSim(),finite);mission=null;descriptor=result.descriptor;run=null;recordId=null;lastRegion='';message=L('初态已准备；开始后用已绑定的前进 / 制动动作驾驶。','Prepared. Start and use your bound forward / brake actions.');
     }
     if(name==='start'||name==='retry'){
       if(!descriptor||run||!preparation)throw Error(L('每次驾驶请重新准备路线。','Prepare the route again for each attempt.'));
@@ -110,10 +126,13 @@ export function createRouteExperience({mount,hudMount,getSim,getPaused,getContex
       if(getSessionMode()!=='live'||!getPaused()||Math.hypot(t.position.x-origin.x,t.position.z-origin.z)>3||Math.hypot(t.velocity.x,t.velocity.z)>.45)throw Error(L('请重新准备路线，在起点停稳后开始。','Prepare the route and start while stopped at its beginning.'));
       if(preparation.params!==JSON.stringify(sim.params)||preparation.finite!==(resource('mode').value==='finite')||preparation.initialState!==resourceInitialState(sim))throw Error(L('条件已改变，请重新准备。','Conditions changed; prepare again.'));
       mission=new ResourceMission(sim,{finite:preparation.finite,descriptorHash:sim.getRouteSurface()?.descriptorHash,inputProfile:sharedInputs.getProfile()});
-      const result=onStart(descriptor);recordId=result?.id??result?.recordId??null;mission.recordId=recordId;recordEvent('resource_route_start',{identity:mission.identity,resourceBudget:preparation.finite?RESOURCE_ROUTE:null});run={preset:$('condition').value,finite:preparation.finite,startedAt:sim.simTime,descriptorHash:sim.getRouteSurface()?.descriptorHash,maximumDistanceM:0,passedCheckpoints:[],finished:false};message='';
+      const result=onStart(descriptor);recordId=result?.id??result?.recordId??null;mission.recordId=recordId;recordEvent('resource_route_start',{identity:mission.identity,resourceBudget:preparation.finite?RESOURCE_ROUTE:null});run={preset:$('condition').value,throttle:$('throttle').value,finite:preparation.finite,startedAt:sim.simTime,descriptorHash:sim.getRouteSurface()?.descriptorHash,maximumDistanceM:0,passedCheckpoints:[],finished:false};message='';
     }else if(name==='end')finish('pilot-ended');
     else if(name==='inspect')onInspect(recordId);
   }catch(error){message=error.message;notify(message,6500);}finally{busy=false;}update();}
+  action('return').onclick=()=>{
+    if(onReturn()){message='';update();}
+  };
   live('retry').onclick=()=>perform('retry');
   live('splits').onclick=()=>{
     onOpen();
@@ -149,20 +168,27 @@ export function createRouteExperience({mount,hudMount,getSim,getPaused,getContex
     const sim=getSim(),surface=sim.getRouteSurface?.(),t=sim.telemetry();
     const active=surface&&surface.descriptor.id==='weave-learning-route'&&getContext()==='city';
     syncRecording(t);
+    $('source').hidden=!hasReturn()||getSessionMode()!=='live';
+    action('return').disabled=busy||!getPaused()||!!getRecording()?.recording;
     action('prepare').disabled=busy||getSessionMode()!=='live'||!getPaused()||!!run&&!run.finished;action('start').disabled=busy||getSessionMode()!=='live'||!getPaused()||!active||!descriptor||!preparation||!!run;action('end').disabled=busy||!run||run.finished;action('inspect').disabled=busy||!recordId||!!run&&!run.finished;
     action('retry').hidden=!run?.finished;action('retry').disabled=live('retry').disabled=busy||getSessionMode()!=='live'||!!getRecording()?.recording;
-    resource('mode').disabled=busy||!!run&&!run.finished;
+    action('end').hidden=!run||run.finished;
+    action('inspect').hidden=!recordId||!!run&&!run.finished;
+    $('throttle').disabled=resource('mode').disabled=busy||!!run&&!run.finished;
     const recordedWork=run?.finished&&lastResult?.work,energy=recordedWork||t.energyAccounting;
     resource('accounting').textContent=energy?(recordedWork?L('本次记录电池收支　','Recorded battery balance · '):L('当前车辆电池收支　','Live battery balance · '))+f(energy.motorElectricalJ/3600,2)+' Wh '+L('电驱 + ','drive + ')+f((energy.fanJ+energy.auxiliaryJ)/3600,2)+' Wh '+L('风扇/附件 − ','fan/aux − ')+f(energy.recoveredJ/3600,2)+' Wh '+L('回充；反向驱动制动热 ','recovered; opposing-drive heat ')+f((energy.motorBrakingHeatJ??0)/3600,2)+' Wh'+L('（不计入回充），轮胎滑移热不回收。',' (not recovered); tyre slip heat is not recovered.'):'';
     $('condition').disabled=busy||!!run&&!run.finished;
-    $('status').textContent=resultMessage()||(run&&!run.finished?L('记录中 · ','Recording · ')+f(t.simTime-run.startedAt)+' s':L('暂停后准备一组新条件。','Pause to prepare new conditions.'));
+    section.dataset.stage=run?(run.finished?'result':'running'):preparation?'ready':'prepare';
+    $('status').textContent=resultMessage()||(run&&!run.finished?L('记录中 · ','Recording · ')+f(t.simTime-run.startedAt)+' s':getPaused()?L('准备路线将重置车辆并保留暂停。','Prepare to reset the car and remain paused.'):L('暂停后准备一组新条件。','Pause to prepare new conditions.'));
     hud.hidden=!active||!descriptor||getSessionMode()!=='live';if(hud.hidden)return;
     const ended=!!run?.finished&&!!lastResult;
+    hud.dataset.driving=String(!!run&&!ended&&!getPaused());
+    live('open').setAttribute('aria-label',L('打开路线面板','Open route panel'));
     live('result').hidden=!ended;live('wheels').hidden=ended;
     if(ended){
       live('title').textContent=resourceVerdict(lastResult.reason,getLanguage()==='en');
       live('instruction').textContent=f(lastResult.elapsedS,1)+' s · '+L('已记录 ','Recorded ')+(mission?.timing.rows.length??0)+'/4 '+L('段','sectors');
-      live('detail').textContent=lastResult.reason==='battery-exhausted'?L('用短点按起步，提前收油，轻刹回充。','Use short throttle pulses, lift early and brake gently to regenerate.'):'';
+      live('detail').textContent=lastResult.reason==='battery-exhausted'?L('尝试松油滑行并减少反复加减速。','Try coasting and avoid repeated acceleration and braking.'):'';
       return;
     }
     const desc=surface.descriptor,progress=routeSurfaceProgress(desc,t.position),cue=weaveApproach(desc,progress,t);
@@ -179,10 +205,11 @@ export function createRouteExperience({mount,hudMount,getSim,getPaused,getContex
       else if(cue.distance<=80&&cue.required>=.25)instruction+=L(' · 所需减速度 ',' · required deceleration ')+f(cue.required,1)+' m/s²';
     }
     live('instruction').textContent=instruction;
+    live('compact').textContent=f(progress.distanceM,0)+' / 303 m'+(mission?.finite?'   ·   '+f(Math.max(0,RESOURCE_ROUTE.deadlineS-(t.simTime-mission.startedAt)),1)+' s':'');
     for(const [i,badge] of wheelBadges.entries()){const w=t.wheelStates?.[i];badge.hidden=!w;if(!w)continue;badge.textContent=(w.id??['FR','FL','RR','RL'][i])+' '+(w.contact?L(w.surfaceLabel??'旧路面',w.surfaceLabelEn??'Legacy road')+' μ '+f(w.surfaceMu,2)+(w.absActive?' · ABS':''):L('离地','air'));}
     const slip=(t.wheelStates??[]).reduce((n,w)=>n+(w.contact?w.slipPowerW??0:0),0);
     live('detail').textContent=(mission?.finite?L('剩余 ','Remaining ')+f(Math.max(0,RESOURCE_ROUTE.deadlineS-(t.simTime-mission.startedAt)))+' s · '+f(t.energyKWh*1000,1)+' Wh · '+f(t.gasMass,1)+' kg · ':preparation?.finite?L('准备：120 Wh / 有限气源 · ','Prepared: 120 Wh / finite gas · '):'')+L('回充 ','Charge ')+f((t.energyAccounting?.chargePowerW??0)/1000,1)+' kW · '+L('滑移耗散 ','Slip dissipation ')+f(slip/1000,1)+' kW · '+(run&&!run.finished?L('记录中','recording'):getPaused()?L('暂停准备','paused'):L('自由驾驶','free driving'));
   }
   const stopLanguage=onLanguageChange(render);render();
-  return{update,afterStep,needsFixedStep:()=>!!run&&!run.finished,cancel(reason='scene-change'){if(run&&!run.finished)finish(reason);descriptor=null;preparation=null;mission=null;run=null;hud.hidden=true;},getState:()=>({prepared:!!descriptor,recordId,run:run?{...run}:null,lastResult:lastResult?structuredClone(lastResult):null,resource:mission?{finite:mission.finite,identity:mission.identity,failure:mission.failure}:null,resourceHistory:structuredClone(resourceHistory),resourcePersistence:history.snapshot()}),setFeedback({sound,head}={}){if(sound!==undefined)$('sound').checked=!!sound;if(head!==undefined)$('head').checked=!!head;},dispose(){stopLanguage();section.remove();hud.remove();}};
+  return{update,afterStep,needsFixedStep:()=>!!run&&!run.finished,cancel(reason='scene-change'){if(run&&!run.finished)finish(reason);descriptor=null;preparation=null;mission=null;run=null;message='';hud.hidden=true;},getState:()=>({hasReturn:hasReturn(),prepared:!!descriptor,recordId,run:run?{...run}:null,lastResult:lastResult?structuredClone(lastResult):null,resource:mission?{finite:mission.finite,identity:mission.identity,failure:mission.failure}:null,resourceHistory:structuredClone(resourceHistory),resourcePersistence:history.snapshot()}),setFeedback({sound,head}={}){if(sound!==undefined)$('sound').checked=!!sound;if(head!==undefined)$('head').checked=!!head;},dispose(){stopLanguage();section.remove();hud.remove();}};
 }

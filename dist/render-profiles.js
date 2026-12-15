@@ -1,14 +1,17 @@
 // Display budgets never change the 120 Hz integrator, collision world or actuators.
 export const RENDER_PROFILES=Object.freeze({
   balanced:Object.freeze({label:'流畅',maxDpr:1,maxPixels:1600000,adaptive:true,minScale:.62,
-    aoScale:0,aoSamples:0,bloom:false,antialias:'fxaa',shadowCascades:1,shadowSize:1024,shadowHz:30,
-    probeSize:0,probeInterval:0,probeDistance:0,probeMaxAge:0,probeShadowSize:0,particleLimit:1500,particleRate:.32,particleLife:.8}),
+    aoScale:0,aoSamples:0,bloom:false,antialias:'fxaa',shadowCascades:1,shadowSize:1024,shadowHz:30,shadowFar:104,
+    probeSize:64,probeFar:91,probeInterval:2.2,probeDistance:7,probeMaxAge:9,probeShadowSize:256,
+    reflectionWidth:448,reflectionHeight:252,reflectionHz:10,particleLimit:1500,particleRate:.32,particleLife:.8}),
   high:Object.freeze({label:'高',maxDpr:1.35,maxPixels:3000000,adaptive:false,minScale:1,
-    aoScale:.5,aoSamples:12,bloom:true,antialias:'smaa',shadowCascades:2,shadowSize:1536,shadowHz:45,
-    probeSize:128,probeInterval:1.5,probeDistance:5,probeMaxAge:7,probeShadowSize:512,particleLimit:3400,particleRate:.65,particleLife:1}),
+    aoScale:.5,aoSamples:12,bloom:true,antialias:'smaa',shadowCascades:2,shadowSize:1536,shadowHz:45,shadowFar:188,
+    probeSize:128,probeFar:139,probeInterval:1.16,probeDistance:5,probeMaxAge:6,probeShadowSize:512,
+    reflectionWidth:768,reflectionHeight:432,reflectionHz:18,particleLimit:3400,particleRate:.65,particleLife:1}),
   ultra:Object.freeze({label:'极高',maxDpr:1.5,maxPixels:5000000,adaptive:false,minScale:1,
-    aoScale:.65,aoSamples:20,bloom:true,antialias:'smaa',shadowCascades:3,shadowSize:2048,shadowHz:60,
-    probeSize:256,probeInterval:.9,probeDistance:3.5,probeMaxAge:5,probeShadowSize:768,particleLimit:6000,particleRate:1,particleLife:1})
+    aoScale:.65,aoSamples:20,bloom:true,antialias:'smaa',shadowCascades:3,shadowSize:2048,shadowHz:60,shadowFar:264,
+    probeSize:256,probeFar:192,probeInterval:.76,probeDistance:3.5,probeMaxAge:5,probeShadowSize:768,
+    reflectionWidth:1024,reflectionHeight:576,reflectionHz:24,particleLimit:6000,particleRate:1,particleLife:1})
 });
 
 export function renderResolution(width,height,deviceDpr=1,quality='balanced',scale=1){

@@ -87,8 +87,12 @@ pass('Supported combined pitch/roll attitudes converge to their captured pose an
   if(roll===180){assert.equal(t.thrustN,0);close(t.verticalSpeed,-9.81,.1,'inverted unsupported fall');}
   values.unsupported.push({rollDeg:roll,positionErrorM:t.holdPositionError,verticalSpeedMps:t.verticalSpeed,wrenchResidual:t.holdWrenchResidual});
  }
- for(const params of [{batteryKWh:0},{supplyMode:'finite'},{liftNozzleMax:2000,sideNozzleMax:400,axialNozzleMax:1000}]){
-  const s=airborne({params,velocity:[0,0,0],omega:[0,0,0]});if(params.supplyMode==='finite')s.gasMass=0;
+ // An exhausted battery has zero stored energy, while its nameplate
+ // capacity remains a valid positive model parameter.
+ for(const [failure,params] of [['empty-battery',{}],['empty-tank',{supplyMode:'finite'}],['undersized-nozzles',{liftNozzleMax:2000,sideNozzleMax:400,axialNozzleMax:1000}]]){
+  const s=airborne({params,velocity:[0,0,0],omega:[0,0,0]});
+  if(failure==='empty-battery')s.prepareEnergy(0);
+  if(failure==='empty-tank'){s.gasMass=0;s._updateMass(true);}
   s.setStabilizationMode('hold');const t=run(s,1);
   assert.equal(t.holdFeasible,false);assert.ok(t.holdPositionError>2);assert.ok(t.verticalSpeed<-5);
   assert.ok(t.nozzles.every(n=>n.force<=n.maxForce+1e-8));if(!params.liftNozzleMax)assert.equal(t.thrustN,0);

@@ -11,8 +11,8 @@ export const ACTIONS=Object.freeze([
   def('right','右转 / 偏航','Right / yaw','KeyD',['KeyD','ArrowRight'],'steer',-1),
   def('brake','摩擦 + 再生制动','Blended brake','Space',['Space'],'brake'),
   def('liftUp','上升','Climb','KeyE',['KeyE'],'lift'),def('liftDown','下降','Descend','KeyQ',['KeyQ'],'lift',-1),
-  def('rollLeft','手动左滚 / G 开时横移','Manual roll left / translate with G','KeyZ',['KeyZ'],'roll'),def('rollRight','手动右滚 / G 开时横移','Manual roll right / translate with G','KeyB',['KeyB'],'roll',-1),
-  def('pitchUp','手动抬头（不是 U）','Manual pitch up (not U)','Digit1',['Digit1','Numpad1'],'pitch'),
+  def('rollLeft','左滚 / 向左横移','Roll / move left','KeyZ',['KeyZ'],'roll'),def('rollRight','右滚 / 向右横移','Roll / move right','KeyB',['KeyB'],'roll',-1),
+  def('pitchUp','手动抬头','Manual pitch up','Digit1',['Digit1','Numpad1'],'pitch'),
   def('pitchDown','手动低头','Manual pitch down','Digit2',['Digit2','Numpad2'],'pitch',-1),
   def('boost','冷气加速','Cold-gas boost','ShiftLeft',['ShiftLeft','ShiftRight'],'boost'),
   def('level','自动回平开关','Level stabilization','KeyG',['KeyG']),def('flight','辅助飞行开关','Flight assist','KeyH',['KeyH']),
@@ -22,6 +22,7 @@ export const ACTIONS=Object.freeze([
   def('reset','复位（结束本次）','Reset (ends run)','KeyR',['KeyR']),def('refill','补气（有限任务作废）','Refill (invalidates mission)','KeyT',['KeyT']),
   def('suction','吸附风扇','Suction fan','KeyF',['KeyF']),def('forces','力显示','Forces','KeyV',['KeyV']),
   def('radio','收音机','Radio','KeyJ',['KeyJ']),def('radioNext','下一曲','Next track','KeyK',['KeyK']),def('cinema','仪表显隐','Toggle HUD','F9',['F9']),
+  def('photo','摄影模式','Photo mode','PhotoMode',['F8']),
 ]);
 const byId=new Map(ACTIONS.map(a=>[a.id,a])),clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 // 3–9 belong to research programs. Browser refresh/fullscreen/devtools remain
@@ -32,9 +33,25 @@ export function defaultProfile(){return{schema:'roadster-actions-1',revision:0,k
   axes:[{index:0,negative:'left',positive:'right'},{index:1,negative:'liftUp',positive:'liftDown'},{index:2,negative:'rollLeft',positive:'rollRight'}],
   buttons:{0:'brake',1:'boost',2:'autoRoll',3:'autoPitch',4:'pitchUp',5:'pitchDown',6:'reverse',7:'forward',8:'flight',9:'pause',10:'camera',11:'map',12:'level',13:'land'},
   calibration:{deviceId:null,deadzone:.13,axes:{},buttons:{}}};}
+// Older profiles can already assign F8 to a driving action. Preserve every
+// existing binding, including calibration, and use a free key for the camera.
+export function restoreProfile(saved){
+  if(saved?.keys&&!Object.hasOwn(saved.keys,'photo')&&
+     Object.keys(saved.keys).length===ACTIONS.length-1&&
+     ACTIONS.every(a=>a.id==='photo'||Array.isArray(saved.keys[a.id]))){
+    const used=new Set(Object.values(saved.keys).flat());
+    const choices=['F8','F10','F7','F6','F4','F3','F2','F1','F9',
+      ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(k=>'Key'+k),
+      ...['Digit','Numpad'].flatMap(prefix=>[0,1,2].map(i=>prefix+i)),
+      'ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight'];
+    const key=choices.find(code=>!used.has(code));
+    return validateProfile({...saved,keys:{...saved.keys,photo:key?[key]:[]}});
+  }
+  return validateProfile(saved);
+}
 export function validateProfile(p){
   if(p?.schema!=='roadster-actions-1'||!Number.isInteger(p.revision)||p.revision<0||!p.keys||Object.keys(p.keys).length!==ACTIONS.length)throw Error('Unsupported input profile');
-  const used=new Set();for(const a of ACTIONS){const list=p.keys[a.id];if(!Array.isArray(list)||!list.length||list.length>3)throw Error('Missing action binding');for(const code of list){if(!codeValid(code)||used.has(code))throw Error('Conflicting/reserved key: '+code);used.add(code);}}
+  const used=new Set();for(const a of ACTIONS){const list=p.keys[a.id];if(!Array.isArray(list)||(!list.length&&a.id!=='photo')||list.length>3)throw Error('Missing action binding');for(const code of list){if(!codeValid(code)||used.has(code))throw Error('Conflicting/reserved key: '+code);used.add(code);}}
   if(!Array.isArray(p.axes)||p.axes.length>8)throw Error('Invalid axis map');
   const indices=new Set();for(const a of p.axes){if(!Number.isInteger(a.index)||a.index<0||a.index>15||indices.has(a.index)||!byId.get(a.negative)?.channel||!byId.get(a.positive)?.channel)throw Error('Invalid axis binding');indices.add(a.index);}
   if(!p.buttons||Object.keys(p.buttons).length>32)throw Error('Invalid button map');

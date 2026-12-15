@@ -1,0 +1,105 @@
+#design-lab :is(.design-frame,.approach-panel)[hidden],#design-lab .approach-panel [hidden]{display:none!important}
+#design-lab #rig-planner{margin-top:15px;font-size:14px;display:block;width:100%;background:#12383e;border-color:#366466;color:var(--polar)}
+#design-lab #rig-inspect{margin-top:7px}
+#design-lab .rig-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.approach-panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;overflow:hidden}
+.ap-grid{display:grid;min-height:0;grid-template-columns:clamp(282px,27%,354px) minmax(0,1fr)}
+.ap-grid>:is(.ap-inputs,.ap-output){padding:20px 24px;overflow:auto;min-width:0;scrollbar-width:thin;scrollbar-color:#47576a transparent}
+.ap-inputs{background:#121d2b;border-right:1px solid var(--line)}
+#design-lab .ap-inputs label{display:block;color:#dae7f1;font-size:14px;margin-top:17px}
+#design-lab .ap-inputs select{display:block;margin-top:7px;width:100%;text-align:left;min-height:39px;padding:6px 9px;background:#0c1621}
+#design-lab .ap-range{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px}
+.ap-range output{float:right;font:600 15px/1.45 Consolas,monospace;color:#ff986c}
+.ap-range input,#ap-sample{width:100%;grid-column:1/-1;margin:6px 0 0;accent-color:var(--acid);cursor:pointer}
+.ap-buttons{display:flex;gap:8px;margin:20px 0 14px}
+#ap-run{flex:1}
+#design-lab .approach-panel .rig-primary{background:var(--acid);color:#0b141f;border:1px solid var(--acid);font-weight:650}
+#design-lab .approach-panel h3{margin:0;font-size:18px;font-weight:600;letter-spacing:.01em}
+.approach-panel #ap-close{padding:0;min-height:38px;min-width:38px;font-size:22px}
+.approach-panel .ap-grid p{margin:8px 0;font-size:13px;line-height:1.65;color:#b5c6d9}
+.ap-inputs summary{color:var(--polar);cursor:pointer;padding:4px 0;font-size:13px}
+.ap-spec{padding:10px 13px;margin-top:8px;border-left:2px solid var(--polar);color:#bedbdd;background:#132937;white-space:pre-line;font-size:13px;line-height:1.65}
+.ap-spec.warning{border-color:#ff8c58;background:#3c2a23;color:#ffbf99}
+.ap-titlebar,.ap-export{display:flex;align-items:center;gap:8px}
+.ap-titlebar{justify-content:space-between;flex-wrap:wrap}
+.ap-plot{background:#0a1520;border:1px solid #29384b;border-radius:5px;width:100%;margin-top:13px;overflow:hidden}
+.ap-plot svg{display:block;width:100%;height:auto;cursor:crosshair;touch-action:pan-y}
+#ap-scrub{margin-top:5px}
+#ap-sample{accent-color:var(--polar)}
+#ap-readout{display:block;white-space:pre-wrap;font:500 13px/1.7 Consolas,"Microsoft YaHei UI",monospace;color:var(--polar);font-variant-numeric:tabular-nums}
+.ap-output #ap-guide{font-weight:500;margin-top:17px;color:#f5f8fd}
+#ap-scores{overflow-x:auto;scrollbar-width:thin;scrollbar-color:#425369 #101927}
+#ap-scores table{border-collapse:collapse;min-width:100%;text-align:right;font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#ap-scores th,#ap-scores td{padding:8px 9px;border-bottom:1px solid #2b394b}
+#ap-scores th{font-size:12px;font-weight:500;color:#acc2d3}
+#ap-scores th:first-child,#ap-scores td:first-child{text-align:left;position:sticky;left:0;background:#0c1622}
+#ap-scores tr:has([aria-pressed=true]) td{background:#222b34}
+#ap-scores tr[data-run]{cursor:pointer}
+#ap-scores tr[data-run]:hover td{background:#23364a}
+#ap-scores [data-case]{padding:5px 10px;min-width:84px;font:600 13px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--polar)}
+#ap-scores [data-case][aria-pressed=true]{color:#ffbc9a}
+.ap-done{color:#90e2be}.ap-failed{color:#ff976f}
+#ap-detail{padding:11px 13px;background:#172435;color:#d7e8f6;font-size:13px;line-height:1.6;margin-top:10px}
+.ap-output .ap-screen{font-size:12px;color:#9bacbc}
+.approach-panel #ap-status{color:#b6c8de;font-size:13px;margin:0}
+@media(min-width:851px) and (max-height:780px){
+ #design-lab .approach-panel :is(header,footer){padding:9px 18px}
+ .ap-grid>:is(.ap-inputs,.ap-output){padding:13px 18px}
+ #design-lab .ap-inputs label{margin-top:10px}
+ .ap-plot{max-width:720px;margin-inline:auto}
+ #ap-scores th,#ap-scores td{padding:5px 6px}
+}
+@media(max-width:850px){
+ .ap-grid{display:block;overflow:auto;scrollbar-width:thin}
+ .ap-grid>:is(.ap-inputs,.ap-output){overflow:visible;border:none;padding:15px}
+ #design-lab .ap-inputs label{margin-top:10px}
+ #design-lab .approach-panel :is(header,footer){padding:10px 13px;gap:8px}
+ #design-lab .approach-panel :is(h2,h3){font-size:17px}
+ #design-lab .approach-panel #ap-status{font-size:12px;line-height:1.4}
+ .ap-export{width:100%;flex-wrap:wrap;gap:6px}
+ #design-lab .ap-export button{flex:1 1 auto;min-width:0}
+ .ap-titlebar small{font-size:10px!important}
+ #ap-readout{font-size:12px}
+ .ap-plot svg text{font-size:17px}
+}
+@media(max-width:520px){
+ .ap-export{display:grid;grid-template-columns:1fr 1fr}
+ #design-lab .ap-export button{font-size:12px;padding:7px 4px}
+ #design-lab .ap-inputs label{font-size:13px}
+ #ap-editor{font-size:12px!important;max-width:132px}
+ #ap-scores th,#ap-scores td{font-size:12px;padding:6px 5px}
+ #ap-scores [data-case]{padding:4px 6px;min-width:60px;font-size:12px}
+ .ap-plot svg text{font-size:22px}
+}
+
+
+#design-lab #ap-readout{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font:500 13px/1.5 Consolas,"Microsoft YaHei UI",monospace;color:var(--polar)}
+#ap-readout span{white-space:nowrap}
+#design-lab #ap-sample{accent-color:var(--polar);height:22px}
+#design-lab .ap-range input{margin-top:8px;height:20px}
+#ap-scores[data-mode=compare] [data-case="0"]{color:var(--polar);border-color:#4e908d}
+#ap-scores[data-mode=compare] [data-case="0"][aria-pressed=true]{background:#154243}
+#ap-scores[data-mode=compare] [data-case="1"]{color:#ffa677;border-color:#c05c32}
+#design-lab .export-job-card{margin:0;padding:13px 17px}
+#design-lab .export-job-card header{padding:0;border:none}
+#design-lab .export-job-card [data-export=close]{padding:2px 8px;font-size:21px}
+#design-lab .export-job-card[data-folded=true]{padding:5px}
+@media(max-width:570px){
+ #ap-scores table,#ap-scores tbody{display:block;width:100%}
+ #ap-scores tr[data-run]{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#101b28;border:1px solid #2a3a4c;border-radius:4px;overflow:hidden;margin-bottom:8px}
+ #ap-scores thead{display:none}
+ #ap-scores td{white-space:normal;padding:5px 7px;border-bottom:0;text-align:left;grid-column:span 2}
+ #ap-scores td:nth-child(-n+2){grid-column:span 3;align-content:center}
+ #ap-scores td:nth-child(2){text-align:right}
+ #ap-scores td:nth-last-child(-n+2){grid-column:span 3}
+ #ap-scores td[data-label]::before{display:block;content:attr(data-label);font-size:10.5px;color:#afc4da;overflow-wrap:anywhere}
+ #design-lab #ap-readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-size:11px;gap:4px}
+ .ap-output #ap-guide{font-size:12px}
+ .ap-plot svg text{font-size:23px}
+}
+
+#design-lab #ap-practice{border-color:#78d4cc;color:#8beee9}
+@media(max-width:550px){
+ #design-lab #ap-watch{grid-column:1/-1}
+ #design-lab .approach-panel footer p{font-size:11px;margin:1px 0}
+}

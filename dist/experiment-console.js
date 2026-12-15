@@ -6,6 +6,7 @@ import {t as tr,onLanguageChange,localizeTree,registerTranslations} from './i18n
 import {PersistenceState} from './research-storage.js';
 
 registerTranslations({
+  '逐步复盘 · 对齐两条记录':'Replay studio · Align two runs',
   '净用电 / Wh':'Net battery use / Wh','电池供电 / Wh':'Battery discharge / Wh','制动回充 / Wh':'Regeneration / Wh',
   '净用电 = 电池供电 − 制动回充；负值表示净回充。旧记录或不完整收支以 — 标示，不推算回充。':'Net battery use = discharge − regeneration; negative means net recharge. Legacy or incomplete accounting is shown as —; recharge is not inferred.',
   '查看分析结果':'Review analysis','原始驾驶记录':'Original driving record','重新尝试保存':'Retry saving','导出所选分析':'Export selected analysis',
@@ -29,7 +30,7 @@ export function createExperimentConsole({mount,getSim,getContext=()=> 'city',get
     <p class="rc-message" role="alert" data-ex="persistence" data-kind="warning" hidden></p>${button('retry-save','重新尝试保存','hidden')}
     <section class="rc-section rc-record-section"><h3>记录这次驾驶 / 飞行</h3><p class="rc-help">先记录，再驾驶或执行已有流程。初始刚体、轮速、气罐、阀门、控制器、接触历史、风场相位及噪声种子一起保存。记录保留实际 120 Hz 输入和按序控制事件；保存天气、画质、路线及初始机位，暂不重放过程中的镜头运动。</p>
       <label class="rc-field rc-full"><span>本次实验名称</span><input data-ex="record-name" maxlength="100" value="城市驾驶 / 飞行记录"></label>
-      <div class="rc-program-actions">${button('record','开始记录','class="rc-run" data-ex-live')}${button('stop-record','结束并保存','class="rc-stop"')}</div><p data-ex="record-state" class="rc-live-state" role="status">未记录 · 最长 300 s</p><p data-ex="availability" class="rc-help" hidden></p>
+      <div class="rc-program-actions">${button('record','开始记录','class="rc-run" data-ex-live')}${button('stop-record','结束并保存','class="rc-stop"')}</div><p data-ex="record-state" class="rc-live-state" role="status">未记录 · 最长 ${EXPERIMENT_LIMITS.durationS} s</p><p data-ex="availability" class="rc-help" hidden></p>
     </section>
     <details class="rc-section"><summary>测量扰动与喷口故障 <span>进入实际控制路径</span></summary><p class="rc-help">噪声为有种子的有界均匀采样；延迟使用仿真时间采样保持。只影响飞行反馈观测，轮速与接地开关仍为理想测量。故障改变单个喷口可用推力。</p>
       <label class="rc-check"><input type="checkbox" data-ex="observation-enabled">开启测量延迟 / 噪声</label>
@@ -40,6 +41,7 @@ export function createExperimentConsole({mount,getSim,getContext=()=> 'city',get
     </details>
     <section class="rc-section"><div class="rc-section-title"><h3>现场实验档案</h3><span data-ex="record-count">0 项</span></div><label class="rc-field rc-full"><span>选择历史结果 · 查看不会改变现场车辆</span><select data-ex="record-select"></select></label><p class="rc-help rc-identity" data-ex="identity"></p>
       <label class="rc-field rc-full" data-ex="analysis-field" hidden><span>查看分析结果</span><select data-ex="analysis-select" aria-label="查看分析结果"></select><span class="rc-help">选择以前的复算或 A/B 查看曲线和结论，不会执行实验或改变现场。</span></label>
+      <div class="rc-button-row"><button class="rc-primary" type="button" data-open-review>逐步复盘 · 对齐两条记录</button></div>
       <select data-ex="plot-channel" aria-label="记录曲线通道"><option value="heightM">高度 / m</option><option value="positionErrorM">位置误差 / m</option><option value="attitudeErrorDeg">姿态误差 / °</option><option value="speedMps">速度 / m/s</option><option value="massFlowKgS">喷出质量流量 / kg/s</option></select><canvas data-ex="plot" width="720" height="250" aria-label="所选历史记录和 A/B 响应"></canvas><p class="rc-help" data-ex="sampling"></p>
       <div class="rc-button-row">${button('replay','原条件三维重放','class="rc-primary" data-ex-live')}${button('stop-replay','停止重放')}${button('return-before-replay','返回重放前状态','data-ex-live')}</div><p class="rc-help" data-ex="replay-eligibility"></p>
       <div class="rc-button-row">${button('numeric-replay','原条件数值复算')}${button('recompute','按当前构建重算')}</div>
@@ -94,7 +96,7 @@ export function createExperimentConsole({mount,getSim,getContext=()=> 'city',get
   }
   function completeReplay(){
     const source=replaySource;lastReplay=replayResult('completed','记录输入已执行完毕');playback=null;replaySource=null;attachAnalysis(source,lastReplay);
-    const matched=lastReplay.reproduction.status==='matched';notify(tr(matched?`原条件重放复现一致，终点位置误差 ${fmt(lastReplay.finalPositionErrorM,9)} m。`:'重放执行完成，但复现未通过；请查看终态、曲线误差与首次分歧。'),matched?'success':'warning');paintStatus();
+    const matched=lastReplay.reproduction.status==='matched';notify(tr(matched?`原条件重放复现一致，终点位置误差 ${fmt(lastReplay.finalPositionErrorM,9)} m。`:'重放执行完成，但复现未通过；请查看终态、曲线误差与首次分歧。'),matched?'success':'warning',false);paintStatus();onStatus();
   }
   function afterStep(t,input,dt){if(playback){try{playback.afterStep(t);if(t.fault){stopReplay('物理求解异常：'+t.fault,'failed');return;}if(playback.finished)completeReplay();}catch(error){stopReplay('重放事件执行异常：'+error.message,'failed');notify(tr('重放失败已留证：'+error.message),'error');}}else recorder.afterStep(t,input,dt);}
   function recordEvent(type,detail){recorder.event(type,detail);}
@@ -148,7 +150,7 @@ export function createExperimentConsole({mount,getSim,getContext=()=> 'city',get
     $('comparison').append(section);
   }
   function paintStatus(){
-    const state=recorder.getState();$('record-state').textContent=state.recording?`● 记录中 · ${fmt(state.durationS,1)} / 300 s · ${state.eventCount} 条事件`:playback?`▶ 三维重放 · ${playback.step}/${playback.record.stepCount} 步`:'未记录 · 开始记录不会重置车辆、气量或风场';
+    const state=recorder.getState();$('record-state').textContent=state.recording?`● 记录中 · ${fmt(state.durationS,1)} / ${EXPERIMENT_LIMITS.durationS} s · ${state.eventCount} 条事件`:playback?`▶ 三维重放 · ${playback.step}/${playback.record.stepCount} 步`:'未记录 · 开始记录不会重置车辆、气量或风场';
     for(const el of mount.querySelectorAll('[data-ex-live]'))el.disabled=!available||!getLiveAvailable();for(const el of buttons('record'))el.disabled=!available||state.recording||!!playback;
     $('import').disabled=state.recording||!!playback||!!worker;for(const el of buttons('stop-record'))el.disabled=!state.recording;for(const el of buttons('stop-replay'))el.disabled=!playback;for(const el of buttons('return-before-replay'))el.disabled=!available||!replaySavedContext;for(const el of buttons('stop-job'))el.disabled=!worker;
     const eligible=selected()?replayEligibility(selected()):null;for(const key of ['replay','numeric-replay'])for(const el of buttons(key))el.disabled=!eligible?.exact||key==='replay'&&!available||!!worker&&key==='numeric-replay';for(const key of ['compare','recompute'])for(const el of buttons(key))el.disabled=!eligible?.recompute||!!worker;
@@ -174,15 +176,17 @@ export function createExperimentConsole({mount,getSim,getContext=()=> 'city',get
     paintStatus();
   }catch(error){notify(error.message,'error');}}
   const click=event=>{const target=event.target.closest('[data-ex-action]');if(target){event.stopPropagation();perform(target.dataset.exAction);}},change=event=>{if(event.target===$('record-select')){selectedId=event.target.value;render();}else if(event.target===$('analysis-select')){if(selected())analysisSelections.set(selected().id,Number(event.target.value));render();}else if(event.target===$('plot-channel')){plotKey=event.target.value;drawPlot();}};
-  const importFile=async event=>{try{const importingAllowed=()=>{if(recorder.active||playback||worker)throw Error('请先结束正在记录或执行的试验，再合并导入记录。');};importingAllowed();const file=event.target.files?.[0];if(!file)return;if(file.size>EXPERIMENT_LIMITS.importBytes)throw Error('归档必须小于 12 MiB');const text=await file.text();importingAllowed();const imported=parseExperimentArchive(text),merged=new Map(records.map(r=>[r.id,r]));for(const r of imported){const old=merged.get(r.id);merged.set(r.id,old?mergeExperimentRecord(old,r):r);}records=[...merged.values()];selectedId=imported.at(-1)?.id??selectedId;persist();render();notify('已合并导入记录。原始身份保留，未自动执行任何内容。');}catch(error){notify(error.message,'error');}finally{event.target.value='';}};
+  const importFile=async event=>{try{const importingAllowed=()=>{if(recorder.active||playback||worker)throw Error('请先结束正在记录或执行的试验，再合并导入记录。');};importingAllowed();const file=event.target.files?.[0];if(!file)return;if(file.size>EXPERIMENT_LIMITS.importBytes)throw Error('现场实验归档不可超过 64 MiB');const text=await file.text();importingAllowed();const imported=parseExperimentArchive(text),merged=new Map(records.map(r=>[r.id,r]));for(const r of imported){const old=merged.get(r.id);merged.set(r.id,old?mergeExperimentRecord(old,r):r);}records=[...merged.values()];selectedId=imported.at(-1)?.id??selectedId;persist();render();notify('已合并导入记录。原始身份保留，未自动执行任何内容。');}catch(error){notify(error.message,'error');}finally{event.target.value='';}};
   const pagehide=()=>{stopRecording('页面离开，自动保留已完成的记录','cancelled');stopReplay('页面离开');if(worker){attachAnalysis(job.source,{schema:'roadster.execution-attempt',version:1,id:job.id,status:'cancelled',reason:'页面离开；保留最后报告的进度，未声称未返回的工作量已经保存',lastReportedProgress:job.lastReportedProgress??null,identity:currentExperimentIdentity(),sourceIdentity:clone(job.source.identity)});worker.terminate();worker=null;job=null;}};doc.defaultView?.addEventListener('pagehide',pagehide);
   const stopLanguage=onLanguageChange(()=>{render();if(getSim())update(getSim().telemetry());});mount.addEventListener('click',click);mount.addEventListener('change',change);$('import').addEventListener('change',importFile);render();if(loaded.warning)notify(loaded.warning,'warning');
   return{startRecording,stopRecording,startProgramRecording,finishProgram,startReplay,stopReplay,beforeStep,afterStep,recordEvent,setLiveAvailable,update,
+    returnBeforeReplay:()=>perform('return-before-replay'),
     selectRecord(id){if(!records.some(record=>record.id===id))return false;selectedId=id;render();return true;},
     stopAll(reason='用户停止研究'){const recorded=stopRecording(reason,'cancelled'),replayed=stopReplay(reason),numeric=stopJob();return!!recorded||replayed||numeric;},
     onContextChange(){stopRecording('场景切换','cancelled');stopReplay('场景切换');update(getSim()?.telemetry?.());},
-    getState:()=>({...recorder.getState(),...(playback?.getState()||{replaying:false}),recordCount:records.length,selectedId,persistence:persistence.snapshot(),numericRunning:!!worker,numericJob:job?{id:job.id,action:job.action}:null,lastReplay,liveAvailable:available}),
+    getState:()=>({...recorder.getState(),...(playback?.getState()||{replaying:false}),recordCount:records.length,selectedId,persistence:persistence.snapshot(),numericRunning:!!worker,numericJob:job?{id:job.id,action:job.action}:null,lastReplay,returnAvailable:!!replaySavedContext,liveAvailable:available}),
     getRecords:()=>records.map(r=>clone(r)),
+    reviewSources:()=>records.map(({analyses,...source})=>source),
     dispose(){if(disposed)return;disposed=true;stopLanguage();doc.defaultView?.removeEventListener('pagehide',pagehide);stopRecording('控制台关闭','cancelled');stopReplay('控制台关闭');if(worker){attachAnalysis(job.source,{schema:'roadster.execution-attempt',version:1,status:'cancelled',reason:'页面关闭数值执行器',identity:currentExperimentIdentity(),sourceIdentity:clone(job.source.identity),id:job.id});worker.terminate();worker=null;}mount.removeEventListener('click',click);mount.removeEventListener('change',change);$('import').removeEventListener('change',importFile);},
   };
 }

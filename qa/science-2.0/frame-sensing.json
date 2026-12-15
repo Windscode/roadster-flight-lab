@@ -1,0 +1,239 @@
+{
+  "modelVersion": "2.0.0",
+  "modelBuildId": "ad3254aac688cd010f8f9d5d2a0d9e32782d4e7ae4f83bd4597635362c4590ce",
+  "layout": "balanced",
+  "hz": 120,
+  "kinematics": {
+    "radiusM": 1.55,
+    "alphaRadS2": 5,
+    "maxForceErrorMps2": 9.14720289340801e-13,
+    "maxRateErrorRadS": 1.0036416142611415e-13
+  },
+  "causality": {
+    "matchedPrefixes": 30,
+    "firstFixStep": 15,
+    "firstDifferentDemandStep": 16
+  },
+  "replay": {
+    "steps": 337,
+    "observerOutputs": 338,
+    "matchedPackets": 38,
+    "csvRows": 58,
+    "firstDivergentScalar": "sensorLog.imu.0.0"
+  },
+  "studies": {
+    "feedback": {
+      "aProgram": {
+        "mode": "bench",
+        "durationS": 6,
+        "control": "hold",
+        "target": {
+          "x": 1,
+          "y": 0.8,
+          "z": -0.5,
+          "rollDeg": 10
+        },
+        "sensors": {
+          "source": "optical",
+          "mountId": "load-2",
+          "armMode": "body",
+          "noise": "lab",
+          "delaySteps": 9,
+          "seed": 2718,
+          "responseMs": 250,
+          "blackout": {
+            "startStep": 120,
+            "durationSteps": 96
+          }
+        },
+        "loss": null,
+        "valves": {}
+      },
+      "a": {
+        "source": "optical",
+        "trackingRmsM": 2.393885368801515,
+        "finalErrorM": 1.9811958468589184,
+        "externalKg": 211.7545716672824,
+        "heldRmsM": 0.17891728135217558,
+        "fusedRmsM": 0.020095651193336072,
+        "fusedPeakM": 0.07611295554912066,
+        "maxAgeSteps": 110,
+        "received": 102,
+        "dropped": 16,
+        "inTransit": 2
+      },
+      "b": {
+        "source": "fusion",
+        "trackingRmsM": 0.4643918883615475,
+        "finalErrorM": 0.047437187070332947,
+        "externalKg": 193.71045705804914,
+        "heldRmsM": 0.15123942617001387,
+        "fusedRmsM": 0.02018238750058587,
+        "fusedPeakM": 0.0766116487177495,
+        "maxAgeSteps": 110,
+        "received": 102,
+        "dropped": 16,
+        "inTransit": 2
+      }
+    },
+    "arm": {
+      "aProgram": {
+        "mode": "bench",
+        "durationS": 6,
+        "control": "hold",
+        "target": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "rollDeg": 10
+        },
+        "sensors": {
+          "source": "fusion",
+          "mountId": "load-2",
+          "armMode": "zero",
+          "noise": "exact",
+          "delaySteps": 0,
+          "seed": 2718,
+          "responseMs": 250,
+          "blackout": null
+        },
+        "loss": null,
+        "valves": {}
+      },
+      "a": {
+        "armMode": "zero",
+        "trackingRmsM": 0.2804818826129894,
+        "finalErrorM": 0.2701498007642818,
+        "externalKg": 191.02331581808158,
+        "heldRmsM": 0.25680382656232187,
+        "fusedRmsM": 0.2568662098805958,
+        "fusedPeakM": 0.27021225695034834,
+        "maxAgeSteps": 5,
+        "received": 120,
+        "dropped": 0,
+        "inTransit": 0
+      },
+      "b": {
+        "armMode": "body",
+        "trackingRmsM": 0.04201369804021037,
+        "finalErrorM": 0.0000031893178503812396,
+        "externalKg": 190.92161695444562,
+        "heldRmsM": 0.0019243488640176233,
+        "fusedRmsM": 1.4515616754681348e-7,
+        "fusedPeakM": 7.779141396462691e-7,
+        "maxAgeSteps": 5,
+        "received": 120,
+        "dropped": 0,
+        "inTransit": 0
+      }
+    },
+    "drift": {
+      "aProgram": {
+        "mode": "bench",
+        "durationS": 6,
+        "control": "hold",
+        "target": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "rollDeg": 0
+        },
+        "sensors": {
+          "source": "truth",
+          "mountId": "core",
+          "armMode": "body",
+          "noise": "rough",
+          "delaySteps": 18,
+          "seed": 2718,
+          "responseMs": 250,
+          "blackout": null
+        },
+        "loss": null,
+        "valves": {}
+      },
+      "a": {
+        "blackout": null,
+        "trackingRmsM": 0.03995460867990386,
+        "finalErrorM": 8.744088764549296e-7,
+        "externalKg": 166.3596145023367,
+        "heldRmsM": 0.059246881199268756,
+        "fusedRmsM": 0.06947624831649539,
+        "fusedPeakM": 0.12344867200555205,
+        "maxAgeSteps": 23,
+        "received": 117,
+        "dropped": 0,
+        "inTransit": 3
+      },
+      "b": {
+        "blackout": {
+          "startStep": 240,
+          "durationSteps": 480
+        },
+        "trackingRmsM": 0.03995460867990386,
+        "finalErrorM": 8.744088764549296e-7,
+        "externalKg": 166.3596145023367,
+        "heldRmsM": 0.07936975910845191,
+        "fusedRmsM": 1.8571529000827272,
+        "fusedPeakM": 5.001777246306229,
+        "maxAgeSteps": 486,
+        "received": 39,
+        "dropped": 80,
+        "inTransit": 1
+      }
+    }
+  },
+  "sweep": {
+    "seeds": [
+      2718,
+      10637,
+      18556,
+      26475,
+      34394,
+      42313,
+      50232,
+      58151,
+      66070,
+      73989,
+      81908,
+      89827,
+      97746,
+      105665,
+      113584,
+      121503,
+      129422,
+      137341,
+      145260,
+      153179,
+      161098,
+      169017,
+      176936,
+      184855
+    ],
+    "feedbackTrackingRmsM": {
+      "optical": {
+        "min": 0.9327646286251718,
+        "median": 5.0889263648096925,
+        "max": 10.092816853827902
+      },
+      "fusion": {
+        "min": 0.46221931827524393,
+        "median": 0.46488432499820476,
+        "max": 0.4678910407103634
+      },
+      "fusionLower": 24
+    },
+    "driftObservationRmsM": {
+      "optical": {
+        "min": 0.03451702293702675,
+        "median": 0.056729235505505626,
+        "max": 0.07936975910845191
+      },
+      "fusion": {
+        "min": 0.2864608688032355,
+        "median": 0.9051727116728463,
+        "max": 1.8571529000827272
+      },
+      "opticalLower": 24
+    }
+  }
+}

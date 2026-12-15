@@ -1,3 +1,5 @@
+import {gasThroughputKg} from './step-resources.js';
+import {MOUNT_DEFAULTS} from './assembly.js';
 /* A live experiment is a frozen physical state plus ordered commands and
  * fixed-step inputs. Curves are evidence; they are never used as replay state. */
 import {MODEL_VERSION} from './vehicle-models.js';
@@ -6,13 +8,20 @@ import {ExperimentReproductionCheck} from './experiment-reproduction.js';
 import {writeArchiveCandidate} from './research-storage.js';
 import {getRuntimeIdentity} from './runtime-identity.js';
 import {physicalDiagnosticSnapshot,serializableDiagnostic} from './simulation-safety.js';
-import {assertSnapshotWorldCompatible} from './simulation-snapshot.js';
+import {verifyCylinderWorld} from './simulation-snapshot.js';
 
 export const LIVE_PROTOCOL_VERSION='live-fixed-inputs-1';
 export const EXPERIMENT_SCHEMA='roadster.live-experiment';
 export const EXPERIMENT_LIBRARY_KEY='roadster-live-experiments-v1';
-export const EXPERIMENT_LIMITS=Object.freeze({durationS:300,steps:36000,records:32,importRecords:128,storageBytes:4*1024*1024,importBytes:12*1024*1024,events:10000});
 export const FIXED_HZ=120;
+const durationS=600,steps=durationS*FIXED_HZ;
+// The 20 Hz stream is much larger than the lossless input journal. The
+// import budget covers a full-length raw recording with control changes.
+// The persistent browser cache is deliberately kept compact and separate.
+export const EXPERIMENT_LIMITS=Object.freeze({
+  durationS,steps,samples:Math.ceil(steps/6)+1,events:10000,
+  records:32,importRecords:128,storageBytes:4*1024*1024,importBytes:64*1024*1024
+});
 export const COMMAND_METHODS=Object.freeze(['reset','setMode','setSuction','setStabilizationMode','setAirStabilization','setPoseTarget','setWind','clearWind','setSupplyMode','refillGas','setParam','startManeuver','setRoadSurface','setRouteSurface','setWing','setObservation','setNozzleFault','clearNozzleFault','releasePilotInput']);
 const INPUT_KEYS=['throttle','steer','lift','roll','pitch','brake','frontJets','rearJets','boost'];
 const CONTROLLER_KEYS=['positionGain','velocityGain','altitudeGain','verticalDamping','attitudeResponse','rollRateDegS','pitchRateDegS','yawRateDegS','angularAccelerationDegS2','verticalAccelerationMps2'];
@@ -83,44 +92,54 @@ export function replayEligibility(record){
   if(record?.finalSnapshot?.terminalReplayable===false)return{exact:false,recompute:false,reason:'失败末态仅有诊断快照，没有可恢复的完整终态；可查看 / 导出触发步骤、最后有效状态和输入，不冒称精确重放'};
   if(!record?.initialSnapshot?.physical)return{exact:false,recompute:false,reason:'这是旧曲线记录，没有完整初态与固定步输入；只能查看，不能按原条件重放'};
   if(record.schema!==EXPERIMENT_SCHEMA||record.version!==1||record.identity?.protocolVersion!==LIVE_PROTOCOL_VERSION)return{exact:false,recompute:false,reason:'此记录协议没有安装执行器；历史数据可以查看与导出'};
-  if(record.identity.modelVersion==='3.8.0'&&['3.9.0','3.10.0','3.11.0','3.12.0','3.13.0'].includes(MODEL_VERSION)&&record.initialSnapshot.physical.worldType==='city')return{exact:false,recompute:false,migrationRequired:false,reason:'3.8 城市记录的道路与碰撞几何已经改变，不能安全迁移完整现场状态；仍可查看与导出历史。请在当前城市重新建立实验。3.8 实验室 / 标准平地记录仍可选择明确的当前模型重算。'};
-  const current=currentExperimentIdentity();if(record.identity.modelVersion!==current.modelVersion){const migration=canMigrateRecordedState(record.identity.modelVersion,current.modelVersion)&&record.initialSnapshot.physical.schemaVersion===1;return{exact:false,recompute:migration,migrationRequired:migration,reason:migration?(record.identity.modelVersion==='3.8.0'?'原 3.8 模型未安装，不能精确重放。可显式按当前模型重算历史初态：保留原参数、刚体、气源和控制状态，并补充当前模型新增的驱动诊断、升降制动与回正状态；迁移与差异单独留证。':`原 ${record.identity.modelVersion} 模型未安装，不能精确重放。可显式按当前模型重算；执行前核对完整状态字段与碰撞几何签名，保留原参数并声明新增参数映射。轮速、气源、控制器和扰动相位保持。`):'原模型 '+record.identity.modelVersion+' 未安装，且没有此完整状态的迁移器；不能执行旧模型。可查看 / 导出历史，或在流程编辑器明确按当前模型重新建立试验。'};}const exact=record.identity.modelVersion===current.modelVersion&&record.identity.modelBuildId===current.modelBuildId;
+  const current=currentExperimentIdentity();
+  const version=record.identity.modelVersion;
+  if(version!==current.modelVersion){
+    const migration=canMigrateRecordedState(version,current.modelVersion)&&record.initialSnapshot.physical.schemaVersion===1;
+    return {exact:false,recompute:migration,migrationRequired:migration,reason:migration
+      ?`原 ${version} 模型未安装。重算会核对历史几何，使用连续胎冠、新楼体和已声明的挂载与控制参数。靠近改建处的初态无法迁移。保留原始记录，轨迹可能变化。`
+      :'原模型 '+version+' 未安装，且没有此完整状态的迁移器；不能执行旧模型。可查看 / 导出历史，或在流程编辑器明确按当前模型重新建立试验。'};
+  }
+  const exact=record.identity.modelBuildId===current.modelBuildId;
   return{exact,recompute:true,reason:exact?'可按原始条件执行当前相同模型 / 构建':'原始模型 / 构建未安装；不能精确重放。可明确选择按当前模型重新计算，并保留来源身份'};
 }
-// These published snapshots share the complete state contract. Only forward,
- // explicitly listed versions qualify for current-model recomputation.
-const releaseStates=['3.24.0','1.0.0','1.1.0','1.2.0','1.3.0','1.4.0'];
-function compatibleReleaseStates(from,to){
-  const i=releaseStates.indexOf(from);
-  return i>=0&&releaseStates.indexOf(to)>i;
-}
+// The earlier release numbering was restarted at 1.0. Compatibility follows
+// declared physical contracts, never string order, age or a semver range.
+const cylinderReleases=new Set(['3.24.0','1.0.0','1.1.0','1.2.0','1.3.0','1.4.0']);
 function canMigrateRecordedState(from,to){
-  if(compatibleReleaseStates(from,to))return true;
-  const targets={'3.8.0':['3.9.0','3.10.0','3.11.0','3.12.0','3.13.0'],'3.9.0':['3.10.0','3.11.0','3.12.0','3.13.0'],'3.10.0':['3.11.0','3.12.0','3.13.0'],'3.11.0':['3.12.0','3.13.0'],'3.12.0':['3.13.0'],'3.16.0':['3.17.0']};
-  return targets[from]?.includes(to)??false;
+  return to==='2.0.0' && cylinderReleases.has(from);
 }
+
 export function prepareRecordedStateForCurrentModel(record,sim,{recompute=false}={}){
   const physical=clone(record.initialSnapshot.physical),current=currentExperimentIdentity(),source=record.identity;
   const compatibility={model:source.modelVersion===current.modelVersion&&source.modelBuildId===current.modelBuildId?'exact':'current-model-recompute',sourceIdentity:clone(source),executionIdentity:current,conditions:'original-complete-snapshot',migration:null};
-  if(physical.modelVersion!==current.modelVersion){
-    if(!recompute||!canMigrateRecordedState(source.modelVersion,current.modelVersion)||physical.schemaVersion!==1)throw Error('没有此历史模型的显式状态迁移器');
-    const template=sim.exportState(),releaseMigration=compatibleReleaseStates(source.modelVersion,current.modelVersion),added=releaseMigration?[]:[...(source.modelVersion==='3.8.0'?['_driveAccounting','_verticalControl','_levelRecovery']:[]),...['_routeSurface','_contactFeedback'].filter(key=>key in template.state)];
-    if(releaseMigration)assertSnapshotWorldCompatible(sim,physical);
-    else if(physical.worldType!==template.worldType||physical.geometrySignature!==template.geometrySignature)throw Error('历史场景几何与当前模型不同；不能把不同碰撞世界标作同一原始条件');
-    const parameterMapping={};
-    if(releaseMigration&&current.modelVersion==='1.4.0'){
-      if('liftOffBraking' in physical.params)throw Error('历史版本中出现未知的松油制动设置');
-      physical.params.liftOffBraking=true;
-      parameterMapping.liftOffBraking={value:true,meaning:'Earlier releases requested blended braking when the accelerator was released.'};
-    }
-    // Older E/Q commands used an explicit 3 m/s² acceleration envelope. A new
-    // session's stronger default must not silently accelerate an old input log.
-    if(['3.11.0','3.12.0','3.13.0'].includes(current.modelVersion)&&['3.8.0','3.9.0','3.10.0'].includes(source.modelVersion)&&'verticalAccelerationMps2' in template.params&&!('verticalAccelerationMps2' in physical.params)){physical.params.verticalAccelerationMps2=3;parameterMapping.verticalAccelerationMps2={value:3,meaning:'Historical E/Q acceleration envelope; not the stronger new-session default.'};}
-    if(canonicalJSON(Object.keys(physical.params).sort())!==canonicalJSON(Object.keys(template.params).sort()))throw Error('历史参数契约不兼容，当前模型重算未开始');
-    const migrated=[];for(const key of added)if(!(key in physical.state)&&key in template.state){physical.state[key]=key==='_routeSurface'?null:key==='_contactFeedback'?{sequence:0,lastEvent:null,rigidPairs:{},scope:'Explicit historical mapping: no route surface or contact-onset feedback was recorded.'}:clone(template.state[key]);if(key==='_verticalControl')physical.state[key].accelerationLimitMps2=3;migrated.push('state.'+key);}
-    const unexpected=Object.keys(template.state).filter(key=>!(key in physical.state)&&!['_poseTakeoffOriginHeight','_poseTakeoffQuaternion'].includes(key));if(unexpected.length)throw Error('当前模型增加了尚未声明迁移的状态：'+unexpected.join(', '));
-    physical.modelVersion=current.modelVersion;compatibility.conditions='explicitly-migrated-historical-initial-state';compatibility.migration={from:source.modelVersion,to:current.modelVersion,addedDefaultState:migrated,parameterMapping,defaultStateMeaning:migrated.length?'Declared historical mapping only: absent route surface is null and contact-onset feedback starts empty, never copied from the live route. For 3.8, absent drive accounting, vertical braking and level-recovery memories also use declared defaults. This is explicit new-model recomputation.':'No default physical or controller state was added. Full historical state and collision signature must match the current contract.',changed:['modelVersion',...Object.keys(parameterMapping).map(key=>'params.'+key)],preserved:'All existing historical parameters (including climbRateMps and manual rate limits), rigid body, wheels, gas, valves, controller state, disturbance phase, observation buffers and seed.',limitation:'The '+source.modelVersion+' solver is not executed. The current model recalculates the explicitly mapped initial state; this is never an exact old-model replay.'};
+  if(physical.modelVersion!==source.modelVersion)throw Error('实验身份与物理初态的版本不一致');
+  if(physical.modelVersion===current.modelVersion)return{physical,compatibility};
+  if(!recompute||!canMigrateRecordedState(source.modelVersion,current.modelVersion)||physical.schemaVersion!==1)throw Error('没有此历史模型的显式状态迁移器');
+  const geometryMapping=verifyCylinderWorld(sim,physical);
+  const template=sim.exportState(),parameterMapping={};
+  function add(key,value,meaning){
+    if(Object.hasOwn(physical.params,key))throw Error('历史参数契约冲突，原模型不支持 '+key);
+    physical.params[key]=value;
+    parameterMapping[key]={value,meaning};
   }
+  if(source.modelVersion!=='1.4.0')add('liftOffBraking',true,'Earlier releases requested blended braking when the accelerator was released.');
+  for(const [key,value] of Object.entries(MOUNT_DEFAULTS)){
+    add(key,value,'Vertical lift at stock locations and zero modular payload. The side jets remain on the axles.');
+  }
+  if(canonicalJSON(Object.keys(physical.params).sort())!==canonicalJSON(Object.keys(template.params).sort()))throw Error('历史参数契约不兼容，当前模型重算未开始');
+  const missing=Object.keys(template.state).filter(key=>!Object.hasOwn(physical.state,key)&&!['_poseTakeoffOriginHeight','_poseTakeoffQuaternion','_launchDatumM'].includes(key));
+  if(missing.length)throw Error('当前模型增加了尚未声明迁移的状态：'+missing.join(', '));
+  physical.modelVersion=current.modelVersion;
+  physical.geometryIdentity=clone(geometryMapping.to);
+  compatibility.conditions='explicitly-migrated-historical-initial-state';
+  compatibility.migration={
+    from:source.modelVersion,to:current.modelVersion,addedDefaultState:[],parameterMapping,geometryMapping,
+    defaultStateMeaning:'No default physical state or controller memory was added.',
+    changed:['modelVersion','geometryIdentity',...Object.keys(parameterMapping).map(key=>'params.'+key)],
+    preserved:'Raw geometry provenance, all shared parameters, rigid body, wheels, gas, valves, controller state, disturbance phase, observation buffers and seed.',
+    limitation:'The current model recalculates a mapped initial state. The original '+source.modelVersion+' solver and its contact trajectory are unavailable.'
+  };
   return{physical,compatibility};
 }
 export function validateExperimentRecord(value){
@@ -130,7 +149,7 @@ export function validateExperimentRecord(value){
   if(!['completed','cancelled','failed','timeout','limit'].includes(value.status))throw Error('实验结束状态无效');
   if(!value.identity||typeof value.identity.modelVersion!=='string'||typeof value.identity.modelBuildId!=='string'||value.identity.fixedHz!==FIXED_HZ)throw Error('实验身份 / 固定物理频率无效');
   if(!value.initialSnapshot?.physical||(!value.finalSnapshot?.physical&&!(value.status==='failed'&&value.failureEvidence&&value.finalSnapshot?.terminalReplayable===false))||!Array.isArray(value.inputRuns)||!Array.isArray(value.events)||!Array.isArray(value.samples)||!value.summary||!value.sampling)throw Error('缺少快照、输入、事件、采样说明或统计');
-  if(!Number.isInteger(value.stepCount)||value.stepCount<0||value.stepCount>EXPERIMENT_LIMITS.steps||value.inputRuns.length>value.stepCount||value.events.length>EXPERIMENT_LIMITS.events||value.samples.length>6002)throw Error('实验规模超出支持范围');
+  if(!Number.isInteger(value.stepCount)||value.stepCount<0||value.stepCount>EXPERIMENT_LIMITS.steps||value.inputRuns.length>value.stepCount||value.events.length>EXPERIMENT_LIMITS.events||value.samples.length>EXPERIMENT_LIMITS.samples)throw Error('实验规模超出支持范围');
   if(value.analyses!==undefined&&(!Array.isArray(value.analyses)||value.analyses.some(a=>!a||typeof a!=='object'||Array.isArray(a))))throw Error('实验分析列表无效');
   for(const analysis of value.analyses??[]){
     if(analysis.changed!==undefined&&(!Array.isArray(analysis.changed)||analysis.changed.some(key=>typeof key!=='string')))throw Error('实验分析的参数差异列表无效');
@@ -150,11 +169,15 @@ export function validateExperimentRecord(value){
   let previousSample=-1;for(const sample of value.samples){if(!finite(sample.timeS)||sample.timeS<0||!Number.isInteger(sample.step)||sample.step<=previousSample||sample.step>value.stepCount||Math.abs(sample.timeS-sample.step/FIXED_HZ)>1e-8)throw Error('采样时间或固定步索引无效');previousSample=sample.step;}
   return value;
 }
-function measuredSample(t,step,initialTime,includeReview=true){
+export function recordedReference(t){
   const owner=t.controlOwnership,velocityControl=t.verticalControl?.pilotActive||t.verticalControl?.braking;
   const positionControl=owner?.owner==='explicit-pose-hold'||owner?.owner==='flight-assist'&&!velocityControl;
   const target=owner?(positionControl?owner.positionTarget:null):t.mode==='hover'?(t.reference?.position??t.holdPositionTarget??null):null;
   const targetHeight=owner?(target?.y??(velocityControl||owner.owner==='raw-valves'?null:owner.heightTarget)):(target?.y??t.targetAltitude);
+  return {target,targetHeight};
+}
+function measuredSample(t,step,initialTime,includeReview=true){
+  const {target,targetHeight}=recordedReference(t);
   const q=t.reference?.quaternion??t.holdQuaternionTarget??t.manualQuaternionTarget;
   return{step,timeS:step/FIXED_HZ,simTime:t.simTime??initialTime+step/FIXED_HZ,position:{...t.position},velocity:{...t.velocity},quaternion:{...t.quaternion},angularVelocity:{...t.angularVelocity},heightM:numeric(t.position?.y),targetHeightM:numeric(targetHeight),positionErrorM:poseError(t.position,target),attitudeErrorDeg:attitudeError(t.quaternion,q),speedMps:norm(t.velocity),rollDeg:numeric(t.rollDeg),pitchDeg:numeric(t.pitchDeg),pressureBar:numeric(t.pressureBar),gasMassKg:numeric(t.gasMass),tankTemperatureK:numeric(t.gasTemperatureK),massFlowKgS:Math.max(0,t.massFlowKgS||0),supplyMode:t.supplyMode,allocationError:numeric(t.allocationError),feasible:t.holdFeasible??t.manualPoseFeasible??null,contactCount:t.contactCount??0,wheelOmegaRadS:(t.wheelStates||[]).map(w=>numeric(w.angularVelocityRadS)),wheelSlip:(t.wheelStates||[]).map(w=>numeric(w.slipRatio)),wingDeployment:numeric(t.wing?.deployment??t.wingDeployment),...(includeReview?{
     headingDeg:numeric(t.headingDeg),mode:t.mode??null,wheels:(t.wheelStates??[]).map(w=>({id:w.id??null,contact:!!w.contact,normalLoadN:numeric(w.normalLoadN),surfaceId:w.surfaceId??w.contactObjectId??null,surfaceMaterial:w.surfaceMaterial??null,mu:numeric(w.surfaceMu),slipPowerW:numeric(w.slipPowerW)})),
@@ -168,7 +191,7 @@ function accumulate(stats,t,dt,previousEnergy){
   if(sample.positionErrorM!==null){stats.positionCount++;stats.sumPositionSquared+=sample.positionErrorM**2;stats.peakPositionErrorM=Math.max(stats.peakPositionErrorM??0,sample.positionErrorM);}
   if(sample.attitudeErrorDeg!==null)stats.peakAttitudeErrorDeg=Math.max(stats.peakAttitudeErrorDeg??0,sample.attitudeErrorDeg);
   if(sample.allocationError!==null){stats.allocationCount++;if(sample.feasible===false||sample.allocationError>.2)stats.saturatedCount++;}
-  const mass=Number.isFinite(t.integration?.gasThroughputKg)&&Math.abs(t.integration.controlDtS-dt)<1e-10?t.integration.gasThroughputKg:sample.massFlowKgS*dt;stats.gasThroughputKg+=mass;if(t.supplyMode==='bench')stats.externalSupplyKg+=mass;else stats.onboardDischargedKg+=mass;
+  const mass=gasThroughputKg(t,dt);stats.gasThroughputKg+=mass;if(t.supplyMode==='bench')stats.externalSupplyKg+=mass;else stats.onboardDischargedKg+=mass;
   // Use the ledger on both sides of this actual solver step. Clipping negative
   // battery change erased regeneration; differencing across a reset would
   // instead invent recharge. The caller captures this baseline after commands.
@@ -200,11 +223,18 @@ export class ExperimentRecorder{
     for(const method of COMMAND_METHODS){if(typeof sim[method]!=='function')continue;const original=sim[method],own=Object.prototype.hasOwnProperty.call(sim,method),self=this;function wrapped(...args){const capture=self.active?.sim===this&&!self.inPhysics&&self.commandDepth===0;self.commandDepth++;let result,error;try{result=original.apply(this,args);return result;}catch(e){error=e;throw e;}finally{self.commandDepth--;if(capture&&self.active){self._event({kind:'command',method,args:clone(args),accepted:!error&&result!==false,error:error?safeText(error.message):null});if(self.active)self.active.previousEnergy=energyBaseline(this.telemetry());}}}Object.defineProperty(sim,method,{value:wrapped,writable:true,configurable:true,enumerable:own?Object.getOwnPropertyDescriptor(sim,method).enumerable:false});this._restorers.push(()=>{if(sim[method]===wrapped){if(own)sim[method]=original;else delete sim[method];}});}
     this.event('record_start',{kind,context:initialSnapshot.context});this.onStatus(this.getState());return initialSnapshot;
   }
-  _event(event){const a=this.active;if(!a)return;if(a.events.length>=EXPERIMENT_LIMITS.events){this.finish('limit','控制事件达到记录上限，原记录已保留');return;}a.events.push({step:a.stepCount,simTime:a.sim.simTime,...event});}
+  _event(event){
+    const a=this.active;if(!a)return;
+    a.events.push({step:a.stepCount,simTime:a.sim.simTime,...event});
+    // Include the triggering command and reserve the last slot exclusively
+    // for the terminal marker. Re-entering _event from finish at capacity
+    // would otherwise recurse instead of delivering the record.
+    if(a.events.length>=EXPERIMENT_LIMITS.events-1)this.finish('limit','控制事件达到记录上限，原记录已保留');
+  }
   event(type,detail={}){if(this.active)this._event({kind:'event',type:safeText(type,80),detail:clone(detail??{})});}
   beforeStep(input={}){
     const a=this.active;if(!a)return input;if(a.sim!==this.getSim()||a.initialSnapshot.context!==this.getContext()){this.finish('cancelled','场景切换终止本条记录');return input;}
-    if(a.stepCount>=EXPERIMENT_LIMITS.steps){this.finish('limit','已达到 300 s 记录上限');return input;}
+    if(a.stepCount>=EXPERIMENT_LIMITS.steps){this.finish('limit',`已达到 ${EXPERIMENT_LIMITS.durationS} s 记录上限`);return input;}
     const normalized=normalizeRecordedInput(input),last=a.inputRuns.at(-1);if(last&&canonicalJSON(last.input)===canonicalJSON(normalized))last.steps++;else a.inputRuns.push({steps:1,input:normalized});a.pendingInput=normalized;this.inPhysics=true;return input;
   }
   afterStep(t,input,dt=1/FIXED_HZ){
@@ -213,7 +243,7 @@ export class ExperimentRecorder{
     const applied=normalizeRecordedInput(input||t.driverInput||{}),lastApplied=a.appliedInputRuns.at(-1);if(lastApplied&&canonicalJSON(lastApplied.input)===canonicalJSON(applied))lastApplied.steps++;else a.appliedInputRuns.push({steps:1,input:applied});
     a.stepCount++;if(t.fault&&a.sim.getFailureReport?.()){this.event('solver_fault',{fault:t.fault});this.finish('failed',String(t.fault));return;}accumulate(a.stats,t,dt,a.previousEnergy);a.previousEnergy=energyBaseline(t);a.lastValidTelemetry=t;
     if(a.stepCount%6===0)a.samples.push(measuredSample(t,a.stepCount,a.initialSnapshot.initialSimTime));
-    if(t.fault){this.event('solver_fault',{fault:t.fault});this.finish('failed',String(t.fault));}else if(a.stepCount>=EXPERIMENT_LIMITS.steps)this.finish('limit','已达到 300 s 记录上限');
+    if(t.fault){this.event('solver_fault',{fault:t.fault});this.finish('failed',String(t.fault));}else if(a.stepCount>=EXPERIMENT_LIMITS.steps)this.finish('limit',`已达到 ${EXPERIMENT_LIMITS.durationS} s 记录上限`);
   }
   finish(status='completed',reason='现场记录结束'){
     const a=this.active;if(!a)return null;this.inPhysics=false;
@@ -222,7 +252,7 @@ export class ExperimentRecorder{
     if(a.pendingInput!==null){const last=a.inputRuns.at(-1);if(last&&--last.steps===0)a.inputRuns.pop();a.pendingInput=null;}
     const currentScene=a.sim===this.getSim()&&a.initialSnapshot.context===this.getContext(),terminal=captureTerminalState(a.sim,a.initialSnapshot.context,{lastValidTelemetry:a.lastValidTelemetry,step:a.stepCount,sceneConfiguration:currentScene?this.getSceneConfiguration():a.initialSnapshot.sceneConfiguration}),failureEvidence=terminal.failureEvidence,t=failurePhysicalTelemetry(a.sim.telemetry(),failureEvidence);if(terminal.captureFailed){status='failed';reason='terminal_capture_failed: '+failureEvidence.reason;}else if(failureEvidence&&status==='completed'){status='failed';reason=failureEvidence.reason;}
     if(!failureEvidence&&a.samples.at(-1)?.step!==a.stepCount)a.samples.push(measuredSample(t,a.stepCount,a.initialSnapshot.initialSimTime));
-    this.event('record_finish',{status,reason:safeText(reason)});
+    a.events.push({step:a.stepCount,simTime:a.sim.simTime,kind:'event',type:'record_finish',detail:{status,reason:safeText(reason)}});
     const finalSnapshot=terminal.finalSnapshot;
     if(!currentScene)finalSnapshot.sceneConfigurationScope='The host already changed scenes; this is the saved initial presentation, not a claimed final camera measurement.';
     const result={schema:EXPERIMENT_SCHEMA,version:1,id:a.id,name:a.name,kind:a.kind,identity:{...a.initialSnapshot.identity},context:a.initialSnapshot.context,startedAt:a.startedAt,status,reason:safeText(reason),durationS:a.stepCount/FIXED_HZ,stepCount:a.stepCount,initialSnapshot:a.initialSnapshot,finalSnapshot,failureEvidence,program:a.program,lineage:a.lineage,inputRuns:a.inputRuns,appliedInputRuns:a.appliedInputRuns,inputDefinition:'inputRuns are effective pre-solver driver commands; appliedInputRuns are solver-applied commands after deterministic internal interlocks; playback feeds only inputRuns',events:a.events,summary:finishStats(a.stats,t,a.stepCount),sampling:sampleDescription(a.samples),samples:a.samples};
@@ -280,7 +310,7 @@ export function compactExperiment(record,maxSamples=301){
   return out;
 }
 export function parseExperimentArchive(text,{maxRecords=EXPERIMENT_LIMITS.importRecords}={}){
-  if(typeof text!=='string'||byteLength(text)>EXPERIMENT_LIMITS.importBytes)throw Error('现场实验归档需小于 12 MiB');let archive;try{archive=JSON.parse(text);}catch{throw Error('现场实验归档不是有效 JSON');}
+  if(typeof text!=='string'||byteLength(text)>EXPERIMENT_LIMITS.importBytes)throw Error('现场实验归档不可超过 64 MiB');let archive;try{archive=JSON.parse(text);}catch{throw Error('现场实验归档不是有效 JSON');}
   const records=archive?.schema===EXPERIMENT_SCHEMA?[archive]:archive?.schema==='roadster.live-experiment-library'&&archive.version===1?archive.records:null;
   if(!Array.isArray(records)||records.length>maxRecords)throw Error('实验归档结构错误或超过 '+maxRecords+' 条');const ids=new Set();for(const r of records){validateExperimentRecord(r);if(ids.has(r.id))throw Error('归档含重复实验 ID');ids.add(r.id);}return records;
 }

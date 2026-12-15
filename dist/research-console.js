@@ -5,6 +5,7 @@ import {createLandingResearchPanel} from './landing-research-ui.js';
 import {PersistenceState} from './research-storage.js';
 import {compareConditions} from './research-comparison.js';
 import {createExperimentConsole} from './experiment-console.js';
+import {EXPERIMENT_LIMITS} from './experiment-records.js';
 import {getLanguage,t as tr,onLanguageChange,localizeTree} from './i18n.js';
 import {
   FlightProgramRunner,CONTROLLER_FIELDS,PROGRAM_SHORTCUTS,PROGRAM_LIMITS,RATE_LIMITS,
@@ -34,16 +35,19 @@ export function createResearchConsole({mount=document.body,getSim,getContext=()=
   const doc=mount.ownerDocument||document;let liveAvailable=getLiveAvailable(),liveReason='';
   let storage;try{storage=doc.defaultView?.localStorage;}catch{storage=null;}
   const loaded=loadProgramLibrary(storage),loadedResults=loadResultArchive(storage);let library=loaded.library,results=loadedResults.results;const programPersistence=new PersistenceState(loaded.warning||'',loaded.protectedRaw),resultPersistence=new PersistenceState(loadedResults.warning||'',loadedResults.protectedRaw);let pendingImport=null;
+  let dismissedReplay=null;
   let draft=copy(library.programs[0]),selectedId=draft.id,tab='controls',opened=false,lastPaint=-Infinity,lastLiveSample=-Infinity,liveSamples=[],plotMetric='height',workspace='operate',observing=false;
   let message=loaded.warning||'',messageKind=loaded.warning?'warning':'',latestFullResult=null,selectedResults=results.slice(-2).map(r=>r.id),disposed=false;
   const shell=doc.createElement('section');shell.className='research-console';shell.hidden=true;shell.setAttribute('aria-label','风场研究控制台');
   shell.innerHTML=`
-    <header class="rc-header"><div class="rc-emblem" aria-hidden="true">R<span>LAB</span></div><div><p>ROADSTER / RESEARCH</p><h2>风场实验室</h2></div><button type="button" data-rc-action="close" class="rc-close" aria-label="收起研究控制台">×</button></header>
-    <nav class="rc-workspaces" data-no-i18n aria-label="Research workspace"><button type="button" data-rc-workspace="operate"></button><button type="button" data-rc-workspace="analyze"></button><button type="button" data-rc-action="observe"></button></nav><div class="rc-context"><span data-rc="context">城市 · 现场试验</span><button type="button" data-rc-action="context" data-rc="context-button">进入风场实验室 ↗</button></div>
-    <p class="rc-help" data-rc="space-warning" role="status"></p>
+    <header class="rc-header"><svg class="rc-mark" viewBox="0 0 56 40" aria-hidden="true"><path d="M3 34 20 6h29L36 25h-8l9 9H25L15 22h16l6-9H24L12 34Z"/></svg><div><p>FLIGHT LAB / RESEARCH</p><h2 data-rc="workspace-title" data-no-i18n></h2></div><button type="button" data-rc-action="close" class="rc-close" aria-label="收起研究控制台">×</button></header>
+    <nav class="rc-workspaces" data-no-i18n aria-label="Research workspace"><button type="button" data-rc-workspace="operate"></button><button type="button" data-rc-workspace="analyze"></button><button type="button" data-rc-action="observe"></button></nav>
+
     <nav class="rc-tabs" aria-label="研究项目"><button type="button" data-rc-tab="controls" aria-selected="true">控制与风场</button><button type="button" data-rc-tab="programs" aria-selected="false">自动流程</button><button type="button" data-rc-tab="results" aria-selected="false">流程结果</button><button type="button" data-rc-tab="experiments" aria-selected="false">记录与重放</button><button type="button" data-rc-tab="landing" aria-selected="false">控制律 / 着陆</button></nav>
-    <div class="rc-message" role="status" data-rc="message" hidden></div><div class="rc-message" role="alert" data-rc="persistence" data-kind="warning" hidden></div><div class="rc-button-row">${button('export-protected','导出受保护流程原存档')}${button('export-session','导出当前会话完整研究成果')}</div>
-    <div class="rc-body"><section data-rc-panel="landing" hidden></section>
+    <div class="rc-message" role="status" data-rc="message" hidden></div><div class="rc-message" role="alert" data-rc="persistence" data-kind="warning" hidden></div>
+    <div class="rc-body">
+      <div class="rc-conditions"><div class="rc-context"><span data-rc="context">城市 · 现场试验</span><button type="button" data-rc-action="context" data-rc="context-button">进入风场实验室 ↗</button></div><p class="rc-help" data-rc="space-warning" role="status"></p></div>
+      <section data-rc-panel="landing" hidden></section>
       <section data-rc-panel="controls">
         <div class="rc-section-title"><h3>实际状态 <span>SIMULATION</span></h3><span class="rc-state-pill" data-rc="feasibility">待采样</span></div>
         <div class="rc-telemetry"><div><span>世界高度</span><strong data-rc="height">—</strong><small>m</small></div><div><span>俯仰</span><strong data-rc="pitch">—</strong><small>°</small></div><div><span>滚转</span><strong data-rc="roll">—</strong><small>°</small></div></div>
@@ -52,8 +56,8 @@ export function createResearchConsole({mount=document.body,getSim,getContext=()=
           <h3>定姿与定点</h3><p class="rc-help">捕获当前测量值，或设置下面的世界坐标与姿态。位置单位 m，角度单位 °。姿态不可配平时仍按实际受力运动。</p>
           <div class="rc-button-row">${button('capture','捕获当前姿态并保持','rc-primary')}${button('read-pose','读取到下方')}</div>
           <div class="rc-grid rc-grid-3">
-            ${input('世界 X',0,'data-rc-pose="x" min="-1000" max="1000" step="0.1"')}${input('世界 Y / 高度',3,'data-rc-pose="y" min="0.4" max="200" step="0.1"')}${input('世界 Z',0,'data-rc-pose="z" min="-1000" max="1000" step="0.1"')}
-            ${input('俯仰 / 机头上仰 +',0,'data-rc-pose="pitch" min="-180" max="180" step="1"')}${input('滚转 / Z 方向 +',0,'data-rc-pose="roll" min="-180" max="180" step="1"')}${input('世界航向',0,'data-rc-pose="heading" min="-360" max="360" step="1"')}
+            ${input('世界 X',0,'data-rc-pose="x" min="-1000" max="1000" step="0.01"')}${input('世界 Y / 高度',3,'data-rc-pose="y" min="0.4" max="200" step="0.01"')}${input('世界 Z',0,'data-rc-pose="z" min="-1000" max="1000" step="0.01"')}
+            ${input('俯仰 / 机头上仰 +',0,'data-rc-pose="pitch" min="-180" max="180" step="0.1"')}${input('滚转 / Z 方向 +',0,'data-rc-pose="roll" min="-180" max="180" step="0.1"')}${input('世界航向',0,'data-rc-pose="heading" min="-360" max="360" step="0.1"')}
           </div>
           <div class="rc-button-row">${button('apply-pose','应用自定义目标','rc-primary')}${button('pose-program','存成快捷动作')}${button('release','释放研究保持')}</div>
           <p class="rc-help">驾驶键随时接管。G 在城市里仅切换自动平稳；定姿定点保留在研究控制台。</p>
@@ -93,11 +97,11 @@ export function createResearchConsole({mount=document.body,getSim,getContext=()=
       </section>
       <section data-rc-panel="experiments" hidden></section>
     </div>
-    <footer class="rc-footer"><span data-rc="run-status">就绪 · 驾驶键可随时接管</span><button type="button" data-rc-action="stop">停止流程</button></footer>`;
-  const chip=doc.createElement('div');chip.className='rc-running-chip';chip.hidden=true;chip.innerHTML='<button type="button" data-rc-action="show-running"><b>研究流程</b><span data-rc="chip-status"></span></button><button type="button" data-rc-action="stop" aria-label="停止研究流程">停止</button>';
+    <footer class="rc-footer"><div class="rc-button-row">${button('export-protected','导出受保护流程原存档')}${button('export-session','导出会话')}</div><span data-rc="run-status">就绪 · 驾驶键可随时接管</span><button type="button" data-rc-action="stop">停止流程</button></footer>`;
+  const chip=doc.createElement('div');chip.className='rc-running-chip';chip.hidden=true;chip.innerHTML='<button type="button" data-rc-action="show-running"><b>研究流程</b><span data-rc="chip-status"></span></button><button type="button" data-rc-action="stop" aria-label="停止研究流程">停止</button><button data-no-i18n type="button" data-rc-action="return-scene" hidden></button><button data-no-i18n type="button" data-rc-action="dismiss-replay" hidden>×</button>';
   mount.append(shell,chip);
   const $=name=>shell.querySelector(`[data-rc="${name}"]`),$$=query=>Array.from(shell.querySelectorAll(query));
-  const notify=(text,kind='info')=>{message=text;messageKind=kind;$('message').textContent=text;$('message').dataset.kind=kind;$('message').hidden=!text;if(text)onToast(text,kind==='error'?7000:4200);};
+  const notify=(text,kind='info',toast=true)=>{message=text;messageKind=kind;$('message').textContent=text;$('message').dataset.kind=kind;$('message').hidden=!text;if(text&&!opened&&toast)onToast(text,kind==='error'?7000:4200);};
   let experiments=null,landing=null;
   const runner=new FlightProgramRunner({getSim,getContext,onEvent,onStart,onFinish(result){
     experiments?.finishProgram(result);latestFullResult=result;results.push(result);selectedResults=results.slice(-2).map(r=>r.id);
@@ -143,11 +147,11 @@ export function createResearchConsole({mount=document.body,getSim,getContext=()=
     let fields='';
     if(stage.type==='pose')fields=`<div class="rc-grid rc-grid-3">${n('ΔX · m','dxM',-100,100,.1)}${n('ΔY · m','dyM',-50,80,.1)}${n('ΔZ · m','dzM',-100,100,.1)}</div><label class="rc-field rc-full"><span>姿态参考</span><select data-rc-stage-field="attitude">${select([['start','保持流程起始姿态'],['custom','自定义俯仰 / 滚转 / 航向']],stage.attitude)}</select></label><div class="rc-grid rc-grid-3"${stage.attitude==='start'?' hidden':''}>${n('俯仰 · °','pitchDeg',-180,180)}${n('滚转 · °','rollDeg',-180,180)}${n('Δ航向 · °','yawDeg',-360,360)}</div><div class="rc-grid"><label class="rc-field"><span>结束条件</span><select data-rc-stage-field="exit">${select([['duration','运行指定时长'],['settled','达到稳定 / 超时终止']],stage.exit)}</select></label>${n('稳定保持 · s','settleS',.25,5,.25)}</div>`;
     if(stage.type==='rate'){const maximum=RATE_LIMITS[stage.axis];fields=`<div class="rc-grid"><label class="rc-field"><span>机体旋转轴</span><select data-rc-stage-field="axis">${select([['roll','滚转（Z / B）'],['pitch','俯仰（1 / 2）'],['yaw','偏航（A / D）']],stage.axis)}</select></label>${n('请求角速度 · °/s','rateDegS',-maximum,maximum,1)}</div><p class="rc-help">请求范围：滚转 ±${RATE_LIMITS.roll}°/s，俯仰 ±${RATE_LIMITS.pitch}°/s，偏航 ±${RATE_LIMITS.yaw}°/s。连续积分参考；实际有效请求另受控制器速率上限约束。阶段结束后捕获实际达到的姿态。倒置时可能无法持续悬停。</p>`;}
-    if(stage.type==='wind')fields=`<div class="rc-grid">${['speedMps','directionDeg','gustMps','gustPeriodS'].map((key,i)=>input(['平均风速 · m/s','气流去向 · °','阵风幅值 · m/s','阵风周期 · s'][i],stage.wind?.[key]??flowDefault[key],`data-rc-stage-wind="${key}" min="${i===3?.5:0}" max="${[30,360,20,60][i]}" step="0.5"`)).join('')}</div><p class="rc-help">该阶段保留前一控制参考，只改变风场。风速与阵风均设为 0 即静风。</p>`;
+    if(stage.type==='wind')fields=`<div class="rc-grid">${['speedMps','directionDeg','gustMps','gustPeriodS'].map((key,i)=>input(['平均风速 · m/s','气流去向 · °','阵风幅值 · m/s','阵风周期 · s'][i],stage.wind?.[key]??flowDefault[key],`data-rc-stage-wind="${key}" min="${i===3 ? .5 : 0}" max="${[30,360,20,60][i]}" step="0.5"`)).join('')}</div><p class="rc-help">该阶段保留前一控制参考，只改变风场。风速与阵风均设为 0 即静风。</p>`;
     if(stage.type==='roll')fields='<p class="rc-help">使用与 X 相同的物理自动流程。地面出发会返回地面；空中出发会返回起始高度附近。需通过净空、姿态与剩余气量预检。</p>';
     if(stage.type==='land')fields='<p class="rc-help">持续闭环下降，确认接触地面与下降速度收敛后结束。超时不会显示着陆成功。</p>';
     if(stage.type==='wait')fields='<p class="rc-help">不产生新的姿态或位置参考，继续前一阶段的控制状态。</p>';
-    return `<article class="rc-stage" data-rc-stage="${index}"><header><b>${String(index+1).padStart(2,'0')}</b><select data-rc-stage-field="type" aria-label="阶段 ${index+1} 类型">${select(Object.entries(stageNames),stage.type)}</select><div><button type="button" data-rc-stage-action="up" aria-label="上移阶段"${index===0?' disabled':''}>↑</button><button type="button" data-rc-stage-action="down" aria-label="下移阶段"${index===draft.stages.length-1?' disabled':''}>↓</button><button type="button" data-rc-stage-action="remove" aria-label="删除阶段"${draft.stages.length===1?' disabled':''}>×</button></div></header>${n(stage.type==='roll'||stage.type==='land'||stage.exit==='settled'?'超时上限 · s':'阶段时长 · s','durationS',stage.type==='rate'?.1:.25,stage.type==='rate'?12:90,.1)}${fields}</article>`;
+    return `<article class="rc-stage" data-rc-stage="${index}"><header><b>${String(index+1).padStart(2,'0')}</b><select data-rc-stage-field="type" aria-label="阶段 ${index+1} 类型">${select(Object.entries(stageNames),stage.type)}</select><div><button type="button" data-rc-stage-action="up" aria-label="上移阶段"${index===0?' disabled':''}>↑</button><button type="button" data-rc-stage-action="down" aria-label="下移阶段"${index===draft.stages.length-1?' disabled':''}>↓</button><button type="button" data-rc-stage-action="remove" aria-label="删除阶段"${draft.stages.length===1?' disabled':''}>×</button></div></header>${n(stage.type==='roll'||stage.type==='land'||stage.exit==='settled'?'超时上限 · s':'阶段时长 · s','durationS',stage.type==='rate' ? .1 : .25,stage.type==='rate'?12:90,.01)}${fields}</article>`;
   }
   function renderResults(){
     $('result-count').textContent=`${results.length} / ${PROGRAM_LIMITS.results}`;
@@ -159,11 +163,40 @@ export function createResearchConsole({mount=document.body,getSim,getContext=()=
     $('comparison').dataset.conditions=JSON.stringify(conditions);$('comparison').innerHTML=(conditions?`<p class="rc-help">${esc(conditions.controlled?'受控比较：只有声明的控制器差异。':'描述性比较：初态 / 模型 / 风 / 气源 / 任务条件未全部匹配，不判定哪组更好。')}</p><pre class="rc-record-details" data-no-i18n>${esc(JSON.stringify(conditions,null,2))}</pre>`:'')+`<table><thead><tr><th>测量指标</th>${selected.map(r=>`<th data-no-i18n>${esc(programName(r))}</th>`).join('')}</tr></thead><tbody>${rows.map(([label,value])=>`<tr><th>${label}</th>${selected.map(r=>`<td>${esc(value(r))}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="rc-help">超调沿目标方向投影。新版主统计来自全部 120 Hz 物理步；20 Hz 曲线及历史抽稀仅供显示。每条结果的 statisticsHz 独立保留。流程完成只表示阶段已执行，稳定与受限情况请看测量。</p>`;
   }
   function paintStatus(){
-    const s=runner.getState(),experiment=experiments?.getState(),challenge=landing?.getState();const line=challenge?.running?tr('抗扰着陆挑战')+' · '+f(challenge.live.timeS,1)+' s':experiment?.recording?tr(`现场记录 · ${f(experiment.durationS,1)} / 300 s`):experiment?.replaying?tr(`原条件重放 · ${experiment.step}/${experiment.totalSteps} 步`):experiment?.numericRunning?tr('后台数值执行中 · 可停止并保留记录'):s.running?`${programName(s)} · ${s.stage}/${s.stageCount} ${tr(s.stageLabel)} · ${f(s.stageElapsedS,1)} / ${f(s.stageDurationS,1)} s`:tr('就绪 · 驾驶键可随时接管');
-    for(const el of [$('run-status'),chip.querySelector('[data-rc="chip-status"]')]){el.dataset.noI18n='';el.textContent=line;}chip.hidden=!(s.running||experiment?.recording||experiment?.replaying||experiment?.numericRunning||challenge?.running||challenge?.numericRunning||observing)||opened;
-    shell.dataset.running=String(s.running||challenge?.running||challenge?.numericRunning);paintWorkspace();const context=getContext()==='lab'?'lab':'city';shell.dataset.context=context;$('context').textContent=context==='lab'?'风场实验室 · 原位研究':'城市 · 现场试验';$('context-button').textContent=context==='lab'?'返回城市 ↗':'进入风场实验室 ↗';
+    const s=runner.getState(),experiment=experiments?.getState(),challenge=landing?.getState();const line=challenge?.running?tr('抗扰着陆挑战')+' · '+f(challenge.live.timeS,1)+' s':experiment?.recording?tr(`现场记录 · ${f(experiment.durationS,1)} / ${EXPERIMENT_LIMITS.durationS} s`):experiment?.replaying?tr(`原条件重放 · ${experiment.step}/${experiment.totalSteps} 步`):experiment?.numericRunning?tr('后台数值执行中 · 可停止并保留记录'):s.running?`${programName(s)} · ${s.stage}/${s.stageCount} ${tr(s.stageLabel)} · ${f(s.stageElapsedS,1)} / ${f(s.stageDurationS,1)} s`:tr('就绪 · 驾驶键可随时接管');
+    for(const el of [$('run-status'),chip.querySelector('[data-rc="chip-status"]')]){el.dataset.noI18n='';el.textContent=experiment?.recording&&el.closest('.rc-running-chip')?'REC · '+f(experiment.durationS,1)+' / '+EXPERIMENT_LIMITS.durationS+' s':line;}chip.hidden=!(s.running||experiment?.recording||experiment?.replaying||experiment?.numericRunning||challenge?.running||challenge?.numericRunning||observing)||opened;
+    shell.dataset.running=String(s.running||challenge?.running||challenge?.numericRunning);paintWorkspace();const context=getContext()==='lab'?'lab':'city';shell.dataset.context=context;
+    const workspaceTitle=context==='lab'?(getLanguage()==='en'?'Wind lab':'风场实验室'):(getLanguage()==='en'?'City research':'城市实验');
+    if($('workspace-title').textContent!==workspaceTitle)$('workspace-title').textContent=workspaceTitle;
+    $('context').textContent=context==='lab'?'风场实验室 · 原位研究':'城市 · 现场试验';$('context-button').textContent=context==='lab'?'返回城市 ↗':'进入风场实验室 ↗';
   }
-  function setTab(name){if(!['controls','programs','results','experiments','landing'].includes(name))return;tab=name;for(const el of $$('[data-rc-panel]'))el.hidden=el.dataset.rcPanel!==tab;for(const el of $$('[data-rc-tab]'))el.setAttribute('aria-selected',String(el.dataset.rcTab===tab));if(tab==='results')drawPlot();}
+  function setTab(name){if(!['controls','programs','results','experiments','landing'].includes(name))return;if(tab!==name){
+    shell.querySelector('.rc-body').scrollTop=0;
+    if(messageKind==='info')$('message').hidden=true;
+  }
+  tab=name;for(const el of $$('[data-rc-panel]'))el.hidden=el.dataset.rcPanel!==tab;for(const el of $$('[data-rc-tab]'))el.setAttribute('aria-selected',String(el.dataset.rcTab===tab));if(tab==='results')drawPlot();}
+  function paintReplayReceipt(experiment,running){
+    const replay=experiment?.lastReplay;
+    const show=!!(replay&&replay.status!=='cancelled'&&experiment.returnAvailable&&
+      replay.id!==dismissedReplay&&!opened&&!running&&!observing&&liveAvailable&&getLiveAvailable());
+    const back=chip.querySelector('[data-rc-action="return-scene"]');
+    const dismiss=chip.querySelector('[data-rc-action="dismiss-replay"]');
+    back.hidden=dismiss.hidden=!show;
+    chip.dataset.receipt=String(show);
+    if(!show)return;
+    const en=getLanguage()==='en';
+    const matched=replay.reproduction?.status==='matched';
+    const field=chip.querySelector('[data-rc="chip-status"]');
+    const button=chip.querySelector('[data-rc-action="show-running"] b');
+    chip.hidden=false;
+    chip.querySelector('[data-rc-action="stop"]').hidden=true;
+    button.textContent=matched?(en?'Matched':'复现一致'):(en?'Review divergence':'查看复现差异');
+    field.textContent=replay.step+' / '+replay.totalSteps+(en?' steps':' 步')+
+      (Number.isFinite(replay.finalPositionErrorM)?' · '+(en?'Final offset ':'终点偏差 ')+
+        (replay.finalPositionErrorM===0?'0':replay.finalPositionErrorM.toPrecision(3))+' m':'');
+    back.textContent=en?'Return to scene':'返回重放前现场';
+    dismiss.setAttribute('aria-label',en?'Dismiss replay result':'收起重放结果');
+  }
   function paintWorkspace(){
     const L=(zh,en)=>getLanguage()==='en'?en:zh;shell.dataset.workspace=workspace;
     doc.body.classList.toggle('research-analysis',opened&&workspace==='analyze');
@@ -175,6 +208,7 @@ export function createResearchConsole({mount=document.body,getSim,getContext=()=
     const running=runner.getState().running||challenge?.running||challenge?.numericRunning||experiments?.getState().recording||experiments?.getState().replaying||experiments?.getState().numericRunning;
     const show=chip.querySelector('[data-rc-action="show-running"] b');show.dataset.noI18n='';show.textContent=running?L('展开研究','Open research'):challenge?.result?L('查看结果','View results'):L('返回操作','Return to controls');
     chip.querySelector('[data-rc-action="stop"]').hidden=!running&&getSim()?.stabilizationMode!=='hold';
+    paintReplayReceipt(experiments?.getState(),running);
   }
   function setWorkspace(value){workspace=value==='analyze'?'analyze':'operate';if(workspace==='analyze'&&tab!=='landing')setTab('results');else if(workspace==='operate'&&tab==='results')setTab('controls');paintWorkspace();landing?.setPresentation(workspace==='analyze'?'analysis':'setup');if(tab==='results')drawPlot();}
   function observe(){observing=true;opened=false;shell.hidden=true;doc.body.classList.remove('research-open','research-analysis');paintStatus();}
@@ -190,7 +224,18 @@ export function createResearchConsole({mount=document.body,getSim,getContext=()=
       else if(action==='study'){close();onOpenStudy();}
       else if(action==='context'){cancel('切换研究环境');if(getContext()==='lab')onReturnCity();else onEnterLab();}
       else if(action==='stop'){const cancelled=cancel('已停止研究流程'),stopped=experiments.stopAll('用户停止研究'),active=cancelled||stopped;if(!active&&liveAvailable&&getLiveAvailable()&&getSim()?.stabilizationMode==='hold'){getSim().setStabilizationMode('off');onCancel('释放研究保持');notify('研究保持已释放，车辆继续按当前动量运动。');}paintStatus();}
-      else if(action==='show-running'){const current=landing?.getState();open(current?.running||current?.result?'landing':'results');if(current?.result&&!current.running)setWorkspace('analyze');}
+      else if(action==='return-scene'){experiments.returnBeforeReplay();paintStatus();}
+      else if(action==='dismiss-replay'){dismissedReplay=experiments.getState().lastReplay?.id;paintStatus();}
+      else if(action==='show-running'){
+        const e=experiments.getState(),current=landing?.getState();
+        if(e.recording||e.replaying||e.numericRunning||chip.dataset.receipt==='true'){
+          open('experiments');
+          if(e.lastReplay?.id)dismissedReplay=e.lastReplay.id;
+        }else{
+          open(current?.running||current?.result?'landing':runner.getState().running?'results':tab);
+          if(current?.result&&!current.running)setWorkspace('analyze');
+        }
+      }
       else if(action==='capture'){cancel('设置新的姿态参考');const t=getSim().telemetry();if(getSim().setPoseTarget({position:{...t.position},quaternion:{...t.quaternion}})===false)throw new Error('当前参考无法接受');readCurrentPose();onStart({id:'capture-pose',name:'捕获当前姿态'});onEvent('research_pose_capture',{position:t.position,quaternion:t.quaternion});notify('已捕获当前位置与姿态。喷口正在闭环减速与配平。');}
       else if(action==='read-pose'){readCurrentPose();notify('已读取当前测量值；点击“应用自定义目标”后才会改变参考。');}
       else if(action==='apply-pose'){const v=fieldNumbers('[data-rc-pose]','rcPose');cancel('设置新的姿态参考');const target={position:{x:v.x,y:v.y,z:v.z},quaternion:quaternionFromAttitude(v.pitch,v.roll,v.heading)};if(getSim().setPoseTarget(target)===false)throw new Error('自定义参考无效');onStart({id:'custom-pose',name:'自定义姿态'});onEvent('research_pose_target',target);notify('自定义目标已送入物理控制器，请观察实际误差与可配平状态。');}
@@ -283,5 +328,5 @@ export function createResearchConsole({mount=document.body,getSim,getContext=()=
   renderPrograms();renderResults();readSettings();readCurrentPose();setLiveAvailable(liveAvailable);paintPersistence();
   if(message){$('message').textContent=message;$('message').dataset.kind=messageKind;$('message').hidden=false;}
   const stopLanguage=onLanguageChange(()=>{renderProgramChoices();renderResults();paintStatus();localizeTree(shell);localizeTree(chip);drawPlot();if(getSim())update(getSim().telemetry(),0);});
-  return{open,close,setWorkspace,toggle:()=>opened?close():open(),stepInput:beforeFixedStep,beforeFixedStep,afterFixedStep:(t,input,dt)=>{runner.afterFixedStep?.(t,dt);experiments.afterStep(t,input,dt);landing.afterStep(t);},recordEvent:experiments.recordEvent,startRecording:experiments.startRecording,stopRecording:experiments.stopRecording,startReplay:experiments.startReplay,setLiveAvailable,getExperimentState:experiments.getState,selectExperimentRecord:experiments.selectRecord,getExperimentRecords:experiments.getRecords,getLandingRecords:landing.getRecords,needsFixedStep:()=>{const state=experiments.getState();return state.recording||state.replaying||landing.getState().running;},captureSample,update,handleKey,onContextChange,cancel,getState:()=>({...runner.getState(),experiment:experiments.getState(),landing:landing.getState(),open:opened,tab,workspace,observing,context:getContext(),savedPrograms:library.programs.map(p=>({id:p.id,name:p.name,shortcut:p.shortcut})),resultCount:results.length,persistence:{programs:programPersistence.snapshot(),results:resultPersistence.snapshot()}}),dispose(){stopLanguage();landing.dispose();experiments.dispose();cancel('控制台已关闭');close();disposed=true;shell.removeEventListener('click',click);shell.removeEventListener('change',change);chip.removeEventListener('click',click);$('import-programs').removeEventListener('change',importFile);shell.remove();chip.remove();}};
+  return{open,close,setWorkspace,toggle:()=>opened?close():open(),stepInput:beforeFixedStep,beforeFixedStep,afterFixedStep:(t,input,dt)=>{runner.afterFixedStep?.(t,dt);experiments.afterStep(t,input,dt);landing.afterStep(t);},recordEvent:experiments.recordEvent,startRecording:experiments.startRecording,stopRecording:experiments.stopRecording,startReplay:experiments.startReplay,setLiveAvailable,getExperimentState:experiments.getState,selectExperimentRecord:experiments.selectRecord,getExperimentRecords:experiments.getRecords,reviewSources:experiments.reviewSources,controlTools:landing.controlTools,getLandingRecords:landing.getRecords,needsFixedStep:()=>{const state=experiments.getState();return state.recording||state.replaying||landing.getState().running;},captureSample,update,handleKey,onContextChange,cancel,getState:()=>({...runner.getState(),experiment:experiments.getState(),landing:landing.getState(),open:opened,tab,workspace,observing,context:getContext(),savedPrograms:library.programs.map(p=>({id:p.id,name:p.name,shortcut:p.shortcut})),resultCount:results.length,persistence:{programs:programPersistence.snapshot(),results:resultPersistence.snapshot()}}),dispose(){stopLanguage();landing.dispose();experiments.dispose();cancel('控制台已关闭');close();disposed=true;shell.removeEventListener('click',click);shell.removeEventListener('change',change);chip.removeEventListener('click',click);$('import-programs').removeEventListener('change',importFile);shell.remove();chip.remove();}};
 }

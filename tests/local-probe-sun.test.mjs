@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import * as THREE from '../dist/vendor/three.module.js';
 import {createLocalProbeSun} from '../dist/local-probe-sun.js';
-import {SUN_DIRECTION} from '../dist/irradiance-math.js';
+import {SUN_DIRECTION} from '../dist/visual-presets.js';
 import {RENDER_PROFILES} from '../dist/render-profiles.js';
-import {CITY_RENDER_PRESETS} from '../dist/city-render-budget.js';
 
 const checks=[],pass=description=>{checks.push(description);console.log('PASS: '+description);};
 
@@ -32,13 +31,10 @@ function makeRenderer(pixelRatio){
   return renderer;
 }
 
-for(const quality of ['balanced','high','ultra'])for(const key of ['probeSize','probeInterval','probeDistance','probeMaxAge','probeShadowSize'])
-  assert.equal(RENDER_PROFILES[quality][key],CITY_RENDER_PRESETS[quality][key],quality+' '+key);
-assert.equal(RENDER_PROFILES.balanced.probeShadowSize,0);
-pass('Display and city profiles agree on probe scheduling; balanced allocates no local cube or sunlight map');
-
 const cases=[];
-for(const [pixelRatio,size,range]of [[1.35,512,125],[1.5,768,180]])for(const offscreen of [false,true]){
+for(const [quality,pixelRatio] of [['balanced',1],['high',1.35],['ultra',1.5]])for(const offscreen of [false,true]){
+  const {probeShadowSize:size,probeFar:range,probeSize,probeInterval,probeMaxAge}=RENDER_PROFILES[quality];
+  assert.ok(probeSize>0&&size>=probeSize&&probeInterval>0&&probeInterval<probeMaxAge&&range>0);
   const scene=new THREE.Scene(),renderer=makeRenderer(pixelRatio),sun=createLocalProbeSun(scene,renderer);
   const oldTarget=offscreen?new THREE.WebGLRenderTarget(300,180):null;
   if(oldTarget){oldTarget.viewport.set(8,10,260,150);oldTarget.scissor.set(9,11,220,140);renderer.setRenderTarget(oldTarget,3,2);}
@@ -73,7 +69,7 @@ for(const [pixelRatio,size,range]of [[1.35,512,125],[1.5,768,180]])for(const off
   assert.ok(Math.abs(projectedCentre.x-.5)<1e-10&&Math.abs(projectedCentre.y-.5)<1e-10);
   const towardSun=origin.clone().addScaledVector(sunDirection,100).applyMatrix4(matrix);
   assert.ok(Math.abs(towardSun.x-projectedCentre.x)<1e-10&&Math.abs(towardSun.y-projectedCentre.y)<1e-10);
-  assert.ok(towardSun.z<projectedCentre.z,'The shadow camera must look down the baked physical sun direction');
+  assert.ok(towardSun.z<projectedCentre.z,'The shadow camera must look along the current city sun direction');
   let tested=0;
   for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])for(const sunward of [0,240]){
     const projected=origin.clone().add(new THREE.Vector3(x*range,y*range,z*range)).addScaledVector(sunDirection,sunward).applyMatrix4(matrix);
@@ -85,15 +81,34 @@ for(const [pixelRatio,size,range]of [[1.35,512,125],[1.5,768,180]])for(const off
   assert.throws(()=>sun.render(origin,range),/injected probe depth failure/);
   assert.deepEqual(renderer.snapshot(),before);assert.equal(scene.overrideMaterial,oldOverride);assert.equal(scene.background,oldBackground);
   assert.equal(glass.visible,true);assert.equal(alreadyHidden.visible,false);assert.equal(sun.stats.depthPasses,1);
+  const low=new THREE.Vector3(.017,.127,1).normalize(),margin=1240;
+  const normalBias=sun.uniforms.probeSunBias.value;
+  assert.equal(sun.setDirection(low.toArray(),margin),true);
+  for(const invalid of [null,[1,0,0],[0,-1,0],[1,NaN,3]])assert.equal(sun.setDirection(invalid),false);
+  assert.equal(sun.setDirection(SUN_DIRECTION,0),false);
+  renderer.onRender=null;
+  assert.equal(sun.render(origin,range),true);
+  const middle=origin.clone().applyMatrix4(matrix);
+  const distant=origin.clone().addScaledVector(low,1200).applyMatrix4(matrix);
+  assert.ok(Math.abs(distant.x-middle.x)<1e-10&&Math.abs(distant.y-middle.y)<1e-10);
+  assert.ok(distant.z>0&&distant.z<middle.z);
+  const dayDepth=2*(range*1.75+260)+100,eveningDepth=2*(range*1.75+margin)+100;
+  assert.ok(Math.abs(normalBias*dayDepth-sun.uniforms.probeSunBias.value*eveningDepth)<1e-10);
+  assert.equal(sun.setDirection(SUN_DIRECTION),true);
+  assert.equal(sun.render(origin,range),true);
+  assert.ok(origin.clone().applyMatrix4(matrix).distanceTo(projectedCentre)<1e-10);
+  assert.equal(sun.uniforms.probeSunBias.value,normalBias);
+  assert.deepEqual(renderer.snapshot(),before);assert.equal(sun.stats.depthPasses,3);
   sun.setActive(true);assert.equal(sun.uniforms.probeSunActive.value,1);
   sun.configure(0);sun.setActive(true);assert.equal(sun.uniforms.probeSunActive.value,0);assert.equal(sun.uniforms.probeSunDepth.value,null);
   assert.equal(sun.render(origin,range),false);assert.deepEqual(renderer.snapshot(),before);sun.dispose();oldTarget?.dispose();
 }
-pass('Dedicated sunlight capture uses 512/768 physical pixels at DPR 1.35/1.5, with exactly one depth submission per call');
-pass('The local map follows the baked sun and contains all eight cube-volume corners plus 240 m of sunward blocker margin');
+pass('Dedicated sunlight capture uses 256/512/768 physical pixels at DPR 1/1.35/1.5, with exactly one depth submission per call');
+pass('The local map follows the sky and cascaded sun and contains all eight cube-volume corners plus 240 m of sunward blocker margin');
 pass('Opaque mass remains eligible beyond the main-view shadow-distance gate; transparent, cutout, decal and hidden geometry do not become false opaque blockers');
 pass('Render target, viewport, scissor, clear state, override, background, XR, shadow flags and visibility recover after success and injected failure');
-pass('Returning to balanced releases the local sunlight target and disables its shader branch');
+pass('A low sun covers 1200 m offshore-facing rays with a stable metric depth bias and restores the previous projection on return to daylight');
+pass('Switching off daylight releases the local sunlight target and disables its shader branch');
 
 writeFileSync(`qa/local-probe-sun-${REPORT_VERSION}.json`,JSON.stringify({status:'passed',checks,cases,
   scope:'Deterministic resource, camera projection, HiDPI viewport and renderer-state regression tests with a stateful renderer double. No browser, graphics driver or rendered image is exercised.',

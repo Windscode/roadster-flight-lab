@@ -28,13 +28,16 @@ const extracted={
  panels:between('  function closePanels(','  function openPanel('),
  cameraConditions:line('  function cameraConditions('),
  sceneConfiguration:line('  function sceneConfiguration('),
+ scale:line('  function syncLiveTimeScale('),
+ dusk:line('  function cityDusk('),
+ rain:between('  function setRain(',"  $('visual-rain').onchange="),
  inputSession:line('  const inputSession=new InputSession('),
  callbacks:between('  cityFlight=createCityFlightUI(','\n  let sound='),
  ensureRunning:line('  function ensureRunning('),
  focus:line("  document.addEventListener('focusin'"),
  protectedKey:line("  window.addEventListener('keydown',e=>{if(protectedLearningState()"),
  protectedPointers:between("  for(const type of ['click','input','change','pointerdown'])", "\n  for(const event of ['click','input','change','pointerdown','wheel'])"),
- pilotKey:between("  window.addEventListener('keydown',e=>{if(graphicsStopped||programMatrixBusy)", '\n  function releaseDiagnosticInput('),
+ pilotKey:between("  window.addEventListener('keydown',e=>{if(shell.designOpen)return;if(graphicsStopped||programMatrixBusy)", '\n  function releaseDiagnosticInput('),
  inputKeys:line('  const inputKeys='),
  liveResearchGate:line('    canUseLiveResearch:'),
  beforeResearchRun:line('    beforeResearchRun:'),
@@ -48,23 +51,30 @@ const fixtures={research:{running:false,experiment:{recording:false,replaying:fa
 const factory=new Function('D',`
  const {THREE,RoadsterSim,InputSession,DriverHeadFeedback,CITY_WEATHER_PRESETS,RENDER_PROFILES,document,fixtures}=D;
  const window=document.defaultView,{HTMLInputElement,HTMLSelectElement,HTMLTextAreaElement}=window,$=id=>document.getElementById(id),$$=selector=>[...document.querySelectorAll(selector)],vec=v=>new THREE.Vector3(v.x,v.y,v.z),getLanguage=()=> 'zh',localStorage=window.localStorage;
- let sim=D.initialSim,t=sim.telemetry(),activeContext='city',scenario=sim.scenario,scale=1,learningSessionMode='live',learningSaved=null,learningPrepared=false,learningSeekSerial=0;
- let programMatrixBusy=false,renderPreparing=false,graphicsStopped=false,paused=true,lastTime=0,menuOpen=false,started=true,reverseHold=0,sound=null,lastActionResetSequence=0,pendingManeuver=null;
+ let sim=D.initialSim,t=sim.telemetry(),activeContext='city',scenario=sim.scenario,scale=1,learningSessionMode='live',learningSaved=null,learningPrepared=false,learningSeekSerial=0,presentedReview=null;
+ let rearViewMode='auto',photo=null;
+ const setRearView=value=>{rearViewMode=value;};
+ let programMatrixBusy=false,renderPreparing=false,graphicsStopped=false,paused=true,lastTime=0,menuOpen=false,awaitingStart=false,started=true,reverseHold=0,sound=null,lastActionResetSequence=0,pendingManeuver=null;
  let quality='balanced',weatherPreset='clear-day',exposureLock=null,lampSelection='auto',activeBenchmarkRoute=sim.getRouteSurface()?.descriptor.id??null,cameraMode='orbit',fixedCameraId=null;
  let wantedCamera=null,cameraObstruction=null,cameraSolveMode=null,clearanceSampleAt=0,samples=[],trailCount=0,trailClock=0,panelFocus=null,pausedByPanel=false,activeDrawer=null;
  const headFeedback=new DriverHeadFeedback({enabled:false}),camera=D.camera,orbitCamera=camera.clone(),lastPosition=new THREE.Vector3(),controls={target:new THREE.Vector3(11,1,12),enabled:true,update(){orbitCamera.lookAt(this.target);}};
  const keys=new Set(),renderer={toneMappingExposure:.93},trailGeometry={setDrawRange(){}},meter={markEvent(){}},operationHud={invalidate(){},update(){}},viewport=$('viewport'),shell={studyOpen:false,graphics:{status:'available'}},operationStack=document.createElement('div');$('app').append(operationStack);
- const car={group:new THREE.Group(),lampMode:'off',update(){}},environment={setRouteSurfaceDescription(value){fixtures.surface=value;}};let exhaust={sim,reset(){}};
- const contexts={city:{sim,scene:new THREE.Scene()}},cityMap={get waypoint(){return fixtures.navigation;},setSurfaceRoute(value){fixtures.mapSurface=value;},setDestination(value){fixtures.navigation=value;}};
+ const car={group:new THREE.Group(),lampMode:'off',update(){}},environment={setRouteSurfaceDescription(value){fixtures.surface=value;},setPrecipitation(on){fixtures.rain=on;},getPrecipitation(){return !!fixtures.rain;},getDusk(){return !!fixtures.dusk;}};let exhaust={sim,reset(){}};
+ const contexts={city:{sim,scene:new THREE.Scene(),environment}},cityMap={get waypoint(){return fixtures.navigation;},setSurfaceRoute(value){fixtures.mapSurface=value;},setDestination(value){fixtures.navigation=value;}};
  const researchConsole={getState:()=>fixtures.research,getExperimentState:()=>fixtures.research.experiment,cancel(){},stopRecording(){},recordEvent(type,data){fixtures.events.push({type,data});},close(){},handleKey(){return false;}};
  const controlCapture={getState:()=>fixtures.capture,cancel(){}},routeExperience={setFeedback(value){fixtures.feedback=value;},cancel(){}};
+ const cancelRoadSession=reason=>routeExperience.cancel(reason);
  let cityFlight=null,callbacks=null;
  const createCityFlightUI=options=>{callbacks=options;return D.createCityFlightUI(options);};
  const toast=message=>fixtures.events.push({type:'toast',message}),logEvent=(type,data)=>fixtures.events.push({type,data}),syncUi=()=>{},syncExposureControls=()=>{};
- const setCityWeather=value=>{weatherPreset=value;},setQuality=value=>{quality=value;};
+ const setCityWeather=(value,{dusk=false}={})=>{weatherPreset=value;fixtures.dusk=dusk&&value==='clear-day';},setQuality=value=>{quality=value;};
  const switchContext=()=>{throw Error('This integration fixture covers the city context; lab graphics switching is not simulated.');};
  const start=()=>{throw Error('Unexpected launch path in prepared practice.');},closeGameMenu=()=>{menuOpen=false;setPaused(false);},closeStudy=()=>{},openGameMenu=()=>{},openPanel=()=>{},openResearch=()=>{};
  const rejectedKey=()=>{},releaseDiagnosticInput=()=>keys.clear();
+ const format=(v,d=1)=>Number.isFinite(v)?v.toFixed(d):'—';
+ ${extracted.dusk}
+ ${extracted.rain}
+ ${extracted.scale}
  ${extracted.isolation}
  ${extracted.camera}
  ${extracted.cameraConditions}

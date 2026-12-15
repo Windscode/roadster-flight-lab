@@ -1,20 +1,20 @@
-# Credits
+# Roadster Flight Lab · Credits / 制作与授权
 
-## Subject references
+Roadster 02, its parts and studio, Vesper City, the wind laboratory, procedural lettering and materials, and the synthetic vehicle sound engine were created for this project. The browser loads the geometry locally. Flight Lab is an independent simulation with fictional specifications.
 
-Tesla Roadster official product photographs and video references © Tesla. Used to identify the subject and provide the reference panel. This is an independent, unaffiliated simulation study. No Tesla CAD, source code, telemetry calibration, trademark licence, or production data is claimed.
+Roadster 02、车辆工坊、Vesper 城市、风场实验室、街景图案、材质和合成车辆声效为项目原创。车辆参数用于仿真实验。项目原创部分使用 [MIT 许可](https://github.com/Windscode/roadster-flight-lab/blob/main/LICENSE)。
 
-See research.json for direct official sources.
+## Third-party files / 随附第三方文件
 
-## Third-party software
+| Component / 组件 | Attribution and terms / 作者与许可 |
+| --- | --- |
+| Three.js r180 and add-ons | [three.js authors · MIT](vendor/THREE-LICENSE.txt). Local ESM import paths. |
+| cannon-es 0.20.0 | [Original copyright and MIT licence](vendor/CANNON-LICENSE.txt) |
+| SMAA | [Licence and authors](vendor/SMAA-LICENSE.txt) · [Upstream sources](vendor/smaa-source.json) |
+| Barlow Condensed | [The Barlow Project Authors · SIL OFL 1.1](assets/fonts/barlow-LICENSE.txt) |
+| Orbitron | [The Orbitron Project Authors · SIL OFL 1.1](assets/fonts/orbitron-LICENSE.txt) |
+| In-car radio / 车载电台 | [Track-by-track credits and terms / 逐曲署名与许可](assets/music/CREDITS.txt) · [Source, changes and hashes / 来源、转码与哈希](assets/music/manifest.json) |
 
-- Three.js 0.180.0, MIT. Licence: vendor/THREE-LICENSE.txt.
-- cannon-es 0.20.0, MIT. Licence: vendor/CANNON-LICENSE.txt.
-- Three.js add-ons retain their upstream implementation; imports are rewritten to local vendored modules for a self-contained runtime.
+Radio playback is optional. Music recording rights are distinct from rights in a composition. Use the credit for the specific recording when sharing footage with the radio audible. 电台可选。录制含音乐的演示时，请保留相应录音的署名、来源与许可说明。
 
-## Environment assets
-
-- Kiara 2 Sunrise HDRI, Greg Zaal / Poly Haven, CC0: https://polyhaven.com/a/kiara_2_sunrise
-- Concrete Floor 02 textures, Poly Haven, CC0: https://polyhaven.com/a/concrete_floor_02
-
-The vehicle geometry, procedural facility, application UI, control system, and engineering-model extensions are independently authored for this project.
+[CoolProp 8.1.0 · Air](https://coolprop.org/fluid_properties/fluids/Air.html) supplied thermodynamic calculations for two offline-generated tables. The runtime contains numerical results. [Model and reproduction / 模型与重算方法](https://github.com/Windscode/roadster-flight-lab/blob/main/docs/thermodynamics.md) · [Runtime file hashes / 本地资源清单](asset-manifest.json) · [Research references / 研究依据](research.json)

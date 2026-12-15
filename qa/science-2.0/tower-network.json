@@ -1,0 +1,4718 @@
+{
+  "modelBuildId": "ad3254aac688cd010f8f9d5d2a0d9e32782d4e7ae4f83bd4597635362c4590ce",
+  "modelVersion": "2.0.0",
+  "status": "passed",
+  "rules": {
+    "version": 1,
+    "timeoutS": 130,
+    "radiusM": 3,
+    "touchMps": 1.4,
+    "tiltDeg": 8,
+    "settleS": 0.6,
+    "centreM": 1.25,
+    "preciseLandingM": 1.5,
+    "corridorRadiusM": 2.8
+  },
+  "scope": "22 directed openings per variant. Simulated button responses, not human subjects. All touchdowns included, even misses. Autopilot uses its own arrival conditions.",
+  "variants": {
+    "cruise": {
+      "automatic": true
+    },
+    "early": {
+      "wind": "calm",
+      "descent": "L",
+      "stopMps": 0.25
+    },
+    "steady": {
+      "wind": "calm",
+      "descent": "L",
+      "stopMps": 0.03
+    },
+    "breeze": {
+      "wind": "breeze"
+    },
+    "gust": {
+      "wind": "squall"
+    },
+    "pulses": {
+      "wind": "squall",
+      "pulse": true
+    },
+    "cue20": {
+      "wind": "calm",
+      "lag": 20
+    },
+    "cue42": {
+      "wind": "calm",
+      "lag": 42
+    },
+    "gust20": {
+      "wind": "squall",
+      "lag": 20
+    },
+    "gust42": {
+      "wind": "squall",
+      "lag": 42
+    }
+  },
+  "summary": {
+    "cruise": {
+      "trials": 22,
+      "landed": 22,
+      "precise": null,
+      "timeS": {
+        "min": 36.31666666666666,
+        "median": 49.31666666666666,
+        "max": 57.93333333333333
+      },
+      "gateErrorM": {
+        "min": 0.002194981720428757,
+        "median": 0.002589410649576962,
+        "max": 0.0037129691167834267
+      },
+      "minimumMarginM": {
+        "min": 4.697239753078451,
+        "median": 5.6961814563937745,
+        "max": 7.753912285410263
+      },
+      "touchErrorM": {
+        "min": 0.0071469108685278115,
+        "median": 0.012481783336738772,
+        "max": 0.023388534372315917
+      },
+      "externalKg": {
+        "min": 1450.9511387949572,
+        "median": 1934.0237213837472,
+        "max": 2255.782605202919
+      }
+    },
+    "early": {
+      "trials": 22,
+      "landed": 17,
+      "precise": 0,
+      "timeS": {
+        "min": 25.616666666666667,
+        "median": 35.68333333333333,
+        "max": 40.86666666666667
+      },
+      "gateErrorM": {
+        "min": 0.03294709596742251,
+        "median": 0.04664122239612567,
+        "max": 0.06804289621726411
+      },
+      "minimumMarginM": {
+        "min": 4.697239753078451,
+        "median": 5.6961814563937745,
+        "max": 7.753912285410263
+      },
+      "touchErrorM": {
+        "min": 1.918046631177333,
+        "median": 2.7811029832203644,
+        "max": 3.4869321843370926
+      },
+      "externalKg": {
+        "min": 1017.7953376481855,
+        "median": 1401.1110905450998,
+        "max": 1629.6593090412625
+      }
+    },
+    "steady": {
+      "trials": 22,
+      "landed": 22,
+      "precise": 22,
+      "timeS": {
+        "min": 27.125,
+        "median": 37.19166666666666,
+        "max": 43.21666666666667
+      },
+      "gateErrorM": {
+        "min": 0.03294709596742251,
+        "median": 0.04664122239612567,
+        "max": 0.06804289621726411
+      },
+      "minimumMarginM": {
+        "min": 4.697239753078451,
+        "median": 5.6961814563937745,
+        "max": 7.753912285410263
+      },
+      "touchErrorM": {
+        "min": 0.5466685252796992,
+        "median": 0.6546984200628856,
+        "max": 0.7479606766332267
+      },
+      "externalKg": {
+        "min": 1076.0530378655988,
+        "median": 1459.369105683394,
+        "max": 1688.5996503069882
+      }
+    },
+    "breeze": {
+      "trials": 22,
+      "landed": 22,
+      "precise": 22,
+      "timeS": {
+        "min": 26.53333333333333,
+        "median": 38.00833333333333,
+        "max": 45.25
+      },
+      "gateErrorM": {
+        "min": 0.3119893668814243,
+        "median": 0.47517037331873235,
+        "max": 0.5904732871321055
+      },
+      "minimumMarginM": {
+        "min": 4.103369019826106,
+        "median": 5.23759852868178,
+        "max": 7.169444964140337
+      },
+      "touchErrorM": {
+        "min": 0.7979496142969615,
+        "median": 1.1162466326588225,
+        "max": 1.2742517329092997
+      },
+      "externalKg": {
+        "min": 1057.1901220396153,
+        "median": 1495.9913693851183,
+        "max": 1772.5908971514966
+      }
+    },
+    "gust": {
+      "trials": 22,
+      "landed": 6,
+      "precise": 0,
+      "timeS": {
+        "min": 26.566666666666666,
+        "median": 37.233333333333334,
+        "max": 44.49166666666667
+      },
+      "gateErrorM": {
+        "min": 1.1626255655533877,
+        "median": 1.7408432956917492,
+        "max": 2.1902996519527824
+      },
+      "minimumMarginM": {
+        "min": 2.5465799962598954,
+        "median": 4.071798085551141,
+        "max": 5.638168270121821
+      },
+      "touchErrorM": {
+        "min": 2.7099154077384022,
+        "median": 3.883745664567933,
+        "max": 4.599562686279466
+      },
+      "externalKg": {
+        "min": 1068.953777368346,
+        "median": 1511.4434497448594,
+        "max": 1791.4210142640225
+      }
+    },
+    "pulses": {
+      "trials": 22,
+      "landed": 22,
+      "precise": 22,
+      "timeS": {
+        "min": 26.566666666666666,
+        "median": 38.05,
+        "max": 45.3
+      },
+      "gateErrorM": {
+        "min": 0.22242024430433857,
+        "median": 0.3151634959303388,
+        "max": 0.41543720921905025
+      },
+      "minimumMarginM": {
+        "min": 4.2265485123333395,
+        "median": 5.278857132031489,
+        "max": 7.281242504191039
+      },
+      "touchErrorM": {
+        "min": 0.34951220560928226,
+        "median": 0.4012139532369544,
+        "max": 0.5637332155817075
+      },
+      "externalKg": {
+        "min": 1077.3811852452093,
+        "median": 1527.5376309051394,
+        "max": 1812.618442635578
+      }
+    },
+    "cue20": {
+      "trials": 22,
+      "landed": 22,
+      "precise": 22,
+      "timeS": {
+        "min": 27.258333333333333,
+        "median": 37.333333333333336,
+        "max": 43.34166666666667
+      },
+      "gateErrorM": {
+        "min": 0.3826115178873337,
+        "median": 0.4010345901030288,
+        "max": 0.42108552589988335
+      },
+      "minimumMarginM": {
+        "min": 4.697239753078451,
+        "median": 5.6961814563937745,
+        "max": 7.753912285410263
+      },
+      "touchErrorM": {
+        "min": 0.2566884274675658,
+        "median": 0.3413859438703355,
+        "max": 0.4191027587695544
+      },
+      "externalKg": {
+        "min": 1081.1521063814703,
+        "median": 1464.7855649103205,
+        "max": 1693.381652179922
+      }
+    },
+    "cue42": {
+      "trials": 22,
+      "landed": 22,
+      "precise": 22,
+      "timeS": {
+        "min": 28.666666666666668,
+        "median": 38.733333333333334,
+        "max": 44.75
+      },
+      "gateErrorM": {
+        "min": 0.49757712830761136,
+        "median": 0.5167586804486781,
+        "max": 0.528229693397364
+      },
+      "minimumMarginM": {
+        "min": 4.697239753078451,
+        "median": 5.6961814563937745,
+        "max": 7.753912285410263
+      },
+      "touchErrorM": {
+        "min": 0.713613662401599,
+        "median": 0.7820230399220804,
+        "max": 0.8324672629939869
+      },
+      "externalKg": {
+        "min": 1146.951249151816,
+        "median": 1530.2656333355003,
+        "max": 1759.179835987093
+      }
+    },
+    "gust20": {
+      "trials": 22,
+      "landed": 22,
+      "precise": 22,
+      "timeS": {
+        "min": 26.016666666666666,
+        "median": 37.625,
+        "max": 44.958333333333336
+      },
+      "gateErrorM": {
+        "min": 0.44225253051390173,
+        "median": 0.7363554132145915,
+        "max": 0.8716572661649811
+      },
+      "minimumMarginM": {
+        "min": 3.9353102237565043,
+        "median": 4.933320930166688,
+        "max": 6.9924902771142685
+      },
+      "touchErrorM": {
+        "min": 0.42452809967149563,
+        "median": 0.5899712535258648,
+        "max": 0.7961737429159533
+      },
+      "externalKg": {
+        "min": 1071.6507702229503,
+        "median": 1526.1257694051587,
+        "max": 1804.5036246067389
+      }
+    },
+    "gust42": {
+      "trials": 22,
+      "landed": 22,
+      "precise": 22,
+      "timeS": {
+        "min": 27.8,
+        "median": 39.25,
+        "max": 46.5
+      },
+      "gateErrorM": {
+        "min": 0.32697180355479055,
+        "median": 0.7180441353471466,
+        "max": 0.9113569094245398
+      },
+      "minimumMarginM": {
+        "min": 3.8949617781652695,
+        "median": 5.418101124504283,
+        "max": 6.9517328748448906
+      },
+      "touchErrorM": {
+        "min": 0.14187121928309726,
+        "median": 0.6921438821763407,
+        "max": 0.9994440270441969
+      },
+      "externalKg": {
+        "min": 1157.5974748490714,
+        "median": 1613.4030552606864,
+        "max": 1888.3294873333125
+      }
+    }
+  },
+  "rows": [
+    {
+      "i": 0,
+      "id": "tower-G01-out",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 51.81666666666666,
+      "touchdown": {
+        "step": 6130,
+        "position": {
+          "x": -149.9997870821392,
+          "y": 0.7061031302566205,
+          "z": 99.98878076010529
+        },
+        "verticalMps": -0.3330631893268601,
+        "errorM": 0.011219239894714406,
+        "normalMps": -0.3330631893268601
+      },
+      "externalKg": 2030.0075419572383,
+      "gateErrorM": 0.002194981720428757,
+      "gateSpeedMps": 7.970159361202036,
+      "minimumMarginM": 4.697239753078451
+    },
+    {
+      "i": 1,
+      "id": "tower-G01-back",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 51.81666666666666,
+      "touchdown": {
+        "step": 6130,
+        "position": {
+          "x": -149.9997870821392,
+          "y": 0.7061031302566205,
+          "z": 0.011219239895660179
+        },
+        "verticalMps": -0.3330631893268601,
+        "errorM": 0.011219239895660179,
+        "normalMps": -0.3330631893268601
+      },
+      "externalKg": 2030.0075419572383,
+      "gateErrorM": 0.002194981720428757,
+      "gateSpeedMps": 7.970159361202036,
+      "minimumMarginM": 4.697239753078451
+    },
+    {
+      "i": 2,
+      "id": "tower-G02-out",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 37.625,
+      "touchdown": {
+        "step": 4427,
+        "position": {
+          "x": -149.82118341867775,
+          "y": 0.7066957751779929,
+          "z": 399.9766114656277
+        },
+        "verticalMps": -0.33343828871794856,
+        "errorM": 0.023388534372315917,
+        "normalMps": -0.33343828871794856
+      },
+      "externalKg": 1509.6797627459016,
+      "gateErrorM": 0.002512390985017987,
+      "gateSpeedMps": 7.951039440783916,
+      "minimumMarginM": 7.07777850724534
+    },
+    {
+      "i": 3,
+      "id": "tower-G02-back",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 37.625,
+      "touchdown": {
+        "step": 4427,
+        "position": {
+          "x": -149.82118341867775,
+          "y": 0.7066957751779929,
+          "z": 300.0233885343723
+        },
+        "verticalMps": -0.33343828871794856,
+        "errorM": 0.023388534372315917,
+        "normalMps": -0.33343828871794856
+      },
+      "externalKg": 1509.6797627459016,
+      "gateErrorM": 0.002512390985017987,
+      "gateSpeedMps": 7.951039440783916,
+      "minimumMarginM": 7.07777850724534
+    },
+    {
+      "i": 4,
+      "id": "tower-G03-out",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 57.925,
+      "touchdown": {
+        "step": 6863,
+        "position": {
+          "x": -149.43747435832765,
+          "y": 0.7068572037755055,
+          "z": 586.9928530891315
+        },
+        "verticalMps": -0.333526445934577,
+        "errorM": 0.0071469108685278115,
+        "normalMps": -0.333526445934577
+      },
+      "externalKg": 2255.568782826059,
+      "gateErrorM": 0.0026145870763940593,
+      "gateSpeedMps": 7.998625489467486,
+      "minimumMarginM": 6.436707016762308
+    },
+    {
+      "i": 5,
+      "id": "tower-G03-back",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 57.93333333333333,
+      "touchdown": {
+        "step": 6864,
+        "position": {
+          "x": -149.43747435832765,
+          "y": 0.7041941682618507,
+          "z": 500.0117448068627
+        },
+        "verticalMps": -0.3310275504654449,
+        "errorM": 0.01174480686267998,
+        "normalMps": -0.3310275504654449
+      },
+      "externalKg": 2255.782605202919,
+      "gateErrorM": 0.0025642342227598647,
+      "gateSpeedMps": 7.997676077829965,
+      "minimumMarginM": 6.436707016762308
+    },
+    {
+      "i": 6,
+      "id": "tower-G04-out",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 36.31666666666666,
+      "touchdown": {
+        "step": 4270,
+        "position": {
+          "x": 444.10593155263945,
+          "y": 8.706556427788792,
+          "z": 239.98287734103286
+        },
+        "verticalMps": -0.3333141423890996,
+        "errorM": 0.01712265896713916,
+        "normalMps": -0.3333141423890996
+      },
+      "externalKg": 1450.974867987914,
+      "gateErrorM": 0.0036421389975558327,
+      "gateSpeedMps": 7.981244364243594,
+      "minimumMarginM": 5.630068447360537
+    },
+    {
+      "i": 7,
+      "id": "tower-G04-back",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 36.31666666666666,
+      "touchdown": {
+        "step": 4270,
+        "position": {
+          "x": 444.10593155263945,
+          "y": 8.706601363687088,
+          "z": 158.0196386856167
+        },
+        "verticalMps": -0.33333761663505324,
+        "errorM": 0.019638685616712337,
+        "normalMps": -0.33333761663505324
+      },
+      "externalKg": 1450.9511387949572,
+      "gateErrorM": 0.003667507634062872,
+      "gateSpeedMps": 7.981332759587758,
+      "minimumMarginM": 5.630068447360537
+    },
+    {
+      "i": 8,
+      "id": "tower-G05-out",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 38.416666666666664,
+      "touchdown": {
+        "step": 4522,
+        "position": {
+          "x": 356.190946650279,
+          "y": 8.706818691701647,
+          "z": 324.980341659958
+        },
+        "verticalMps": -0.33350631048224716,
+        "errorM": 0.01965834004198541,
+        "normalMps": -0.33350631048224716
+      },
+      "externalKg": 1529.1005699599132,
+      "gateErrorM": 0.0025229626310263598,
+      "gateSpeedMps": 7.980983848772212,
+      "minimumMarginM": 5.545053349721013
+    },
+    {
+      "i": 9,
+      "id": "tower-G05-back",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 38.416666666666664,
+      "touchdown": {
+        "step": 4522,
+        "position": {
+          "x": 356.190946650279,
+          "y": 8.706818016387906,
+          "z": 240.0134143250232
+        },
+        "verticalMps": -0.3335059701017125,
+        "errorM": 0.01341432502320572,
+        "normalMps": -0.3335059701017125
+      },
+      "externalKg": 1529.084121330521,
+      "gateErrorM": 0.002380308436514156,
+      "gateSpeedMps": 7.981478770420836,
+      "minimumMarginM": 5.545053349721013
+    },
+    {
+      "i": 10,
+      "id": "tower-G06-out",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 43,
+      "touchdown": {
+        "step": 5072,
+        "position": {
+          "x": 444.0745866482102,
+          "y": 8.706139179375752,
+          "z": 409.9855275880834
+        },
+        "verticalMps": -0.33303596866792384,
+        "errorM": 0.01447241191658577,
+        "normalMps": -0.33303596866792384
+      },
+      "externalKg": 1698.9700720954283,
+      "gateErrorM": 0.002487503784138312,
+      "gateSpeedMps": 7.981430016686772,
+      "minimumMarginM": 5.661413351789817
+    },
+    {
+      "i": 11,
+      "id": "tower-G06-back",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 43,
+      "touchdown": {
+        "step": 5072,
+        "position": {
+          "x": 444.0745866482102,
+          "y": 8.706152268438245,
+          "z": 321.0153046269961
+        },
+        "verticalMps": -0.3330425078216668,
+        "errorM": 0.015304626996112347,
+        "normalMps": -0.3330425078216668
+      },
+      "externalKg": 1698.9995616003846,
+      "gateErrorM": 0.0026337378399361455,
+      "gateSpeedMps": 7.981439714169483,
+      "minimumMarginM": 5.661413351789817
+    },
+    {
+      "i": 12,
+      "id": "tower-G07-out",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 52.55,
+      "touchdown": {
+        "step": 6218,
+        "position": {
+          "x": 199.98805907743323,
+          "y": 14.706484897656535,
+          "z": -50.09527220643909
+        },
+        "verticalMps": -0.33327678323946874,
+        "errorM": 0.011940922566765266,
+        "normalMps": -0.3332767832394688
+      },
+      "externalKg": 2056.3898186099,
+      "gateErrorM": 0.0023542703461458814,
+      "gateSpeedMps": 7.962720783165196,
+      "minimumMarginM": 5.492375414924616
+    },
+    {
+      "i": 13,
+      "id": "tower-G07-back",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 52.55,
+      "touchdown": {
+        "step": 6218,
+        "position": {
+          "x": 100.00989033307607,
+          "y": 0.70672333643602,
+          "z": -50.09527220643909
+        },
+        "verticalMps": -0.33345653576431616,
+        "errorM": 0.009890333076072011,
+        "normalMps": -0.3334565357643163
+      },
+      "externalKg": 2056.05858021809,
+      "gateErrorM": 0.0034967181000382652,
+      "gateSpeedMps": 7.963193366161931,
+      "minimumMarginM": 5.492375414924616
+    },
+    {
+      "i": 14,
+      "id": "tower-G08-out",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 47.59166666666667,
+      "touchdown": {
+        "step": 5623,
+        "position": {
+          "x": 150.31435824996558,
+          "y": 0.7065507545914712,
+          "z": -500.01732639843095
+        },
+        "verticalMps": -0.3332962293681814,
+        "errorM": 0.01732639843095285,
+        "normalMps": -0.3332962293681814
+      },
+      "externalKg": 1871.054028653455,
+      "gateErrorM": 0.003074519544284726,
+      "gateSpeedMps": 8.012800484389118,
+      "minimumMarginM": 6.524851191025701
+    },
+    {
+      "i": 15,
+      "id": "tower-G08-back",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 47.59166666666667,
+      "touchdown": {
+        "step": 5623,
+        "position": {
+          "x": 150.31435824996558,
+          "y": 0.7065176793960471,
+          "z": -586.9904798254228
+        },
+        "verticalMps": -0.33327895671070484,
+        "errorM": 0.009520174577232865,
+        "normalMps": -0.33327895671070484
+      },
+      "externalKg": 1871.2087066834029,
+      "gateErrorM": 0.003162513183099236,
+      "gateSpeedMps": 8.014871492746352,
+      "minimumMarginM": 6.524851191025701
+    },
+    {
+      "i": 16,
+      "id": "tower-G09-out",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 49.31666666666666,
+      "touchdown": {
+        "step": 5830,
+        "position": {
+          "x": 399.9892368157568,
+          "y": 0.7060771135147308,
+          "z": -549.6171382578931
+        },
+        "verticalMps": -0.3330049721095006,
+        "errorM": 0.010763184243216983,
+        "normalMps": -0.33300497210950064
+      },
+      "externalKg": 1934.0237213837472,
+      "gateErrorM": 0.002368448204805418,
+      "gateSpeedMps": 7.958423967497765,
+      "minimumMarginM": 7.526845873194563
+    },
+    {
+      "i": 17,
+      "id": "tower-G09-back",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 49.31666666666666,
+      "touchdown": {
+        "step": 5830,
+        "position": {
+          "x": 300.0107631842432,
+          "y": 0.7060771135147308,
+          "z": -549.6171382578931
+        },
+        "verticalMps": -0.3330049721095006,
+        "errorM": 0.010763184243216983,
+        "normalMps": -0.33300497210950064
+      },
+      "externalKg": 1934.0237213837472,
+      "gateErrorM": 0.002368448204805418,
+      "gateSpeedMps": 7.958423967497765,
+      "minimumMarginM": 7.526845873194563
+    },
+    {
+      "i": 18,
+      "id": "tower-G10-out",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 51.083333333333336,
+      "touchdown": {
+        "step": 6042,
+        "position": {
+          "x": -549.5205217067752,
+          "y": 0.7064638628679566,
+          "z": -100.01167035295705
+        },
+        "verticalMps": -0.3332487635349082,
+        "errorM": 0.01167035295705432,
+        "normalMps": -0.3332487635349082
+      },
+      "externalKg": 2007.2835157250172,
+      "gateErrorM": 0.0037129691167834267,
+      "gateSpeedMps": 7.974956860563225,
+      "minimumMarginM": 7.753912285410263
+    },
+    {
+      "i": 19,
+      "id": "tower-G10-back",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 51.083333333333336,
+      "touchdown": {
+        "step": 6042,
+        "position": {
+          "x": -549.5205217067752,
+          "y": 0.7064320485954994,
+          "z": -205.9829797259999
+        },
+        "verticalMps": -0.3332342548262715,
+        "errorM": 0.017020274000088875,
+        "normalMps": -0.3332342548262715
+      },
+      "externalKg": 2007.2075726476173,
+      "gateErrorM": 0.0037113453846373545,
+      "gateSpeedMps": 7.974112730227034,
+      "minimumMarginM": 7.753912285410263
+    },
+    {
+      "i": 20,
+      "id": "tower-G11-out",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 52.18333333333333,
+      "touchdown": {
+        "step": 6174,
+        "position": {
+          "x": -449.57597813115945,
+          "y": 0.7065604838499091,
+          "z": 499.98751821666326
+        },
+        "verticalMps": -0.3333162464260654,
+        "errorM": 0.012481783336738772,
+        "normalMps": -0.3333162464260654
+      },
+      "externalKg": 2045.0181637923238,
+      "gateErrorM": 0.0028721071314805613,
+      "gateSpeedMps": 7.977440194638348,
+      "minimumMarginM": 5.6961814563937745
+    },
+    {
+      "i": 21,
+      "id": "tower-G11-back",
+      "key": "cruise",
+      "completed": true,
+      "reason": "arrived",
+      "timeS": 52.18333333333333,
+      "touchdown": {
+        "step": 6174,
+        "position": {
+          "x": -449.57597813115945,
+          "y": 0.7065604838499091,
+          "z": 400.01248178333674
+        },
+        "verticalMps": -0.3333162464260654,
+        "errorM": 0.012481783336738772,
+        "normalMps": -0.3333162464260654
+      },
+      "externalKg": 2045.0181637923238,
+      "gateErrorM": 0.0028721071314805613,
+      "gateSpeedMps": 7.977440194638348,
+      "minimumMarginM": 5.6961814563937745
+    },
+    {
+      "i": 22,
+      "id": "tower-G01-out",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 37.983333333333334,
+      "touchdown": {
+        "step": 4457,
+        "normalMps": -0.2999927982394095,
+        "tiltDeg": 0.00016421998190217232,
+        "errorM": 2.97614458458024
+      },
+      "externalKg": 1488.6572842427922,
+      "gateErrorM": 0.05212634459321919,
+      "gateSpeedMps": 9.98397812574865,
+      "minimumMarginM": 4.697239753078451
+    },
+    {
+      "i": 23,
+      "id": "tower-G01-back",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 37.983333333333334,
+      "touchdown": {
+        "step": 4457,
+        "normalMps": -0.2999927982394095,
+        "tiltDeg": 0.00016421998190217232,
+        "errorM": 2.976144584580471
+      },
+      "externalKg": 1488.6572842427922,
+      "gateErrorM": 0.05212634459321919,
+      "gateSpeedMps": 9.98397812574865,
+      "minimumMarginM": 4.697239753078451
+    },
+    {
+      "i": 24,
+      "id": "tower-G02-out",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 27.3,
+      "touchdown": {
+        "step": 3175,
+        "normalMps": -0.2999927657104015,
+        "tiltDeg": 0.00017951593383237066,
+        "errorM": 1.918046631177333
+      },
+      "externalKg": 1082.0115969768833,
+      "gateErrorM": 0.03445578835654217,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 7.07777850724534
+    },
+    {
+      "i": 25,
+      "id": "tower-G02-back",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 27.3,
+      "touchdown": {
+        "step": 3175,
+        "normalMps": -0.2999927657104015,
+        "tiltDeg": 0.00017951593383237066,
+        "errorM": 1.918046631177333
+      },
+      "externalKg": 1082.0115969768833,
+      "gateErrorM": 0.03445578835654217,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 7.07777850724534
+    },
+    {
+      "i": 26,
+      "id": "tower-G03-out",
+      "key": "early",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 40.86666666666667,
+      "touchdown": {
+        "step": 4904,
+        "normalMps": -0.29999289748477365,
+        "tiltDeg": 0.00006554068342812965,
+        "errorM": 3.4869321843370926
+      },
+      "externalKg": 1629.6593090412625,
+      "gateErrorM": 0.055275146064289515,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 6.436707016762308
+    },
+    {
+      "i": 27,
+      "id": "tower-G03-back",
+      "key": "early",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 40.86666666666667,
+      "touchdown": {
+        "step": 4904,
+        "normalMps": -0.29999289748477365,
+        "tiltDeg": 0.00006554068342812965,
+        "errorM": 3.486932184336183
+      },
+      "externalKg": 1629.6593090412625,
+      "gateErrorM": 0.05540883030229793,
+      "gateSpeedMps": 9.96248352225848,
+      "minimumMarginM": 6.436707016762308
+    },
+    {
+      "i": 28,
+      "id": "tower-G04-out",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 25.616666666666667,
+      "touchdown": {
+        "step": 2973,
+        "normalMps": -0.2999926883118894,
+        "tiltDeg": 0.00026979922666954217,
+        "errorM": 1.9510074471007215
+      },
+      "externalKg": 1017.7953376481855,
+      "gateErrorM": 0.036568878505200075,
+      "gateSpeedMps": 9.975430323920591,
+      "minimumMarginM": 5.630068447360537
+    },
+    {
+      "i": 29,
+      "id": "tower-G04-back",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 25.616666666666667,
+      "touchdown": {
+        "step": 2973,
+        "normalMps": -0.2999926883118894,
+        "tiltDeg": 0.00026979922666954217,
+        "errorM": 1.9510074471007215
+      },
+      "externalKg": 1017.7953376481855,
+      "gateErrorM": 0.03659567370081618,
+      "gateSpeedMps": 9.971311383752663,
+      "minimumMarginM": 5.630068447360537
+    },
+    {
+      "i": 30,
+      "id": "tower-G05-out",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 27.4,
+      "touchdown": {
+        "step": 3187,
+        "normalMps": -0.2999927592343183,
+        "tiltDeg": 0.0001907739970791337,
+        "errorM": 2.094525807458581
+      },
+      "externalKg": 1085.6994329986358,
+      "gateErrorM": 0.0653678649449958,
+      "gateSpeedMps": 9.971311383749253,
+      "minimumMarginM": 5.545053349721013
+    },
+    {
+      "i": 31,
+      "id": "tower-G05-back",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 27.4,
+      "touchdown": {
+        "step": 3187,
+        "normalMps": -0.2999927592343183,
+        "tiltDeg": 0.0001907739970791337,
+        "errorM": 2.0945258074589788
+      },
+      "externalKg": 1085.6994329986358,
+      "gateErrorM": 0.06531778269567923,
+      "gateSpeedMps": 9.979790379059068,
+      "minimumMarginM": 5.545053349721013
+    },
+    {
+      "i": 32,
+      "id": "tower-G06-out",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 31.025,
+      "touchdown": {
+        "step": 3622,
+        "normalMps": -0.2999928643612365,
+        "tiltDeg": 0.0000787742109734856,
+        "errorM": 2.4092223010920293
+      },
+      "externalKg": 1223.7116251998236,
+      "gateErrorM": 0.06255497203212457,
+      "gateSpeedMps": 9.978536599630843,
+      "minimumMarginM": 5.661413351789817
+    },
+    {
+      "i": 33,
+      "id": "tower-G06-back",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 31.025,
+      "touchdown": {
+        "step": 3622,
+        "normalMps": -0.2999928643612365,
+        "tiltDeg": 0.0000787742109734856,
+        "errorM": 2.4092223010920293
+      },
+      "externalKg": 1223.7116251998236,
+      "gateErrorM": 0.0625489167040314,
+      "gateSpeedMps": 9.979790379059068,
+      "minimumMarginM": 5.661413351789817
+    },
+    {
+      "i": 34,
+      "id": "tower-G07-out",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 38.625,
+      "touchdown": {
+        "step": 4534,
+        "normalMps": -0.29999277761749266,
+        "tiltDeg": 0.00018389063490630334,
+        "errorM": 2.76257546770438
+      },
+      "externalKg": 1513.3146270270154,
+      "gateErrorM": 0.06804289621726411,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 5.492375414924616
+    },
+    {
+      "i": 35,
+      "id": "tower-G07-back",
+      "key": "early",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 36.975,
+      "touchdown": {
+        "step": 4437,
+        "normalMps": -0.29999270117615373,
+        "tiltDeg": 0.00028243136766843534,
+        "errorM": 3.2368700792865326
+      },
+      "externalKg": 1481.398066647609,
+      "gateErrorM": 0.04115610019903215,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 5.492375414924616
+    },
+    {
+      "i": 36,
+      "id": "tower-G08-out",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 34.74166666666667,
+      "touchdown": {
+        "step": 4068,
+        "normalMps": -0.29999276797605245,
+        "tiltDeg": 0.00019581406065982647,
+        "errorM": 2.7996304987363487
+      },
+      "externalKg": 1365.1653538428636,
+      "gateErrorM": 0.06567906784942323,
+      "gateSpeedMps": 9.96248352225848,
+      "minimumMarginM": 6.524851191025701
+    },
+    {
+      "i": 37,
+      "id": "tower-G08-back",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 34.74166666666667,
+      "touchdown": {
+        "step": 4068,
+        "normalMps": -0.29999276797605245,
+        "tiltDeg": 0.00019581406065982647,
+        "errorM": 2.7996304987378835
+      },
+      "externalKg": 1365.1653538428636,
+      "gateErrorM": 0.06554538361143614,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 6.524851191025701
+    },
+    {
+      "i": 38,
+      "id": "tower-G09-out",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 35.68333333333333,
+      "touchdown": {
+        "step": 4181,
+        "normalMps": -0.29999280778371906,
+        "tiltDeg": 0.00014791243417363827,
+        "errorM": 2.7487277547628537
+      },
+      "externalKg": 1401.1110905450998,
+      "gateErrorM": 0.04099459102852876,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 7.526845873194563
+    },
+    {
+      "i": 39,
+      "id": "tower-G09-back",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 35.68333333333333,
+      "touchdown": {
+        "step": 4181,
+        "normalMps": -0.29999280778371906,
+        "tiltDeg": 0.00014791243417363827,
+        "errorM": 2.7487277547628537
+      },
+      "externalKg": 1401.1110905450998,
+      "gateErrorM": 0.04099459102852876,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 7.526845873194563
+    },
+    {
+      "i": 40,
+      "id": "tower-G10-out",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 38.2,
+      "touchdown": {
+        "step": 4483,
+        "normalMps": -0.2999927227491329,
+        "tiltDeg": 0.0002514446734853059,
+        "errorM": 2.931446534799818
+      },
+      "externalKg": 1496.951504635535,
+      "gateErrorM": 0.03294709596742251,
+      "gateSpeedMps": 9.9863120327052,
+      "minimumMarginM": 7.753912285410263
+    },
+    {
+      "i": 41,
+      "id": "tower-G10-back",
+      "key": "early",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 38.2,
+      "touchdown": {
+        "step": 4483,
+        "normalMps": -0.2999927227491329,
+        "tiltDeg": 0.0002514446734853059,
+        "errorM": 2.931446534799818
+      },
+      "externalKg": 1496.951504635535,
+      "gateErrorM": 0.032950758722755324,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 7.753912285410263
+    },
+    {
+      "i": 42,
+      "id": "tower-G11-out",
+      "key": "early",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 37.625,
+      "touchdown": {
+        "step": 4515,
+        "normalMps": -0.2999928764355878,
+        "tiltDeg": 0.00007819373462507067,
+        "errorM": 3.023579741818253
+      },
+      "externalKg": 1506.3725126512531,
+      "gateErrorM": 0.04017991166512758,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 5.6961814563937745
+    },
+    {
+      "i": 43,
+      "id": "tower-G11-back",
+      "key": "early",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 37.625,
+      "touchdown": {
+        "step": 4515,
+        "normalMps": -0.2999928764355878,
+        "tiltDeg": 0.00007819373462507067,
+        "errorM": 3.023579741818253
+      },
+      "externalKg": 1506.3725126512531,
+      "gateErrorM": 0.04017991166512758,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 5.6961814563937745
+    },
+    {
+      "i": 44,
+      "id": "tower-G01-out",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.49166666666667,
+      "touchdown": {
+        "step": 4638,
+        "normalMps": -0.29999492645414066,
+        "tiltDeg": 0.00008772290514957148,
+        "errorM": 0.6732994444402607
+      },
+      "externalKg": 1546.9153712351958,
+      "gateErrorM": 0.05212634459321919,
+      "gateSpeedMps": 9.98397812574865,
+      "minimumMarginM": 4.697239753078451
+    },
+    {
+      "i": 45,
+      "id": "tower-G01-back",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.49166666666667,
+      "touchdown": {
+        "step": 4638,
+        "normalMps": -0.29999492645414066,
+        "tiltDeg": 0.00008772290514957148,
+        "errorM": 0.6732994444405909
+      },
+      "externalKg": 1546.9153712351958,
+      "gateErrorM": 0.05212634459321919,
+      "gateSpeedMps": 9.98397812574865,
+      "minimumMarginM": 4.697239753078451
+    },
+    {
+      "i": 46,
+      "id": "tower-G02-out",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.808333333333334,
+      "touchdown": {
+        "step": 3356,
+        "normalMps": -0.29999491311291876,
+        "tiltDeg": 0.00009614340443519279,
+        "errorM": 0.5466685252796992
+      },
+      "externalKg": 1140.2693489745316,
+      "gateErrorM": 0.03445578835654217,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 7.07777850724534
+    },
+    {
+      "i": 47,
+      "id": "tower-G02-back",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.808333333333334,
+      "touchdown": {
+        "step": 3356,
+        "normalMps": -0.29999491311291876,
+        "tiltDeg": 0.00009614340443519279,
+        "errorM": 0.5466685252796992
+      },
+      "externalKg": 1140.2693489745316,
+      "gateErrorM": 0.03445578835654217,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 7.07777850724534
+    },
+    {
+      "i": 48,
+      "id": "tower-G03-out",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 43.21666666666667,
+      "touchdown": {
+        "step": 5085,
+        "normalMps": -0.2999950165812183,
+        "tiltDeg": 0.00003542903461874375,
+        "errorM": 0.7479606766326015
+      },
+      "externalKg": 1688.5996503069882,
+      "gateErrorM": 0.055275146064289515,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 6.436707016762308
+    },
+    {
+      "i": 49,
+      "id": "tower-G03-back",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 43.21666666666667,
+      "touchdown": {
+        "step": 5085,
+        "normalMps": -0.2999950165812183,
+        "tiltDeg": 0.00003542903461874375,
+        "errorM": 0.7479606766332267
+      },
+      "externalKg": 1688.5996503069882,
+      "gateErrorM": 0.05540883030229793,
+      "gateSpeedMps": 9.96248352225848,
+      "minimumMarginM": 6.436707016762308
+    },
+    {
+      "i": 50,
+      "id": "tower-G04-out",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 27.125,
+      "touchdown": {
+        "step": 3154,
+        "normalMps": -0.29999483524669923,
+        "tiltDeg": 0.00014317201107436647,
+        "errorM": 0.5692326263196037
+      },
+      "externalKg": 1076.0530378655988,
+      "gateErrorM": 0.036568878505200075,
+      "gateSpeedMps": 9.975430323920591,
+      "minimumMarginM": 5.630068447360537
+    },
+    {
+      "i": 51,
+      "id": "tower-G04-back",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 27.125,
+      "touchdown": {
+        "step": 3154,
+        "normalMps": -0.29999483524669923,
+        "tiltDeg": 0.00014317201107436647,
+        "errorM": 0.5692326263196037
+      },
+      "externalKg": 1076.0530378655988,
+      "gateErrorM": 0.03659567370081618,
+      "gateSpeedMps": 9.971311383752663,
+      "minimumMarginM": 5.630068447360537
+    },
+    {
+      "i": 52,
+      "id": "tower-G05-out",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.90833333333333,
+      "touchdown": {
+        "step": 3368,
+        "normalMps": -0.29999490359217645,
+        "tiltDeg": 0.00010198218097361996,
+        "errorM": 0.583367590061755
+      },
+      "externalKg": 1143.9572006577453,
+      "gateErrorM": 0.0653678649449958,
+      "gateSpeedMps": 9.971311383749253,
+      "minimumMarginM": 5.545053349721013
+    },
+    {
+      "i": 53,
+      "id": "tower-G05-back",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.90833333333333,
+      "touchdown": {
+        "step": 3368,
+        "normalMps": -0.29999490359217645,
+        "tiltDeg": 0.00010198218097361996,
+        "errorM": 0.5833675900614139
+      },
+      "externalKg": 1143.9572006577453,
+      "gateErrorM": 0.06531778269567923,
+      "gateSpeedMps": 9.979790379059068,
+      "minimumMarginM": 5.545053349721013
+    },
+    {
+      "i": 54,
+      "id": "tower-G06-out",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 32.53333333333333,
+      "touchdown": {
+        "step": 3803,
+        "normalMps": -0.2999950029708765,
+        "tiltDeg": 0.00004264597226455589,
+        "errorM": 0.6169194226317245
+      },
+      "externalKg": 1281.9695111154153,
+      "gateErrorM": 0.06255497203212457,
+      "gateSpeedMps": 9.978536599630843,
+      "minimumMarginM": 5.661413351789817
+    },
+    {
+      "i": 55,
+      "id": "tower-G06-back",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 32.53333333333333,
+      "touchdown": {
+        "step": 3803,
+        "normalMps": -0.2999950029708765,
+        "tiltDeg": 0.00004264597226455589,
+        "errorM": 0.6169194226317245
+      },
+      "externalKg": 1281.9695111154153,
+      "gateErrorM": 0.0625489167040314,
+      "gateSpeedMps": 9.979790379059068,
+      "minimumMarginM": 5.661413351789817
+    },
+    {
+      "i": 56,
+      "id": "tower-G07-out",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.13333333333333,
+      "touchdown": {
+        "step": 4715,
+        "normalMps": -0.2999949097015582,
+        "tiltDeg": 0.00009810598510286657,
+        "errorM": 0.6477393883559159
+      },
+      "externalKg": 1571.572646535553,
+      "gateErrorM": 0.06804289621726411,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 5.492375414924616
+    },
+    {
+      "i": 57,
+      "id": "tower-G07-back",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.325,
+      "touchdown": {
+        "step": 4618,
+        "normalMps": -0.299994824680256,
+        "tiltDeg": 0.00014888010740911792,
+        "errorM": 0.704498736628338
+      },
+      "externalKg": 1540.338358744205,
+      "gateErrorM": 0.04115610019903215,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 5.492375414924616
+    },
+    {
+      "i": 58,
+      "id": "tower-G08-out",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 36.25,
+      "touchdown": {
+        "step": 4249,
+        "normalMps": -0.2999948995512182,
+        "tiltDeg": 0.00010432121799891318,
+        "errorM": 0.6657018583589434
+      },
+      "externalKg": 1423.4233551875136,
+      "gateErrorM": 0.06567906784942323,
+      "gateSpeedMps": 9.96248352225848,
+      "minimumMarginM": 6.524851191025701
+    },
+    {
+      "i": 59,
+      "id": "tower-G08-back",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 36.25,
+      "touchdown": {
+        "step": 4249,
+        "normalMps": -0.2999948995512182,
+        "tiltDeg": 0.00010432121799891318,
+        "errorM": 0.665701858356897
+      },
+      "externalKg": 1423.4233551875136,
+      "gateErrorM": 0.06554538361143614,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 6.524851191025701
+    },
+    {
+      "i": 60,
+      "id": "tower-G09-out",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 37.19166666666666,
+      "touchdown": {
+        "step": 4362,
+        "normalMps": -0.2999949401161417,
+        "tiltDeg": 0.00007923093038049966,
+        "errorM": 0.6460832769071203
+      },
+      "externalKg": 1459.369105683394,
+      "gateErrorM": 0.04099459102852876,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 7.526845873194563
+    },
+    {
+      "i": 61,
+      "id": "tower-G09-back",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 37.19166666666666,
+      "touchdown": {
+        "step": 4362,
+        "normalMps": -0.2999949401161417,
+        "tiltDeg": 0.00007923093038049966,
+        "errorM": 0.6460832769071203
+      },
+      "externalKg": 1459.369105683394,
+      "gateErrorM": 0.04099459102852876,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 7.526845873194563
+    },
+    {
+      "i": 62,
+      "id": "tower-G10-out",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.708333333333336,
+      "touchdown": {
+        "step": 4664,
+        "normalMps": -0.299994851662583,
+        "tiltDeg": 0.00013312025988690553,
+        "errorM": 0.6616574517698552
+      },
+      "externalKg": 1555.2095824655912,
+      "gateErrorM": 0.03294709596742251,
+      "gateSpeedMps": 9.9863120327052,
+      "minimumMarginM": 7.753912285410263
+    },
+    {
+      "i": 63,
+      "id": "tower-G10-back",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.708333333333336,
+      "touchdown": {
+        "step": 4664,
+        "normalMps": -0.299994851662583,
+        "tiltDeg": 0.00013312025988690553,
+        "errorM": 0.6616574517702247
+      },
+      "externalKg": 1555.2095824655912,
+      "gateErrorM": 0.032950758722755324,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 7.753912285410263
+    },
+    {
+      "i": 64,
+      "id": "tower-G11-out",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.975,
+      "touchdown": {
+        "step": 4696,
+        "normalMps": -0.29999500375657084,
+        "tiltDeg": 0.000042233758266529475,
+        "errorM": 0.6789791386477191
+      },
+      "externalKg": 1565.312737631447,
+      "gateErrorM": 0.04017991166512758,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 5.6961814563937745
+    },
+    {
+      "i": 65,
+      "id": "tower-G11-back",
+      "key": "steady",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.975,
+      "touchdown": {
+        "step": 4696,
+        "normalMps": -0.29999500375657084,
+        "tiltDeg": 0.000042233758266529475,
+        "errorM": 0.6789791386477191
+      },
+      "externalKg": 1565.312737631447,
+      "gateErrorM": 0.04017991166512758,
+      "gateSpeedMps": 9.983978125746944,
+      "minimumMarginM": 5.6961814563937745
+    },
+    {
+      "i": 66,
+      "id": "tower-G01-out",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.69166666666666,
+      "touchdown": {
+        "step": 4786,
+        "normalMps": -0.7817144786883061,
+        "tiltDeg": 0.0014138197707867194,
+        "errorM": 1.1856786720670525
+      },
+      "externalKg": 1598.5476621464645,
+      "gateErrorM": 0.5179393236296121,
+      "gateSpeedMps": 9.979519903016012,
+      "minimumMarginM": 4.103369019826106
+    },
+    {
+      "i": 67,
+      "id": "tower-G01-back",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.69166666666666,
+      "touchdown": {
+        "step": 4786,
+        "normalMps": -0.7817144786883063,
+        "tiltDeg": 0.0014138197707867194,
+        "errorM": 1.1856786720671342
+      },
+      "externalKg": 1598.5476621464645,
+      "gateErrorM": 0.5179393236296121,
+      "gateSpeedMps": 9.979519903016012,
+      "minimumMarginM": 4.103369019826106
+    },
+    {
+      "i": 68,
+      "id": "tower-G02-out",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.208333333333332,
+      "touchdown": {
+        "step": 3288,
+        "normalMps": -0.7816380727780707,
+        "tiltDeg": 0.001336874587760495,
+        "errorM": 0.874453430975757
+      },
+      "externalKg": 1121.4328175956682,
+      "gateErrorM": 0.33877246218913104,
+      "gateSpeedMps": 9.980538993884238,
+      "minimumMarginM": 6.631190647754635
+    },
+    {
+      "i": 69,
+      "id": "tower-G02-back",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.208333333333332,
+      "touchdown": {
+        "step": 3288,
+        "normalMps": -0.7816380727780705,
+        "tiltDeg": 0.001336874587760495,
+        "errorM": 0.8744534309758081
+      },
+      "externalKg": 1121.4328175956682,
+      "gateErrorM": 0.33877246218915935,
+      "gateSpeedMps": 9.980538993884238,
+      "minimumMarginM": 6.6311906477546065
+    },
+    {
+      "i": 70,
+      "id": "tower-G03-out",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 45.25,
+      "touchdown": {
+        "step": 5333,
+        "normalMps": -0.7822838696315612,
+        "tiltDeg": 0.0016912684873201663,
+        "errorM": 1.2742517329092997
+      },
+      "externalKg": 1772.5908971514966,
+      "gateErrorM": 0.5904732871321055,
+      "gateSpeedMps": 9.978862248090081,
+      "minimumMarginM": 5.771438981036478
+    },
+    {
+      "i": 71,
+      "id": "tower-G03-back",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 45.25,
+      "touchdown": {
+        "step": 5333,
+        "normalMps": -0.7822838696315612,
+        "tiltDeg": 0.0016912684873201663,
+        "errorM": 1.2742517329087386
+      },
+      "externalKg": 1772.5908971514966,
+      "gateErrorM": 0.5438875773945081,
+      "gateSpeedMps": 9.959189896885619,
+      "minimumMarginM": 5.815294226827912
+    },
+    {
+      "i": 72,
+      "id": "tower-G04-out",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 26.53333333333333,
+      "touchdown": {
+        "step": 3087,
+        "normalMps": -0.7807068766416166,
+        "tiltDeg": 0.0024924571599373117,
+        "errorM": 0.7979496142969615
+      },
+      "externalKg": 1057.1901220396153,
+      "gateErrorM": 0.31767263396470363,
+      "gateSpeedMps": 9.972288663598192,
+      "minimumMarginM": 5.233298274460702
+    },
+    {
+      "i": 73,
+      "id": "tower-G04-back",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 26.53333333333333,
+      "touchdown": {
+        "step": 3087,
+        "normalMps": -0.7807068766416166,
+        "tiltDeg": 0.0024924571599373117,
+        "errorM": 0.7979496142969615
+      },
+      "externalKg": 1057.1901220396155,
+      "gateErrorM": 0.3119893668814243,
+      "gateSpeedMps": 9.968034140665623,
+      "minimumMarginM": 5.241898782902859
+    },
+    {
+      "i": 74,
+      "id": "tower-G05-out",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.566666666666666,
+      "touchdown": {
+        "step": 3331,
+        "normalMps": -0.7833052665596468,
+        "tiltDeg": 0.001366076786902143,
+        "errorM": 0.8459322370258885
+      },
+      "externalKg": 1134.9098292430174,
+      "gateErrorM": 0.3334105792534469,
+      "gateSpeedMps": 9.967955085601261,
+      "minimumMarginM": 5.128279151971765
+    },
+    {
+      "i": 75,
+      "id": "tower-G05-back",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.566666666666666,
+      "touchdown": {
+        "step": 3331,
+        "normalMps": -0.783305266559647,
+        "tiltDeg": 0.001366076786902143,
+        "errorM": 0.8459322370261849
+      },
+      "externalKg": 1134.9098292430174,
+      "gateErrorM": 0.34919713366800637,
+      "gateSpeedMps": 9.97569910978882,
+      "minimumMarginM": 5.110927419361087
+    },
+    {
+      "i": 76,
+      "id": "tower-G06-out",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 32.733333333333334,
+      "touchdown": {
+        "step": 3831,
+        "normalMps": -0.7802002262273797,
+        "tiltDeg": 0.001430960544213775,
+        "errorM": 0.9505016647071771
+      },
+      "externalKg": 1294.2449253056245,
+      "gateErrorM": 0.40261341487920704,
+      "gateSpeedMps": 9.974041718878652,
+      "minimumMarginM": 5.189232420788769
+    },
+    {
+      "i": 77,
+      "id": "tower-G06-back",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 32.733333333333334,
+      "touchdown": {
+        "step": 3831,
+        "normalMps": -0.7802002262273795,
+        "tiltDeg": 0.001430960544213775,
+        "errorM": 0.9505016647071771
+      },
+      "externalKg": 1294.2449253056243,
+      "gateErrorM": 0.40630443041888287,
+      "gateSpeedMps": 9.975454393168093,
+      "minimumMarginM": 5.185561961183523
+    },
+    {
+      "i": 78,
+      "id": "tower-G07-out",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.96666666666667,
+      "touchdown": {
+        "step": 4819,
+        "normalMps": -0.7854753334718445,
+        "tiltDeg": 0.0015466643938033867,
+        "errorM": 1.1919086670160788
+      },
+      "externalKg": 1609.4396187691116,
+      "gateErrorM": 0.5539145739458149,
+      "gateSpeedMps": 9.980755163866206,
+      "minimumMarginM": 4.8411912657721805
+    },
+    {
+      "i": 79,
+      "id": "tower-G07-back",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.958333333333336,
+      "touchdown": {
+        "step": 4818,
+        "normalMps": -0.7931952246028607,
+        "tiltDeg": 0.0015500306987179602,
+        "errorM": 1.1907851679970953
+      },
+      "externalKg": 1608.3132164130036,
+      "gateErrorM": 0.4763630926483199,
+      "gateSpeedMps": 9.979053057920737,
+      "minimumMarginM": 4.9237242282188225
+    },
+    {
+      "i": 80,
+      "id": "tower-G08-out",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 37.1,
+      "touchdown": {
+        "step": 4355,
+        "normalMps": -0.7825132488064185,
+        "tiltDeg": 0.00161004461269348,
+        "errorM": 1.0614941586478952
+      },
+      "externalKg": 1461.0861298481823,
+      "gateErrorM": 0.4331051052578852,
+      "gateSpeedMps": 9.959256652755357,
+      "minimumMarginM": 6.021704255101324
+    },
+    {
+      "i": 81,
+      "id": "tower-G08-back",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 37.1,
+      "touchdown": {
+        "step": 4355,
+        "normalMps": -0.7825132488064187,
+        "tiltDeg": 0.00161004461269348,
+        "errorM": 1.0614941586484474
+      },
+      "externalKg": 1461.086129848182,
+      "gateErrorM": 0.47870822549372494,
+      "gateSpeedMps": 9.978922889126807,
+      "minimumMarginM": 5.974820443002213
+    },
+    {
+      "i": 82,
+      "id": "tower-G09-out",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 38.00833333333333,
+      "touchdown": {
+        "step": 4464,
+        "normalMps": -0.781271328315805,
+        "tiltDeg": 0.002228853409654561,
+        "errorM": 1.1162466326588225
+      },
+      "externalKg": 1495.9913693851183,
+      "gateErrorM": 0.4739776539891449,
+      "gateSpeedMps": 9.979146662531093,
+      "minimumMarginM": 6.955511511489678
+    },
+    {
+      "i": 83,
+      "id": "tower-G09-back",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 38.00833333333333,
+      "touchdown": {
+        "step": 4464,
+        "normalMps": -0.7812713283158059,
+        "tiltDeg": 0.002228853409654561,
+        "errorM": 1.1162466326588225
+      },
+      "externalKg": 1495.9913693851183,
+      "gateErrorM": 0.4739776539891449,
+      "gateSpeedMps": 9.979146662531093,
+      "minimumMarginM": 6.955511511489678
+    },
+    {
+      "i": 84,
+      "id": "tower-G10-out",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.84166666666667,
+      "touchdown": {
+        "step": 4804,
+        "normalMps": -0.7822185116575512,
+        "tiltDeg": 0.0014833726821446916,
+        "errorM": 1.190426160420512
+      },
+      "externalKg": 1604.3456941667498,
+      "gateErrorM": 0.5314018401151487,
+      "gateSpeedMps": 9.98248917116257,
+      "minimumMarginM": 7.146326345723776
+    },
+    {
+      "i": 85,
+      "id": "tower-G10-back",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.84166666666667,
+      "touchdown": {
+        "step": 4804,
+        "normalMps": -0.7822185116575512,
+        "tiltDeg": 0.0014833726821446916,
+        "errorM": 1.1904261604206199
+      },
+      "externalKg": 1604.3456941667496,
+      "gateErrorM": 0.5095306430937131,
+      "gateSpeedMps": 9.979187757232921,
+      "minimumMarginM": 7.169444964140337
+    },
+    {
+      "i": 86,
+      "id": "tower-G11-out",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.25833333333333,
+      "touchdown": {
+        "step": 4854,
+        "normalMps": -0.7805641474272386,
+        "tiltDeg": 0.0016939843810431412,
+        "errorM": 1.1983774657968351
+      },
+      "externalKg": 1620.2035890421796,
+      "gateErrorM": 0.5243202886915744,
+      "gateSpeedMps": 9.979978539859076,
+      "minimumMarginM": 5.098793994018409
+    },
+    {
+      "i": 87,
+      "id": "tower-G11-back",
+      "key": "breeze",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.25833333333333,
+      "touchdown": {
+        "step": 4854,
+        "normalMps": -0.7805641474272387,
+        "tiltDeg": 0.0016939843810431412,
+        "errorM": 1.1983774657968351
+      },
+      "externalKg": 1620.2035890421796,
+      "gateErrorM": 0.5243202886915744,
+      "gateSpeedMps": 9.979978539859076,
+      "minimumMarginM": 5.098793994018409
+    },
+    {
+      "i": 88,
+      "id": "tower-G01-out",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 39.916666666666664,
+      "touchdown": {
+        "step": 4790,
+        "normalMps": -0.7751028676601112,
+        "tiltDeg": 0.004090078285600991,
+        "errorM": 4.158586895092236
+      },
+      "externalKg": 1615.0609937130862,
+      "gateErrorM": 1.926655257804044,
+      "gateSpeedMps": 9.970090707660404,
+      "minimumMarginM": 2.546579996259924
+    },
+    {
+      "i": 89,
+      "id": "tower-G01-back",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 39.916666666666664,
+      "touchdown": {
+        "step": 4790,
+        "normalMps": -0.7751028676601112,
+        "tiltDeg": 0.004090078285600991,
+        "errorM": 4.158586895092257
+      },
+      "externalKg": 1615.060993713086,
+      "gateErrorM": 1.926655257804044,
+      "gateSpeedMps": 9.970090707660404,
+      "minimumMarginM": 2.5465799962598954
+    },
+    {
+      "i": 90,
+      "id": "tower-G02-out",
+      "key": "gust",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 28.241666666666667,
+      "touchdown": {
+        "step": 3292,
+        "normalMps": -0.7747784010404044,
+        "tiltDeg": 0.003584613061104135,
+        "errorM": 2.896300860674036
+      },
+      "externalKg": 1133.9214990242256,
+      "gateErrorM": 1.2286014054806407,
+      "gateSpeedMps": 9.974371225298455,
+      "minimumMarginM": 5.476709998039694
+    },
+    {
+      "i": 91,
+      "id": "tower-G02-back",
+      "key": "gust",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 28.241666666666667,
+      "touchdown": {
+        "step": 3292,
+        "normalMps": -0.7747784010404031,
+        "tiltDeg": 0.003584613061104135,
+        "errorM": 2.896300860674036
+      },
+      "externalKg": 1133.9214990242256,
+      "gateErrorM": 1.2286014054806407,
+      "gateSpeedMps": 9.974371225298455,
+      "minimumMarginM": 5.476709998039694
+    },
+    {
+      "i": 92,
+      "id": "tower-G03-out",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 44.49166666666667,
+      "touchdown": {
+        "step": 5339,
+        "normalMps": -0.7746722599831696,
+        "tiltDeg": 0.005669026218341139,
+        "errorM": 4.599562686279466
+      },
+      "externalKg": 1791.4210142640225,
+      "gateErrorM": 2.1902996519527824,
+      "gateSpeedMps": 9.966848811168347,
+      "minimumMarginM": 3.9924678747683755
+    },
+    {
+      "i": 93,
+      "id": "tower-G03-back",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 44.49166666666667,
+      "touchdown": {
+        "step": 5339,
+        "normalMps": -0.7746722599831696,
+        "tiltDeg": 0.005669026218341139,
+        "errorM": 4.59956268627939
+      },
+      "externalKg": 1791.4210142640225,
+      "gateErrorM": 2.034989315146083,
+      "gateSpeedMps": 9.953559469636275,
+      "minimumMarginM": 4.1233300650205775
+    },
+    {
+      "i": 94,
+      "id": "tower-G04-out",
+      "key": "gust",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 26.566666666666666,
+      "touchdown": {
+        "step": 3091,
+        "normalMps": -0.7720420783267653,
+        "tiltDeg": 0.01123990117942154,
+        "errorM": 2.7099154077384022
+      },
+      "externalKg": 1068.953777368346,
+      "gateErrorM": 1.1767866513492655,
+      "gateSpeedMps": 9.967509565084356,
+      "minimumMarginM": 4.193415705388412
+    },
+    {
+      "i": 95,
+      "id": "tower-G04-back",
+      "key": "gust",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 26.566666666666666,
+      "touchdown": {
+        "step": 3091,
+        "normalMps": -0.7720420783267655,
+        "tiltDeg": 0.01123990117942154,
+        "errorM": 2.7099154077384022
+      },
+      "externalKg": 1068.9537773683462,
+      "gateErrorM": 1.1626255655533877,
+      "gateSpeedMps": 9.962651676421501,
+      "minimumMarginM": 4.226247907640066
+    },
+    {
+      "i": 96,
+      "id": "tower-G05-out",
+      "key": "gust",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 28.583333333333332,
+      "touchdown": {
+        "step": 3333,
+        "normalMps": -0.7787311178851019,
+        "tiltDeg": 0.003814180995354796,
+        "errorM": 2.8970959005534787
+      },
+      "externalKg": 1146.7225401252865,
+      "gateErrorM": 1.2137110260276718,
+      "gateSpeedMps": 9.962157873185333,
+      "minimumMarginM": 4.020266106081704
+    },
+    {
+      "i": 97,
+      "id": "tower-G05-back",
+      "key": "gust",
+      "completed": true,
+      "reason": "landed",
+      "precise": false,
+      "timeS": 28.583333333333332,
+      "touchdown": {
+        "step": 3333,
+        "normalMps": -0.7787311178851013,
+        "tiltDeg": 0.003814180995354796,
+        "errorM": 2.8970959005534263
+      },
+      "externalKg": 1146.7225401252863,
+      "gateErrorM": 1.2599020475162679,
+      "gateSpeedMps": 9.96728357487882,
+      "minimumMarginM": 3.9667587287126596
+    },
+    {
+      "i": 98,
+      "id": "tower-G06-out",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 31.958333333333332,
+      "touchdown": {
+        "step": 3835,
+        "normalMps": -0.785811357638302,
+        "tiltDeg": 0.004208738133327702,
+        "errorM": 3.329363752091631
+      },
+      "externalKg": 1307.5203473587842,
+      "gateErrorM": 1.5043218698711611,
+      "gateSpeedMps": 9.964554242399117,
+      "minimumMarginM": 3.958150493960388
+    },
+    {
+      "i": 99,
+      "id": "tower-G06-back",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 31.958333333333332,
+      "touchdown": {
+        "step": 3835,
+        "normalMps": -0.7858113576383017,
+        "tiltDeg": 0.004208738133327702,
+        "errorM": 3.3293637520916874
+      },
+      "externalKg": 1307.5203473587842,
+      "gateErrorM": 1.5165519330578143,
+      "gateSpeedMps": 9.96651890134217,
+      "minimumMarginM": 3.9458286495591457
+    },
+    {
+      "i": 100,
+      "id": "tower-G07-out",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 40.2,
+      "touchdown": {
+        "step": 4824,
+        "normalMps": -0.7800237369328934,
+        "tiltDeg": 0.00476788094600183,
+        "errorM": 4.17849027563316
+      },
+      "externalKg": 1626.6942647630547,
+      "gateErrorM": 2.0416777388016527,
+      "gateSpeedMps": 9.975385669597472,
+      "minimumMarginM": 3.104133088110266
+    },
+    {
+      "i": 101,
+      "id": "tower-G07-back",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 40.19166666666666,
+      "touchdown": {
+        "step": 4823,
+        "normalMps": -0.7792312523897531,
+        "tiltDeg": 0.004743177740258329,
+        "errorM": 4.176901557494712
+      },
+      "externalKg": 1624.9372293484537,
+      "gateErrorM": 1.7460970369465998,
+      "gateSpeedMps": 9.967672370664786,
+      "minimumMarginM": 3.434978361742238
+    },
+    {
+      "i": 102,
+      "id": "tower-G08-out",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 36.34166666666667,
+      "touchdown": {
+        "step": 4361,
+        "normalMps": -0.7755652637322177,
+        "tiltDeg": 0.005158218952897745,
+        "errorM": 3.76093151309819
+      },
+      "externalKg": 1476.690949511751,
+      "gateErrorM": 1.6174293006697102,
+      "gateSpeedMps": 9.953885810373322,
+      "minimumMarginM": 4.660820086015943
+    },
+    {
+      "i": 103,
+      "id": "tower-G08-back",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 36.34166666666667,
+      "touchdown": {
+        "step": 4361,
+        "normalMps": -0.7755652637322178,
+        "tiltDeg": 0.005158218952897745,
+        "errorM": 3.760931513098388
+      },
+      "externalKg": 1476.6909495117511,
+      "gateErrorM": 1.7661490417172814,
+      "gateSpeedMps": 9.967091857247397,
+      "minimumMarginM": 4.510781596909109
+    },
+    {
+      "i": 104,
+      "id": "tower-G09-out",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 37.233333333333334,
+      "touchdown": {
+        "step": 4468,
+        "normalMps": -0.7739362567210167,
+        "tiltDeg": 0.009366504415821274,
+        "errorM": 3.8837456645679356
+      },
+      "externalKg": 1511.4434497448594,
+      "gateErrorM": 1.7355895544368984,
+      "gateSpeedMps": 9.96807396694976,
+      "minimumMarginM": 5.463757033810995
+    },
+    {
+      "i": 105,
+      "id": "tower-G09-back",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 37.233333333333334,
+      "touchdown": {
+        "step": 4468,
+        "normalMps": -0.7739362567210165,
+        "tiltDeg": 0.009366504415821274,
+        "errorM": 3.8837456645679302
+      },
+      "externalKg": 1511.4434497448594,
+      "gateErrorM": 1.7355895544368984,
+      "gateSpeedMps": 9.96807396694976,
+      "minimumMarginM": 5.463757033810995
+    },
+    {
+      "i": 106,
+      "id": "tower-G10-out",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 40.083333333333336,
+      "touchdown": {
+        "step": 4810,
+        "normalMps": -0.7742799024521524,
+        "tiltDeg": 0.004460329582250173,
+        "errorM": 4.17436113969061
+      },
+      "externalKg": 1621.5641127704857,
+      "gateErrorM": 1.9716000985918813,
+      "gateSpeedMps": 9.975183993568635,
+      "minimumMarginM": 5.55638782388952
+    },
+    {
+      "i": 107,
+      "id": "tower-G10-back",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 40.083333333333336,
+      "touchdown": {
+        "step": 4810,
+        "normalMps": -0.7742799024521524,
+        "tiltDeg": 0.004460329582250173,
+        "errorM": 4.174361139690607
+      },
+      "externalKg": 1621.5641127704857,
+      "gateErrorM": 1.900865492630308,
+      "gateSpeedMps": 9.968610540067857,
+      "minimumMarginM": 5.638168270121821
+    },
+    {
+      "i": 108,
+      "id": "tower-G11-out",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 40.5,
+      "touchdown": {
+        "step": 4860,
+        "normalMps": -0.7708349053520865,
+        "tiltDeg": 0.005689067505203542,
+        "errorM": 4.204243971678084
+      },
+      "externalKg": 1637.546172864285,
+      "gateErrorM": 1.9570586507498597,
+      "gateSpeedMps": 9.972238840925911,
+      "minimumMarginM": 3.5262876564967067
+    },
+    {
+      "i": 109,
+      "id": "tower-G11-back",
+      "key": "gust",
+      "completed": false,
+      "reason": "pad",
+      "precise": false,
+      "timeS": 40.5,
+      "touchdown": {
+        "step": 4860,
+        "normalMps": -0.7708349053520868,
+        "tiltDeg": 0.005689067505203542,
+        "errorM": 4.204243971678141
+      },
+      "externalKg": 1637.5461728642847,
+      "gateErrorM": 1.9570586507498597,
+      "gateSpeedMps": 9.972238840925911,
+      "minimumMarginM": 3.5262876564967067
+    },
+    {
+      "i": 110,
+      "id": "tower-G01-out",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.725,
+      "touchdown": {
+        "step": 4790,
+        "normalMps": -0.7891111337920572,
+        "tiltDeg": 0.0017079071202454677,
+        "errorM": 0.39350917374335426
+      },
+      "externalKg": 1633.4325202862265,
+      "gateErrorM": 0.3151634959303388,
+      "gateSpeedMps": 9.969913060263025,
+      "minimumMarginM": 4.2265485123333395
+    },
+    {
+      "i": 111,
+      "id": "tower-G01-back",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.725,
+      "touchdown": {
+        "step": 4790,
+        "normalMps": -0.7891111337920576,
+        "tiltDeg": 0.0017079071202454677,
+        "errorM": 0.39350917374361144
+      },
+      "externalKg": 1633.4325202862265,
+      "gateErrorM": 0.3151634959303388,
+      "gateSpeedMps": 9.969913060263025,
+      "minimumMarginM": 4.2265485123333395
+    },
+    {
+      "i": 112,
+      "id": "tower-G02-out",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.233333333333334,
+      "touchdown": {
+        "step": 3291,
+        "normalMps": -0.7764388800571834,
+        "tiltDeg": 0.0006655306588851316,
+        "errorM": 0.43502623402553964
+      },
+      "externalKg": 1143.8265147903105,
+      "gateErrorM": 0.3337548052738551,
+      "gateSpeedMps": 9.974339731934379,
+      "minimumMarginM": 6.67012234511705
+    },
+    {
+      "i": 113,
+      "id": "tower-G02-back",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.233333333333334,
+      "touchdown": {
+        "step": 3291,
+        "normalMps": -0.7764388800571829,
+        "tiltDeg": 0.0006655306588851316,
+        "errorM": 0.43502623402553964
+      },
+      "externalKg": 1143.8265147903105,
+      "gateErrorM": 0.3337548052738551,
+      "gateSpeedMps": 9.974339731934379,
+      "minimumMarginM": 6.67012234511705
+    },
+    {
+      "i": 114,
+      "id": "tower-G03-out",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 45.3,
+      "touchdown": {
+        "step": 5339,
+        "normalMps": -0.7839570225765936,
+        "tiltDeg": 0.0031723445081564025,
+        "errorM": 0.3495122056109037
+      },
+      "externalKg": 1812.618442635578,
+      "gateErrorM": 0.38846695722882313,
+      "gateSpeedMps": 9.966805620151717,
+      "minimumMarginM": 5.994901982942646
+    },
+    {
+      "i": 115,
+      "id": "tower-G03-back",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 45.3,
+      "touchdown": {
+        "step": 5339,
+        "normalMps": -0.7839570225765936,
+        "tiltDeg": 0.0031723445081564025,
+        "errorM": 0.34951220560928226
+      },
+      "externalKg": 1812.618442635578,
+      "gateErrorM": 0.24826155314233828,
+      "gateSpeedMps": 9.953441341594953,
+      "minimumMarginM": 5.994901982942646
+    },
+    {
+      "i": 116,
+      "id": "tower-G04-out",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 26.566666666666666,
+      "touchdown": {
+        "step": 3091,
+        "normalMps": -0.7635835958762137,
+        "tiltDeg": 0.010881537595264003,
+        "errorM": 0.5637332155817075
+      },
+      "externalKg": 1077.3811852452093,
+      "gateErrorM": 0.2909861853050162,
+      "gateSpeedMps": 9.96744096006637,
+      "minimumMarginM": 5.223206582595247
+    },
+    {
+      "i": 117,
+      "id": "tower-G04-back",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 26.566666666666666,
+      "touchdown": {
+        "step": 3091,
+        "normalMps": -0.7635835958762136,
+        "tiltDeg": 0.010881537595264003,
+        "errorM": 0.5637332155816915
+      },
+      "externalKg": 1077.3811852452093,
+      "gateErrorM": 0.28144320760951347,
+      "gateSpeedMps": 9.962566690434187,
+      "minimumMarginM": 5.223206582595247
+    },
+    {
+      "i": 118,
+      "id": "tower-G05-out",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.575,
+      "touchdown": {
+        "step": 3332,
+        "normalMps": -0.7854015555661147,
+        "tiltDeg": 0.001556982830039439,
+        "errorM": 0.3964368060793642
+      },
+      "externalKg": 1157.0077464921346,
+      "gateErrorM": 0.31744092382171,
+      "gateSpeedMps": 9.962124039852824,
+      "minimumMarginM": 5.147629864765304
+    },
+    {
+      "i": 119,
+      "id": "tower-G05-back",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.575,
+      "touchdown": {
+        "step": 3332,
+        "normalMps": -0.7854015555661128,
+        "tiltDeg": 0.001556982830039439,
+        "errorM": 0.39643680607886744
+      },
+      "externalKg": 1157.0077464921346,
+      "gateErrorM": 0.360852888614525,
+      "gateSpeedMps": 9.967264227702799,
+      "minimumMarginM": 5.147629864765304
+    },
+    {
+      "i": 120,
+      "id": "tower-G06-out",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 32.75833333333333,
+      "touchdown": {
+        "step": 3834,
+        "normalMps": -0.7828530604907631,
+        "tiltDeg": 0.0017430691774168285,
+        "errorM": 0.4318672421917306
+      },
+      "externalKg": 1320.2384813671727,
+      "gateErrorM": 0.22242024430433857,
+      "gateSpeedMps": 9.964368038699831,
+      "minimumMarginM": 5.278857132031489
+    },
+    {
+      "i": 121,
+      "id": "tower-G06-back",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 32.75833333333333,
+      "touchdown": {
+        "step": 3834,
+        "normalMps": -0.7828530604907633,
+        "tiltDeg": 0.0017430691774168285,
+        "errorM": 0.4318672421917306
+      },
+      "externalKg": 1320.238481367173,
+      "gateErrorM": 0.22641575129118094,
+      "gateSpeedMps": 9.9663467226992,
+      "minimumMarginM": 5.278857132031489
+    },
+    {
+      "i": 122,
+      "id": "tower-G07-out",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41,
+      "touchdown": {
+        "step": 4823,
+        "normalMps": -0.7718145000242619,
+        "tiltDeg": 0.002422025222064137,
+        "errorM": 0.4059911003945446
+      },
+      "externalKg": 1644.8150501691198,
+      "gateErrorM": 0.2638628015938246,
+      "gateSpeedMps": 9.975299022382842,
+      "minimumMarginM": 5.0265795214981415
+    },
+    {
+      "i": 123,
+      "id": "tower-G07-back",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41,
+      "touchdown": {
+        "step": 4823,
+        "normalMps": -0.7867138387550321,
+        "tiltDeg": 0.002475009840934769,
+        "errorM": 0.390405782688215
+      },
+      "externalKg": 1642.8095432838973,
+      "gateErrorM": 0.40012820363979634,
+      "gateSpeedMps": 9.9676055712996,
+      "minimumMarginM": 5.008577235729454
+    },
+    {
+      "i": 124,
+      "id": "tower-G08-out",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 37.141666666666666,
+      "touchdown": {
+        "step": 4360,
+        "normalMps": -0.7741504796417268,
+        "tiltDeg": 0.003046494196040508,
+        "errorM": 0.3707299401748321
+      },
+      "externalKg": 1492.2321623463943,
+      "gateErrorM": 0.28377692248955244,
+      "gateSpeedMps": 9.95380127055796,
+      "minimumMarginM": 6.042417431076129
+    },
+    {
+      "i": 125,
+      "id": "tower-G08-back",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 37.141666666666666,
+      "touchdown": {
+        "step": 4360,
+        "normalMps": -0.7741504796417266,
+        "tiltDeg": 0.003046494196040508,
+        "errorM": 0.3707299401720367
+      },
+      "externalKg": 1492.2321623463943,
+      "gateErrorM": 0.41543720921905025,
+      "gateSpeedMps": 9.967069833196547,
+      "minimumMarginM": 6.042417431076129
+    },
+    {
+      "i": 126,
+      "id": "tower-G09-out",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 38.05,
+      "touchdown": {
+        "step": 4469,
+        "normalMps": -0.7662750373698294,
+        "tiltDeg": 0.008668205998835988,
+        "errorM": 0.4720383315081407
+      },
+      "externalKg": 1527.5376309051396,
+      "gateErrorM": 0.3901692909026311,
+      "gateSpeedMps": 9.967999402581427,
+      "minimumMarginM": 7.042230319804591
+    },
+    {
+      "i": 127,
+      "id": "tower-G09-back",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 38.05,
+      "touchdown": {
+        "step": 4469,
+        "normalMps": -0.7662750373698294,
+        "tiltDeg": 0.008668205998835988,
+        "errorM": 0.47203833150818125
+      },
+      "externalKg": 1527.5376309051394,
+      "gateErrorM": 0.3901692909026311,
+      "gateSpeedMps": 9.967999402581427,
+      "minimumMarginM": 7.042230319804591
+    },
+    {
+      "i": 128,
+      "id": "tower-G10-out",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.88333333333333,
+      "touchdown": {
+        "step": 4809,
+        "normalMps": -0.7750733330781305,
+        "tiltDeg": 0.0020364302005715642,
+        "errorM": 0.3910093022513823
+      },
+      "externalKg": 1639.607263323097,
+      "gateErrorM": 0.282082892572518,
+      "gateSpeedMps": 9.974967697728516,
+      "minimumMarginM": 7.281242504191039
+    },
+    {
+      "i": 129,
+      "id": "tower-G10-back",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.88333333333333,
+      "touchdown": {
+        "step": 4809,
+        "normalMps": -0.7750733330781306,
+        "tiltDeg": 0.0020364302005715642,
+        "errorM": 0.3910093022513699
+      },
+      "externalKg": 1639.607263323097,
+      "gateErrorM": 0.35388585639200343,
+      "gateSpeedMps": 9.968394773144382,
+      "minimumMarginM": 7.281242504191039
+    },
+    {
+      "i": 130,
+      "id": "tower-G11-out",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.291666666666664,
+      "touchdown": {
+        "step": 4858,
+        "normalMps": -0.7829903401849053,
+        "tiltDeg": 0.003910718924581882,
+        "errorM": 0.41518030483494356
+      },
+      "externalKg": 1655.2299715448814,
+      "gateErrorM": 0.2835071579130319,
+      "gateSpeedMps": 9.972013465171585,
+      "minimumMarginM": 5.227117411880941
+    },
+    {
+      "i": 131,
+      "id": "tower-G11-back",
+      "key": "pulses",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.291666666666664,
+      "touchdown": {
+        "step": 4858,
+        "normalMps": -0.7829903401849047,
+        "tiltDeg": 0.003910718924581882,
+        "errorM": 0.4151803048348946
+      },
+      "externalKg": 1655.229971544881,
+      "gateErrorM": 0.2835071579130319,
+      "gateSpeedMps": 9.972013465171585,
+      "minimumMarginM": 5.227117411880941
+    },
+    {
+      "i": 132,
+      "id": "tower-G01-out",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.63333333333333,
+      "touchdown": {
+        "step": 4655,
+        "normalMps": -0.29999481599676187,
+        "tiltDeg": 0.0001321364705642729,
+        "errorM": 0.3570259230836541
+      },
+      "externalKg": 1552.331830816772,
+      "commands": 7,
+      "gateErrorM": 0.3826115178873337,
+      "gateSpeedMps": 9.983978274199501,
+      "minimumMarginM": 4.697239753078451
+    },
+    {
+      "i": 133,
+      "id": "tower-G01-back",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.63333333333333,
+      "touchdown": {
+        "step": 4655,
+        "normalMps": -0.29999481599676187,
+        "tiltDeg": 0.0001321364705642729,
+        "errorM": 0.3570259230840868
+      },
+      "externalKg": 1552.331830816772,
+      "commands": 7,
+      "gateErrorM": 0.3826115178873337,
+      "gateSpeedMps": 9.983978274199501,
+      "minimumMarginM": 4.697239753078451
+    },
+    {
+      "i": 134,
+      "id": "tower-G02-out",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.941666666666666,
+      "touchdown": {
+        "step": 3372,
+        "normalMps": -0.29999508295572486,
+        "tiltDeg": 0.000005331814711926507,
+        "errorM": 0.2566884274675658
+      },
+      "externalKg": 1145.368480065302,
+      "commands": 7,
+      "gateErrorM": 0.40028207644825997,
+      "gateSpeedMps": 9.983978274196943,
+      "minimumMarginM": 7.07777850724534
+    },
+    {
+      "i": 135,
+      "id": "tower-G02-back",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.941666666666666,
+      "touchdown": {
+        "step": 3372,
+        "normalMps": -0.29999508295572486,
+        "tiltDeg": 0.000005331814711926507,
+        "errorM": 0.2566884274675658
+      },
+      "externalKg": 1145.368480065302,
+      "commands": 7,
+      "gateErrorM": 0.40028207644825997,
+      "gateSpeedMps": 9.983978274196943,
+      "minimumMarginM": 7.07777850724534
+    },
+    {
+      "i": 136,
+      "id": "tower-G03-out",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 43.34166666666667,
+      "touchdown": {
+        "step": 5100,
+        "normalMps": -0.2999949792403361,
+        "tiltDeg": 0.00005172910177736559,
+        "errorM": 0.4191027587695544
+      },
+      "externalKg": 1693.381652179922,
+      "commands": 7,
+      "gateErrorM": 0.42108552589988335,
+      "gateSpeedMps": 9.983978274203764,
+      "minimumMarginM": 6.436707016762308
+    },
+    {
+      "i": 137,
+      "id": "tower-G03-back",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 43.34166666666667,
+      "touchdown": {
+        "step": 5100,
+        "normalMps": -0.2999949792403361,
+        "tiltDeg": 0.00005172910177736559,
+        "errorM": 0.41910275876887226
+      },
+      "externalKg": 1693.381652179922,
+      "commands": 7,
+      "gateErrorM": 0.42099457064925616,
+      "gateSpeedMps": 9.962484451498312,
+      "minimumMarginM": 6.436707016762308
+    },
+    {
+      "i": 138,
+      "id": "tower-G04-out",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 27.258333333333333,
+      "touchdown": {
+        "step": 3170,
+        "normalMps": -0.29999499590932266,
+        "tiltDeg": 0.000043759543374465566,
+        "errorM": 0.27894560256078194
+      },
+      "externalKg": 1081.1521063814703,
+      "commands": 7,
+      "gateErrorM": 0.39818248731545225,
+      "gateSpeedMps": 9.975430782872081,
+      "minimumMarginM": 5.630068447360537
+    },
+    {
+      "i": 139,
+      "id": "tower-G04-back",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 27.258333333333333,
+      "touchdown": {
+        "step": 3170,
+        "normalMps": -0.29999499590932266,
+        "tiltDeg": 0.000043759543374465566,
+        "errorM": 0.27894560256078194
+      },
+      "externalKg": 1081.1521063814703,
+      "commands": 7,
+      "gateErrorM": 0.3981642180630658,
+      "gateSpeedMps": 9.97131199232399,
+      "minimumMarginM": 5.630068447360537
+    },
+    {
+      "i": 140,
+      "id": "tower-G05-out",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 29.03333333333333,
+      "touchdown": {
+        "step": 3383,
+        "normalMps": -0.29999487065400166,
+        "tiltDeg": 0.00010634538187721998,
+        "errorM": 0.2894005609715009
+      },
+      "externalKg": 1148.7391892768476,
+      "commands": 7,
+      "gateErrorM": 0.41101483456890264,
+      "gateSpeedMps": 9.97131199232399,
+      "minimumMarginM": 5.545053349721013
+    },
+    {
+      "i": 141,
+      "id": "tower-G05-back",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 29.03333333333333,
+      "touchdown": {
+        "step": 3383,
+        "normalMps": -0.29999487065400166,
+        "tiltDeg": 0.00010634538187721998,
+        "errorM": 0.28940056097323463
+      },
+      "externalKg": 1148.7391892768476,
+      "commands": 7,
+      "gateErrorM": 0.41104857447725607,
+      "gateSpeedMps": 9.979790679628877,
+      "minimumMarginM": 5.545053349721013
+    },
+    {
+      "i": 142,
+      "id": "tower-G06-out",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 32.65833333333333,
+      "touchdown": {
+        "step": 3818,
+        "normalMps": -0.29999496686070204,
+        "tiltDeg": 0.00005794349830817691,
+        "errorM": 0.3149657717119112
+      },
+      "externalKg": 1286.7515194271673,
+      "commands": 7,
+      "gateErrorM": 0.4138134751482383,
+      "gateSpeedMps": 9.978536945745873,
+      "minimumMarginM": 5.661413351789817
+    },
+    {
+      "i": 143,
+      "id": "tower-G06-back",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 32.65833333333333,
+      "touchdown": {
+        "step": 3818,
+        "normalMps": -0.29999496686070204,
+        "tiltDeg": 0.00005794349830817691,
+        "errorM": 0.3149657717119112
+      },
+      "externalKg": 1286.7515194271673,
+      "commands": 7,
+      "gateErrorM": 0.41381744038676516,
+      "gateSpeedMps": 9.979790679628877,
+      "minimumMarginM": 5.661413351789817
+    },
+    {
+      "i": 144,
+      "id": "tower-G07-out",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.25833333333333,
+      "touchdown": {
+        "step": 4730,
+        "normalMps": -0.2999948767020324,
+        "tiltDeg": 0.0001031653950670211,
+        "errorM": 0.33662454868806435
+      },
+      "externalKg": 1576.354675371564,
+      "commands": 7,
+      "gateErrorM": 0.40831777574690875,
+      "gateSpeedMps": 9.983978274200354,
+      "minimumMarginM": 5.492375414924616
+    },
+    {
+      "i": 145,
+      "id": "tower-G07-back",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.458333333333336,
+      "touchdown": {
+        "step": 4634,
+        "normalMps": -0.2999949848002357,
+        "tiltDeg": 0.00004905299255142879,
+        "errorM": 0.3815261111047761
+      },
+      "externalKg": 1545.4374919552404,
+      "commands": 7,
+      "gateErrorM": 0.39358176228137154,
+      "gateSpeedMps": 9.983978274200354,
+      "minimumMarginM": 5.492375414924616
+    },
+    {
+      "i": 146,
+      "id": "tower-G08-out",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 36.375,
+      "touchdown": {
+        "step": 4264,
+        "normalMps": -0.29999486650735696,
+        "tiltDeg": 0.00010811619899140253,
+        "errorM": 0.3540390082949898
+      },
+      "externalKg": 1428.205355930996,
+      "commands": 7,
+      "gateErrorM": 0.4107243331022161,
+      "gateSpeedMps": 9.962484451498312,
+      "minimumMarginM": 6.524851191025701
+    },
+    {
+      "i": 147,
+      "id": "tower-G08-back",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 36.375,
+      "touchdown": {
+        "step": 4264,
+        "normalMps": -0.29999486650735696,
+        "tiltDeg": 0.00010811619899140253,
+        "errorM": 0.3540390082958993
+      },
+      "externalKg": 1428.205355930996,
+      "commands": 7,
+      "gateErrorM": 0.4108152883528504,
+      "gateSpeedMps": 9.983978274203764,
+      "minimumMarginM": 6.524851191025701
+    },
+    {
+      "i": 148,
+      "id": "tower-G09-out",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 37.333333333333336,
+      "touchdown": {
+        "step": 4379,
+        "normalMps": -0.2999948298361886,
+        "tiltDeg": 0.00012571074034567557,
+        "errorM": 0.3354991281468074
+      },
+      "externalKg": 1464.7855649103205,
+      "commands": 7,
+      "gateErrorM": 0.39374327145202415,
+      "gateSpeedMps": 9.983978274196943,
+      "minimumMarginM": 7.526845873194563
+    },
+    {
+      "i": 149,
+      "id": "tower-G09-back",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 37.333333333333336,
+      "touchdown": {
+        "step": 4379,
+        "normalMps": -0.2999948298361886,
+        "tiltDeg": 0.00012571074034567557,
+        "errorM": 0.3354991281468074
+      },
+      "externalKg": 1464.7855649103205,
+      "commands": 7,
+      "gateErrorM": 0.39374327145202415,
+      "gateSpeedMps": 9.983978274196943,
+      "minimumMarginM": 7.526845873194563
+    },
+    {
+      "i": 150,
+      "id": "tower-G10-out",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.84166666666667,
+      "touchdown": {
+        "step": 4680,
+        "normalMps": -0.29999501409848645,
+        "tiltDeg": 0.000035827988251344244,
+        "errorM": 0.34614733905262085
+      },
+      "externalKg": 1560.3087182227716,
+      "commands": 7,
+      "gateErrorM": 0.4017889298758561,
+      "gateSpeedMps": 9.986312096377787,
+      "minimumMarginM": 7.753912285410263
+    },
+    {
+      "i": 151,
+      "id": "tower-G10-back",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.84166666666667,
+      "touchdown": {
+        "step": 4680,
+        "normalMps": -0.29999501409848645,
+        "tiltDeg": 0.000035827988251344244,
+        "errorM": 0.34614733905260664
+      },
+      "externalKg": 1560.3087182227716,
+      "commands": 7,
+      "gateErrorM": 0.4017871037577976,
+      "gateSpeedMps": 9.983978274200354,
+      "minimumMarginM": 7.753912285410263
+    },
+    {
+      "i": 152,
+      "id": "tower-G11-out",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.11666666666667,
+      "touchdown": {
+        "step": 4713,
+        "normalMps": -0.29999489050430594,
+        "tiltDeg": 0.00009632140935442987,
+        "errorM": 0.36151830428099174
+      },
+      "externalKg": 1570.729197395272,
+      "commands": 7,
+      "gateErrorM": 0.39455795081542533,
+      "gateSpeedMps": 9.983978274196943,
+      "minimumMarginM": 5.6961814563937745
+    },
+    {
+      "i": 153,
+      "id": "tower-G11-back",
+      "key": "cue20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.11666666666667,
+      "touchdown": {
+        "step": 4713,
+        "normalMps": -0.29999489050430594,
+        "tiltDeg": 0.00009632140935442987,
+        "errorM": 0.36151830428099174
+      },
+      "externalKg": 1570.729197395272,
+      "commands": 7,
+      "gateErrorM": 0.39455795081542533,
+      "gateSpeedMps": 9.983978274196943,
+      "minimumMarginM": 5.6961814563937745
+    },
+    {
+      "i": 154,
+      "id": "tower-G01-out",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.025,
+      "touchdown": {
+        "step": 4822,
+        "normalMps": -0.2999948514335606,
+        "tiltDeg": 0.00009481501342933611,
+        "errorM": 0.8114024789021101
+      },
+      "externalKg": 1617.4947958371915,
+      "commands": 9,
+      "gateErrorM": 0.49757712830761136,
+      "gateSpeedMps": 9.983978374004892,
+      "minimumMarginM": 4.697239753078451
+    },
+    {
+      "i": 155,
+      "id": "tower-G01-back",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.025,
+      "touchdown": {
+        "step": 4822,
+        "normalMps": -0.2999948514335606,
+        "tiltDeg": 0.00009481501342933611,
+        "errorM": 0.8114024789016857
+      },
+      "externalKg": 1617.4947958371915,
+      "commands": 9,
+      "gateErrorM": 0.49757712830761136,
+      "gateSpeedMps": 9.983978374004892,
+      "minimumMarginM": 4.697239753078451
+    },
+    {
+      "i": 156,
+      "id": "tower-G02-out",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 30.349999999999998,
+      "touchdown": {
+        "step": 3541,
+        "normalMps": -0.2999950351599124,
+        "tiltDeg": 0.00002428382004912543,
+        "errorM": 0.733759703865303
+      },
+      "externalKg": 1211.1658741498038,
+      "commands": 9,
+      "gateErrorM": 0.5215293836866373,
+      "gateSpeedMps": 9.983978374004892,
+      "minimumMarginM": 7.07777850724534
+    },
+    {
+      "i": 157,
+      "id": "tower-G02-back",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 30.349999999999998,
+      "touchdown": {
+        "step": 3541,
+        "normalMps": -0.2999950351599124,
+        "tiltDeg": 0.00002428382004912543,
+        "errorM": 0.733759703865303
+      },
+      "externalKg": 1211.1658741498038,
+      "commands": 9,
+      "gateErrorM": 0.5215293836866373,
+      "gateSpeedMps": 9.983978374004892,
+      "minimumMarginM": 7.07777850724534
+    },
+    {
+      "i": 158,
+      "id": "tower-G03-out",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 44.75,
+      "touchdown": {
+        "step": 5269,
+        "normalMps": -0.2999949371055477,
+        "tiltDeg": 0.00006143018562464257,
+        "errorM": 0.8324672629915995
+      },
+      "externalKg": 1759.179835987093,
+      "commands": 9,
+      "gateErrorM": 0.5007259297788806,
+      "gateSpeedMps": 9.98397837399807,
+      "minimumMarginM": 6.436707016762308
+    },
+    {
+      "i": 159,
+      "id": "tower-G03-back",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 44.75,
+      "touchdown": {
+        "step": 5269,
+        "normalMps": -0.2999949371055477,
+        "tiltDeg": 0.00006143018562464257,
+        "errorM": 0.8324672629939869
+      },
+      "externalKg": 1759.179835987093,
+      "commands": 9,
+      "gateErrorM": 0.5007846164494367,
+      "gateSpeedMps": 9.962485076239318,
+      "minimumMarginM": 6.436707016762308
+    },
+    {
+      "i": 160,
+      "id": "tower-G04-out",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.666666666666668,
+      "touchdown": {
+        "step": 3339,
+        "normalMps": -0.29999495322046227,
+        "tiltDeg": 0.00005527154131187812,
+        "errorM": 0.713613662401599
+      },
+      "externalKg": 1146.951249151816,
+      "commands": 9,
+      "gateErrorM": 0.5236191915882387,
+      "gateSpeedMps": 9.975431091429527,
+      "minimumMarginM": 5.630068447360537
+    },
+    {
+      "i": 161,
+      "id": "tower-G04-back",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.666666666666668,
+      "touchdown": {
+        "step": 3339,
+        "normalMps": -0.29999495322046227,
+        "tiltDeg": 0.00005527154131187812,
+        "errorM": 0.713613662401599
+      },
+      "externalKg": 1146.951249151816,
+      "commands": 9,
+      "gateErrorM": 0.5236310087127833,
+      "gateSpeedMps": 9.971312401470414,
+      "minimumMarginM": 5.630068447360537
+    },
+    {
+      "i": 162,
+      "id": "tower-G05-out",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 30.441666666666666,
+      "touchdown": {
+        "step": 3552,
+        "normalMps": -0.2999948285626509,
+        "tiltDeg": 0.00010376774871514453,
+        "errorM": 0.7278000811101037
+      },
+      "externalKg": 1214.537677007565,
+      "commands": 9,
+      "gateErrorM": 0.5107803888701739,
+      "gateSpeedMps": 9.971312401473824,
+      "minimumMarginM": 5.545053349721013
+    },
+    {
+      "i": 163,
+      "id": "tower-G05-back",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 30.441666666666666,
+      "touchdown": {
+        "step": 3552,
+        "normalMps": -0.2999948285626509,
+        "tiltDeg": 0.00010376774871514453,
+        "errorM": 0.7278000811089669
+      },
+      "externalKg": 1214.537677007565,
+      "commands": 9,
+      "gateErrorM": 0.5107588740189044,
+      "gateSpeedMps": 9.979790881707231,
+      "minimumMarginM": 5.545053349721013
+    },
+    {
+      "i": 164,
+      "id": "tower-G06-out",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 34.06666666666666,
+      "touchdown": {
+        "step": 3987,
+        "normalMps": -0.2999949251694757,
+        "tiltDeg": 0.00006642446758892187,
+        "errorM": 0.7558690399538364
+      },
+      "externalKg": 1352.5494714851527,
+      "commands": 9,
+      "gateErrorM": 0.5079924486269718,
+      "gateSpeedMps": 9.97853717844464,
+      "minimumMarginM": 5.661413351789817
+    },
+    {
+      "i": 165,
+      "id": "tower-G06-back",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 34.06666666666666,
+      "touchdown": {
+        "step": 3987,
+        "normalMps": -0.2999949251694757,
+        "tiltDeg": 0.00006642446758892187,
+        "errorM": 0.7558690399538364
+      },
+      "externalKg": 1352.5494714851527,
+      "commands": 9,
+      "gateErrorM": 0.5079900079641746,
+      "gateSpeedMps": 9.979790881707231,
+      "minimumMarginM": 5.661413351789817
+    },
+    {
+      "i": 166,
+      "id": "tower-G07-out",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.666666666666664,
+      "touchdown": {
+        "step": 4899,
+        "normalMps": -0.2999948345836615,
+        "tiltDeg": 0.00010123249964007626,
+        "errorM": 0.7957293812851276
+      },
+      "externalKg": 1642.1520704914005,
+      "commands": 9,
+      "gateErrorM": 0.5134936799318552,
+      "gateSpeedMps": 9.983978374004892,
+      "minimumMarginM": 5.492375414924616
+    },
+    {
+      "i": 167,
+      "id": "tower-G07-back",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.86666666666667,
+      "touchdown": {
+        "step": 4803,
+        "normalMps": -0.2999949424797525,
+        "tiltDeg": 0.000059329590097136635,
+        "errorM": 0.8305389212798957
+      },
+      "externalKg": 1611.23488774246,
+      "commands": 9,
+      "gateErrorM": 0.528229693397364,
+      "gateSpeedMps": 9.983978374004892,
+      "minimumMarginM": 5.492375414924616
+    },
+    {
+      "i": 168,
+      "id": "tower-G08-out",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 37.78333333333333,
+      "touchdown": {
+        "step": 4433,
+        "normalMps": -0.2999948243382777,
+        "tiltDeg": 0.00010504885900158509,
+        "errorM": 0.7820230399217962
+      },
+      "externalKg": 1494.0035388255103,
+      "commands": 9,
+      "gateErrorM": 0.5110548539963489,
+      "gateSpeedMps": 9.962485076239318,
+      "minimumMarginM": 6.524851191025701
+    },
+    {
+      "i": 169,
+      "id": "tower-G08-back",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 37.78333333333333,
+      "touchdown": {
+        "step": 4433,
+        "normalMps": -0.2999948243382777,
+        "tiltDeg": 0.00010504885900158509,
+        "errorM": 0.7820230399223647
+      },
+      "externalKg": 1494.0035388255103,
+      "commands": 9,
+      "gateErrorM": 0.5109961673258283,
+      "gateSpeedMps": 9.98397837399807,
+      "minimumMarginM": 6.524851191025701
+    },
+    {
+      "i": 170,
+      "id": "tower-G09-out",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 38.733333333333334,
+      "touchdown": {
+        "step": 4547,
+        "normalMps": -0.29999506526886777,
+        "tiltDeg": 0.00001368703276213192,
+        "errorM": 0.7947195455661813
+      },
+      "externalKg": 1530.2656333355003,
+      "commands": 9,
+      "gateErrorM": 0.5280681842266546,
+      "gateSpeedMps": 9.983978374004892,
+      "minimumMarginM": 7.526845873194563
+    },
+    {
+      "i": 171,
+      "id": "tower-G09-back",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 38.733333333333334,
+      "touchdown": {
+        "step": 4547,
+        "normalMps": -0.29999506526886777,
+        "tiltDeg": 0.00001368703276213192,
+        "errorM": 0.7947195455661813
+      },
+      "externalKg": 1530.2656333355003,
+      "commands": 9,
+      "gateErrorM": 0.5280681842266546,
+      "gateSpeedMps": 9.983978374004892,
+      "minimumMarginM": 7.526845873194563
+    },
+    {
+      "i": 172,
+      "id": "tower-G10-out",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.225,
+      "touchdown": {
+        "step": 4846,
+        "normalMps": -0.2999949693264209,
+        "tiltDeg": 0.000048507568782624625,
+        "errorM": 0.7751055491856391
+      },
+      "externalKg": 1624.8600248943744,
+      "commands": 9,
+      "gateErrorM": 0.520023680965501,
+      "gateSpeedMps": 9.986312139184292,
+      "minimumMarginM": 7.753912285410263
+    },
+    {
+      "i": 173,
+      "id": "tower-G10-back",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.225,
+      "touchdown": {
+        "step": 4846,
+        "normalMps": -0.2999949693264209,
+        "tiltDeg": 0.000048507568782624625,
+        "errorM": 0.7751055491858097
+      },
+      "externalKg": 1624.8600248943744,
+      "commands": 9,
+      "gateErrorM": 0.5200243519208811,
+      "gateSpeedMps": 9.983978374004892,
+      "minimumMarginM": 7.753912285410263
+    },
+    {
+      "i": 174,
+      "id": "tower-G11-out",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.525,
+      "touchdown": {
+        "step": 4882,
+        "normalMps": -0.2999948484257562,
+        "tiltDeg": 0.00009593088224238918,
+        "errorM": 0.8150280452811103
+      },
+      "externalKg": 1636.5265928313797,
+      "commands": 9,
+      "gateErrorM": 0.5272535048632534,
+      "gateSpeedMps": 9.983978374004892,
+      "minimumMarginM": 5.6961814563937745
+    },
+    {
+      "i": 175,
+      "id": "tower-G11-back",
+      "key": "cue42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.525,
+      "touchdown": {
+        "step": 4882,
+        "normalMps": -0.2999948484257562,
+        "tiltDeg": 0.00009593088224238918,
+        "errorM": 0.8150280452811103
+      },
+      "externalKg": 1636.5265928313797,
+      "commands": 9,
+      "gateErrorM": 0.5272535048632534,
+      "gateSpeedMps": 9.983978374004892,
+      "minimumMarginM": 5.6961814563937745
+    },
+    {
+      "i": 176,
+      "id": "tower-G01-out",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.43333333333333,
+      "touchdown": {
+        "step": 4755,
+        "normalMps": -0.7790740073885888,
+        "tiltDeg": 0.00359495453277062,
+        "errorM": 0.7475450548948555
+      },
+      "externalKg": 1634.9491909627532,
+      "commands": 18,
+      "gateErrorM": 0.8383102842776937,
+      "gateSpeedMps": 9.224781656540983,
+      "minimumMarginM": 3.9353102237565043
+    },
+    {
+      "i": 177,
+      "id": "tower-G01-back",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.43333333333333,
+      "touchdown": {
+        "step": 4755,
+        "normalMps": -0.7790740073885887,
+        "tiltDeg": 0.00359495453277062,
+        "errorM": 0.7475450548948592
+      },
+      "externalKg": 1634.949190962753,
+      "commands": 18,
+      "gateErrorM": 0.83831028427769,
+      "gateSpeedMps": 9.224781656540983,
+      "minimumMarginM": 3.9353102237565043
+    },
+    {
+      "i": 178,
+      "id": "tower-G02-out",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 27.675,
+      "touchdown": {
+        "step": 3224,
+        "normalMps": -0.7805865871062317,
+        "tiltDeg": 0.004716504731154569,
+        "errorM": 0.5899712535258648
+      },
+      "externalKg": 1136.4053798088985,
+      "commands": 14,
+      "gateErrorM": 0.803696705820544,
+      "gateSpeedMps": 9.968699079329326,
+      "minimumMarginM": 6.313247767211606
+    },
+    {
+      "i": 179,
+      "id": "tower-G02-back",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 27.675,
+      "touchdown": {
+        "step": 3224,
+        "normalMps": -0.7805865871062317,
+        "tiltDeg": 0.004716504731154569,
+        "errorM": 0.5899712535258648
+      },
+      "externalKg": 1136.4053798088985,
+      "commands": 14,
+      "gateErrorM": 0.803696705820544,
+      "gateSpeedMps": 9.968699079329326,
+      "minimumMarginM": 6.313247767211606
+    },
+    {
+      "i": 180,
+      "id": "tower-G03-out",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 44.958333333333336,
+      "touchdown": {
+        "step": 5298,
+        "normalMps": -0.7835163790728273,
+        "tiltDeg": 0.003801335574209024,
+        "errorM": 0.567757018203759
+      },
+      "externalKg": 1804.5036246067389,
+      "commands": 20,
+      "gateErrorM": 0.6656465328275551,
+      "gateSpeedMps": 9.882850945941755,
+      "minimumMarginM": 5.641659816983828
+    },
+    {
+      "i": 181,
+      "id": "tower-G03-back",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 44.958333333333336,
+      "touchdown": {
+        "step": 5298,
+        "normalMps": -0.7835163790728275,
+        "tiltDeg": 0.003801335574209024,
+        "errorM": 0.5677570182038165
+      },
+      "externalKg": 1804.5036246067389,
+      "commands": 20,
+      "gateErrorM": 0.7447415625457732,
+      "gateSpeedMps": 9.401782582613123,
+      "minimumMarginM": 5.641659816983828
+    },
+    {
+      "i": 182,
+      "id": "tower-G04-out",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 26.016666666666666,
+      "touchdown": {
+        "step": 3024,
+        "normalMps": -0.6743437123253938,
+        "tiltDeg": 0.009282565666329385,
+        "errorM": 0.5831791089419109
+      },
+      "externalKg": 1071.6507702229503,
+      "commands": 13,
+      "gateErrorM": 0.7607882147193271,
+      "gateSpeedMps": 9.953994106977007,
+      "minimumMarginM": 4.866247642047306
+    },
+    {
+      "i": 183,
+      "id": "tower-G04-back",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 26.016666666666666,
+      "touchdown": {
+        "step": 3024,
+        "normalMps": -0.6743437123253939,
+        "tiltDeg": 0.009282565666329385,
+        "errorM": 0.5831791089418996
+      },
+      "externalKg": 1071.6507702229503,
+      "commands": 13,
+      "gateErrorM": 0.751469479518109,
+      "gateSpeedMps": 9.944771461799746,
+      "minimumMarginM": 4.866247642047306
+    },
+    {
+      "i": 184,
+      "id": "tower-G05-out",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.108333333333334,
+      "touchdown": {
+        "step": 3276,
+        "normalMps": -0.7872940007833249,
+        "tiltDeg": 0.0035282708042443326,
+        "errorM": 0.6139155205771057
+      },
+      "externalKg": 1152.66729622563,
+      "commands": 14,
+      "gateErrorM": 0.777938326140366,
+      "gateSpeedMps": 9.954228227795738,
+      "minimumMarginM": 4.782915423889517
+    },
+    {
+      "i": 185,
+      "id": "tower-G05-back",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 28.108333333333334,
+      "touchdown": {
+        "step": 3276,
+        "normalMps": -0.7872940007833251,
+        "tiltDeg": 0.0035282708042443326,
+        "errorM": 0.613915520577037
+      },
+      "externalKg": 1152.66729622563,
+      "commands": 14,
+      "gateErrorM": 0.8239465000966361,
+      "gateSpeedMps": 9.962303616678128,
+      "minimumMarginM": 4.7829154238894604
+    },
+    {
+      "i": 186,
+      "id": "tower-G06-out",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 32.5,
+      "touchdown": {
+        "step": 3803,
+        "normalMps": -0.7816931692855318,
+        "tiltDeg": 0.002692516481614323,
+        "errorM": 0.45145710607996214
+      },
+      "externalKg": 1319.6403599769062,
+      "commands": 16,
+      "gateErrorM": 0.4459682733639097,
+      "gateSpeedMps": 9.787255442827245,
+      "minimumMarginM": 4.907936757566929
+    },
+    {
+      "i": 187,
+      "id": "tower-G06-back",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 32.5,
+      "touchdown": {
+        "step": 3803,
+        "normalMps": -0.7816931692855318,
+        "tiltDeg": 0.002692516481614323,
+        "errorM": 0.45145710607996214
+      },
+      "externalKg": 1319.640359976906,
+      "commands": 16,
+      "gateErrorM": 0.44225253051390173,
+      "gateSpeedMps": 9.814805420046468,
+      "minimumMarginM": 4.907936757566929
+    },
+    {
+      "i": 188,
+      "id": "tower-G07-out",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.95,
+      "touchdown": {
+        "step": 4817,
+        "normalMps": -0.7810939863555513,
+        "tiltDeg": 0.0045876830769239875,
+        "errorM": 0.7604626571724153
+      },
+      "externalKg": 1649.966933255441,
+      "commands": 19,
+      "gateErrorM": 0.492108225238755,
+      "gateSpeedMps": 9.823958284242735,
+      "minimumMarginM": 4.712560575788792
+    },
+    {
+      "i": 189,
+      "id": "tower-G07-back",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.59166666666667,
+      "touchdown": {
+        "step": 4774,
+        "normalMps": -0.7871082506409379,
+        "tiltDeg": 0.003835805843979573,
+        "errorM": 0.7583027378819839
+      },
+      "externalKg": 1639.992194246943,
+      "commands": 18,
+      "gateErrorM": 0.7279692638834099,
+      "gateSpeedMps": 9.960947019895912,
+      "minimumMarginM": 4.736721082167704
+    },
+    {
+      "i": 190,
+      "id": "tower-G08-out",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 36.99166666666667,
+      "touchdown": {
+        "step": 4342,
+        "normalMps": -0.7771876272595487,
+        "tiltDeg": 0.004338621044405423,
+        "errorM": 0.42452809967149563
+      },
+      "externalKg": 1500.702379443343,
+      "commands": 18,
+      "gateErrorM": 0.6319757290657187,
+      "gateSpeedMps": 9.920882022829574,
+      "minimumMarginM": 5.809726244809835
+    },
+    {
+      "i": 191,
+      "id": "tower-G08-back",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 36.99166666666667,
+      "touchdown": {
+        "step": 4342,
+        "normalMps": -0.7771876272595482,
+        "tiltDeg": 0.004338621044405423,
+        "errorM": 0.4245280996720379
+      },
+      "externalKg": 1500.7023794433428,
+      "commands": 18,
+      "gateErrorM": 0.7538888358245428,
+      "gateSpeedMps": 9.961531639200985,
+      "minimumMarginM": 5.768653102235018
+    },
+    {
+      "i": 192,
+      "id": "tower-G09-out",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 37.625,
+      "touchdown": {
+        "step": 4418,
+        "normalMps": -0.7766064291087874,
+        "tiltDeg": 0.0048583114455564335,
+        "errorM": 0.453595833494492
+      },
+      "externalKg": 1526.1257694051587,
+      "commands": 18,
+      "gateErrorM": 0.7187135734373133,
+      "gateSpeedMps": 9.960676544949365,
+      "minimumMarginM": 6.771329913256156
+    },
+    {
+      "i": 193,
+      "id": "tower-G09-back",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 37.625,
+      "touchdown": {
+        "step": 4418,
+        "normalMps": -0.7766064291087953,
+        "tiltDeg": 0.0048583114455564335,
+        "errorM": 0.4535958334944802
+      },
+      "externalKg": 1526.1257694051587,
+      "commands": 18,
+      "gateErrorM": 0.7187135734373052,
+      "gateSpeedMps": 9.960676544949365,
+      "minimumMarginM": 6.771329913256156
+    },
+    {
+      "i": 194,
+      "id": "tower-G10-out",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.541666666666664,
+      "touchdown": {
+        "step": 4768,
+        "normalMps": -0.782372786744673,
+        "tiltDeg": 0.003739006621820055,
+        "errorM": 0.759274789588677
+      },
+      "externalKg": 1639.1512566723768,
+      "commands": 18,
+      "gateErrorM": 0.7141146568135863,
+      "gateSpeedMps": 9.503414460112936,
+      "minimumMarginM": 6.9924902771142685
+    },
+    {
+      "i": 195,
+      "id": "tower-G10-back",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 40.541666666666664,
+      "touchdown": {
+        "step": 4768,
+        "normalMps": -0.7823727867446807,
+        "tiltDeg": 0.003739006621820055,
+        "errorM": 0.7592747895887477
+      },
+      "externalKg": 1639.1512566723768,
+      "commands": 18,
+      "gateErrorM": 0.8716572661649811,
+      "gateSpeedMps": 9.968976919996066,
+      "minimumMarginM": 6.9924902771142685
+    },
+    {
+      "i": 196,
+      "id": "tower-G11-out",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.075,
+      "touchdown": {
+        "step": 4832,
+        "normalMps": -0.775256351530563,
+        "tiltDeg": 0.004923997819256551,
+        "errorM": 0.7961737429159433
+      },
+      "externalKg": 1659.661370040241,
+      "commands": 18,
+      "gateErrorM": 0.7079236689572798,
+      "gateSpeedMps": 9.471629888300868,
+      "minimumMarginM": 4.933320930166688
+    },
+    {
+      "i": 197,
+      "id": "tower-G11-back",
+      "key": "gust20",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 41.075,
+      "touchdown": {
+        "step": 4832,
+        "normalMps": -0.7752563515305648,
+        "tiltDeg": 0.004923997819256551,
+        "errorM": 0.7961737429159533
+      },
+      "externalKg": 1659.6613700402413,
+      "commands": 18,
+      "gateErrorM": 0.7079236689572755,
+      "gateSpeedMps": 9.471629888300868,
+      "minimumMarginM": 4.933320930166688
+    },
+    {
+      "i": 198,
+      "id": "tower-G01-out",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 42.09166666666667,
+      "touchdown": {
+        "step": 4954,
+        "normalMps": -0.7701182791388149,
+        "tiltDeg": 0.009580827728386561,
+        "errorM": 0.7018985555355286
+      },
+      "externalKg": 1719.185256474118,
+      "commands": 14,
+      "gateErrorM": 0.8179529206831845,
+      "gateSpeedMps": 9.974402826281619,
+      "minimumMarginM": 3.8949617781652695
+    },
+    {
+      "i": 199,
+      "id": "tower-G01-back",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 42.09166666666667,
+      "touchdown": {
+        "step": 4954,
+        "normalMps": -0.7701182791388151,
+        "tiltDeg": 0.009580827728386561,
+        "errorM": 0.7018985555356871
+      },
+      "externalKg": 1719.1852564741184,
+      "commands": 14,
+      "gateErrorM": 0.8179529206831845,
+      "gateSpeedMps": 9.974402826281619,
+      "minimumMarginM": 3.8949617781652695
+    },
+    {
+      "i": 200,
+      "id": "tower-G02-out",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 29.075,
+      "touchdown": {
+        "step": 3392,
+        "normalMps": -0.7739333819508974,
+        "tiltDeg": 0.004923621793201467,
+        "errorM": 0.6287755689348337
+      },
+      "externalKg": 1206.8343104301805,
+      "commands": 12,
+      "gateErrorM": 0.48998836305791843,
+      "gateSpeedMps": 9.960678625957371,
+      "minimumMarginM": 6.7690134243379125
+    },
+    {
+      "i": 201,
+      "id": "tower-G02-back",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 29.075,
+      "touchdown": {
+        "step": 3392,
+        "normalMps": -0.7739333819508976,
+        "tiltDeg": 0.004923621793201467,
+        "errorM": 0.6287755689348337
+      },
+      "externalKg": 1206.8343104301805,
+      "commands": 12,
+      "gateErrorM": 0.48998836305791843,
+      "gateSpeedMps": 9.960678625957371,
+      "minimumMarginM": 6.7690134243379125
+    },
+    {
+      "i": 202,
+      "id": "tower-G03-out",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 46.5,
+      "touchdown": {
+        "step": 5483,
+        "normalMps": -0.7751788619496293,
+        "tiltDeg": 0.011198492912229472,
+        "errorM": 0.9331213650103458
+      },
+      "externalKg": 1888.3294873333125,
+      "commands": 14,
+      "gateErrorM": 0.5122009113999967,
+      "gateSpeedMps": 9.229315885936558,
+      "minimumMarginM": 5.639346023293764
+    },
+    {
+      "i": 203,
+      "id": "tower-G03-back",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 46.5,
+      "touchdown": {
+        "step": 5483,
+        "normalMps": -0.7751788619496299,
+        "tiltDeg": 0.011198492912229472,
+        "errorM": 0.9331213650092998
+      },
+      "externalKg": 1888.3294873333125,
+      "commands": 14,
+      "gateErrorM": 0.9113569094245398,
+      "gateSpeedMps": 9.949356974202601,
+      "minimumMarginM": 5.639346023293736
+    },
+    {
+      "i": 204,
+      "id": "tower-G04-out",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 27.8,
+      "touchdown": {
+        "step": 3239,
+        "normalMps": -0.779286619860512,
+        "tiltDeg": 0.0047871938014088095,
+        "errorM": 0.6884664698814351
+      },
+      "externalKg": 1157.5974748490714,
+      "commands": 12,
+      "gateErrorM": 0.49572083715245957,
+      "gateSpeedMps": 9.94059162503504,
+      "minimumMarginM": 5.404639304986056
+    },
+    {
+      "i": 205,
+      "id": "tower-G04-back",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 27.8,
+      "touchdown": {
+        "step": 3239,
+        "normalMps": -0.7792866198605117,
+        "tiltDeg": 0.0047871938014088095,
+        "errorM": 0.6884664698814351
+      },
+      "externalKg": 1157.5974748490714,
+      "commands": 12,
+      "gateErrorM": 0.49724563699034063,
+      "gateSpeedMps": 9.928792960344026,
+      "minimumMarginM": 5.43156294402251
+    },
+    {
+      "i": 206,
+      "id": "tower-G05-out",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 29.599999999999998,
+      "touchdown": {
+        "step": 3455,
+        "normalMps": -0.7756059710533652,
+        "tiltDeg": 0.0069989514121594106,
+        "errorM": 0.6819621938033487
+      },
+      "externalKg": 1225.7165534684077,
+      "commands": 12,
+      "gateErrorM": 0.5207530800823947,
+      "gateSpeedMps": 9.944270189314466,
+      "minimumMarginM": 5.247407656789574
+    },
+    {
+      "i": 207,
+      "id": "tower-G05-back",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 29.599999999999998,
+      "touchdown": {
+        "step": 3455,
+        "normalMps": -0.7756059710533605,
+        "tiltDeg": 0.0069989514121594106,
+        "errorM": 0.6819621938037521
+      },
+      "externalKg": 1225.7165534684077,
+      "commands": 12,
+      "gateErrorM": 0.5254964632137339,
+      "gateSpeedMps": 9.956649114656102,
+      "minimumMarginM": 5.2131400707941795
+    },
+    {
+      "i": 208,
+      "id": "tower-G06-out",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 34.333333333333336,
+      "touchdown": {
+        "step": 4022,
+        "normalMps": -0.6370857389005534,
+        "tiltDeg": 0.005172208667832381,
+        "errorM": 0.9994440270441969
+      },
+      "externalKg": 1426.7284363785516,
+      "commands": 15,
+      "gateErrorM": 0.32697180355479055,
+      "gateSpeedMps": 9.956755297537256,
+      "minimumMarginM": 5.12060293541647
+    },
+    {
+      "i": 209,
+      "id": "tower-G06-back",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 34.333333333333336,
+      "touchdown": {
+        "step": 4022,
+        "normalMps": -0.6370857389005535,
+        "tiltDeg": 0.005172208667832381,
+        "errorM": 0.9994440270441969
+      },
+      "externalKg": 1426.7284363785516,
+      "commands": 15,
+      "gateErrorM": 0.33299430573089395,
+      "gateSpeedMps": 9.95999147737848,
+      "minimumMarginM": 5.104321832042287
+    },
+    {
+      "i": 210,
+      "id": "tower-G07-out",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 42.275,
+      "touchdown": {
+        "step": 4976,
+        "normalMps": -0.7772650199141148,
+        "tiltDeg": 0.010477232505612487,
+        "errorM": 0.6958212944712463
+      },
+      "externalKg": 1726.9054424579233,
+      "commands": 14,
+      "gateErrorM": 0.8994816569359145,
+      "gateSpeedMps": 9.971530604029795,
+      "minimumMarginM": 4.692361155585664
+    },
+    {
+      "i": 211,
+      "id": "tower-G07-back",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 42.25833333333333,
+      "touchdown": {
+        "step": 4974,
+        "normalMps": -0.7786840752522525,
+        "tiltDeg": 0.01042216745505611,
+        "errorM": 0.3638398204472314
+      },
+      "externalKg": 1729.2233647138025,
+      "commands": 16,
+      "gateErrorM": 0.7254948033850902,
+      "gateSpeedMps": 9.96672469081659,
+      "minimumMarginM": 4.72952551370092
+    },
+    {
+      "i": 212,
+      "id": "tower-G08-out",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 38.15,
+      "touchdown": {
+        "step": 4481,
+        "normalMps": -0.7746097921226999,
+        "tiltDeg": 0.008792207859910858,
+        "errorM": 0.5837460470692357
+      },
+      "externalKg": 1551.448584190175,
+      "commands": 13,
+      "gateErrorM": 0.6012881326181072,
+      "gateSpeedMps": 9.949994024245825,
+      "minimumMarginM": 5.919604381914664
+    },
+    {
+      "i": 213,
+      "id": "tower-G08-back",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 38.15,
+      "touchdown": {
+        "step": 4481,
+        "normalMps": -0.7746097921226998,
+        "tiltDeg": 0.008792207859910858,
+        "errorM": 0.5837460470705677
+      },
+      "externalKg": 1551.4485841901749,
+      "commands": 13,
+      "gateErrorM": 0.7252831982379401,
+      "gateSpeedMps": 9.967093065829431,
+      "minimumMarginM": 5.8126388589474205
+    },
+    {
+      "i": 214,
+      "id": "tower-G09-out",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.25,
+      "touchdown": {
+        "step": 4613,
+        "normalMps": -0.7795445188557105,
+        "tiltDeg": 0.008079288170481745,
+        "errorM": 0.14187121928309726
+      },
+      "externalKg": 1613.4030552606862,
+      "commands": 16,
+      "gateErrorM": 0.7180441353471466,
+      "gateSpeedMps": 9.966590615795212,
+      "minimumMarginM": 6.755949317911106
+    },
+    {
+      "i": 215,
+      "id": "tower-G09-back",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 39.25,
+      "touchdown": {
+        "step": 4613,
+        "normalMps": -0.7795445188557106,
+        "tiltDeg": 0.008079288170481745,
+        "errorM": 0.14187121928309726
+      },
+      "externalKg": 1613.4030552606866,
+      "commands": 16,
+      "gateErrorM": 0.7180441353471466,
+      "gateSpeedMps": 9.966590615795212,
+      "minimumMarginM": 6.755949317911106
+    },
+    {
+      "i": 216,
+      "id": "tower-G10-out",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 42.24166666666667,
+      "touchdown": {
+        "step": 4972,
+        "normalMps": -0.7718728309432076,
+        "tiltDeg": 0.010308234900121022,
+        "errorM": 0.7306306015420214
+      },
+      "externalKg": 1725.3755092509837,
+      "commands": 14,
+      "gateErrorM": 0.8350121853119569,
+      "gateSpeedMps": 9.97816824709048,
+      "minimumMarginM": 6.9517328748448906
+    },
+    {
+      "i": 217,
+      "id": "tower-G10-back",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 42.24166666666667,
+      "touchdown": {
+        "step": 4972,
+        "normalMps": -0.7718728309432077,
+        "tiltDeg": 0.010308234900121022,
+        "errorM": 0.730630601542578
+      },
+      "externalKg": 1725.3755092509837,
+      "commands": 14,
+      "gateErrorM": 0.7965949173623651,
+      "gateSpeedMps": 9.973001862157389,
+      "minimumMarginM": 6.9517328748448906
+    },
+    {
+      "i": 218,
+      "id": "tower-G11-out",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 42.641666666666666,
+      "touchdown": {
+        "step": 5020,
+        "normalMps": -0.7700673989787633,
+        "tiltDeg": 0.011195421104394636,
+        "errorM": 0.7328572849139778
+      },
+      "externalKg": 1740.5726477344344,
+      "commands": 14,
+      "gateErrorM": 0.8208851940053122,
+      "gateSpeedMps": 9.975633561866744,
+      "minimumMarginM": 4.894246442185463
+    },
+    {
+      "i": 219,
+      "id": "tower-G11-back",
+      "key": "gust42",
+      "completed": true,
+      "reason": "landed",
+      "precise": true,
+      "timeS": 42.641666666666666,
+      "touchdown": {
+        "step": 5020,
+        "normalMps": -0.7700673989787634,
+        "tiltDeg": 0.011195421104394636,
+        "errorM": 0.7328572849140332
+      },
+      "externalKg": 1740.5726477344344,
+      "commands": 14,
+      "gateErrorM": 0.8208851940053624,
+      "gateSpeedMps": 9.975633561866744,
+      "minimumMarginM": 4.894246442185406
+    }
+  ]
+}

@@ -25,7 +25,9 @@ export function measureControlState(sim){
   const q=b.quaternion.mult(attitude);q.normalize();sample.quaternion={...plain(q),w:q.w};
   const history=sim._observationHistory;history.push(sample);
   const time=sim.simTime-c.delayMs/1000;
-  while(history.length>2&&history[1].simTime<=time+1e-10)history.shift();
+  // Keep the latest sample at/before the requested time. Retaining two
+  // samples unconditionally added a whole control tick at zero latency.
+  while(history.length>1&&history[1].simTime<=time+1e-10)history.shift();
   // The first sample is held during the delay line's startup; the record
   // contains this initial condition, the entire delay line and PRNG state.
   sim._observation=structuredClone(history[0]);sim._observationBody=null;

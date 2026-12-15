@@ -15,7 +15,8 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Full 120 Hz scenarios and the DOM checks run serially on shared runners.
+    timeout-minutes: 65
     steps:
       - name: Checkout source and regression baselines
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -47,8 +48,7 @@ jobs:
           node-version: '22'
       - name: Check application and prepare public files
         run: |
-          node scripts/check-static.mjs
-          node scripts/prepare-pages.mjs
+          npm run release:pages
       - name: Configure Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Upload website

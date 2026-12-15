@@ -1,0 +1,112 @@
+/* The two secondary pages are scrollable inside the navigation bar, so
+   pressing Escape or returning to the main drive always remains reachable. */
+#game-menu:not([data-page=home]){grid-template-rows:86px minmax(0,1fr);padding-bottom:2vh;
+  background:linear-gradient(100deg,#050e1bf7 0%,#07101eef 32%,#07111dc4 74%,#0b16249e 100%)}
+#game-menu:not([data-page=home]) .menu-main{padding:clamp(10px,2.3vh,28px) 5px;align-items:safe center}
+#game-menu:not([data-page=home]) .launch-deck{display:none}
+#game-menu :is(#menu-tools,#menu-experiments){width:min(1120px,100%);margin-inline:auto}
+#game-menu :is(#menu-tools,#menu-experiments) .city-eyebrow{color:#c9d7e6;letter-spacing:.18em;font-size:12px}
+#game-menu :is(#menu-tools,#menu-experiments) h2{font-size:clamp(25px,2.2vw,38px);margin:8px 0 22px;line-height:1.15}
+#game-menu :is(#menu-tools,#menu-experiments) h3{display:flex;align-items:center;color:#f6faff;letter-spacing:.035em;gap:13px;
+  font-weight:600;font-size:16px;line-height:1.3;margin:0}
+.tool-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(18px,4vw,52px);row-gap:26px}
+.tool-groups section{min-width:0}
+#game-menu .tool-groups h3 span{color:var(--cool);font:600 13px/1 Consolas,monospace}
+#game-menu #menu-tools .tool-choices{display:block;background:#101c2bdb;border:1px solid var(--hair);border-radius:7px;margin-top:12px;overflow:hidden}
+#game-menu #menu-tools .tool-choices :is(button,a){
+  margin:0;background:none;border:none;border-radius:0;width:100%;padding:10px 17px;display:flex;text-decoration:none;text-align:left;
+  align-items:baseline;gap:12px;min-height:46px;color:#f3f7ff;font-size:14px;font-weight:500;line-height:1.45}
+#game-menu #menu-tools .tool-choices :is(button,a)+*{border-top:1px solid #9cb8ce21}
+.tool-choices b{font-weight:500}
+.tool-choices small{font-size:12px;color:#acbfd2;margin-left:auto;text-align:right}
+.tool-choices :is(button,a)::after{content:"→";font:16px Arial;color:#899fb4}
+.tool-choices a::after{content:"↗";color:var(--cool)}
+.tool-choices .input-config-open::after{margin-left:auto}
+#game-menu #menu-tools .tool-choices :is(button,a):is(:hover,:focus-visible){background:#243a4d;color:#fff;outline-offset:-3px}
+#game-menu #menu-tools .tool-choices :is(button,a):hover::after{color:var(--ember)}
+.training-events{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+#game-menu .training-events button{padding:0;overflow:hidden;display:block;background:#0e1e2d;border:1px solid #81a5c250;border-radius:8px;
+  text-align:left;color:#f3f8ff;position:relative;transition:border-color .16s}
+.training-events img{display:block;width:100%;height:clamp(125px,min(18vh,15vw),206px);object-fit:cover;transition:transform .4s ease-out}
+.training-events button span{display:block;position:relative;padding:14px 18px;background:#101d2b}
+.training-events b,.training-events small{display:block;margin-right:26px}
+.training-events b{font-size:clamp(17px,1.4vw,22px);font-weight:620}
+.training-events small{font-size:13px;color:#b3c3d2;margin-top:5px}
+.training-events span::after{position:absolute;content:"→";font:24px/1 Arial;color:var(--cool);right:17px;top:50%;transform:translateY(-50%)}
+#game-menu .training-events button:hover{border-color:var(--cool)}
+@media(prefers-reduced-motion:no-preference){.training-events button:hover img{transform:scale(1.04)}}
+#game-menu #menu-experiments h3{margin:26px 0 13px;font-size:15px;color:#e5eef9}
+#game-menu #menu-experiments h3::after{content:"";flex:1;height:1px;background:var(--hair)}
+#game-menu #experiment-container,#game-menu #menu-experiments .menu-actions{display:grid;gap:10px;margin:0}
+#game-menu #experiment-container{grid-template-columns:repeat(4,minmax(0,1fr))}
+#game-menu #experiment-container .experiment{border:1px solid var(--hair);border-radius:5px;padding:15px 12px;
+  background:#101d2be6;gap:12px;min-height:72px;width:100%;font-size:14px}
+#game-menu #experiment-container .experiment-number{color:var(--ember)}
+#game-menu #experiment-container .experiment-text strong{font-size:14px;letter-spacing:0}
+#game-menu #experiment-container .experiment-text small{font-size:12px;color:#acbfd2;letter-spacing:0}
+#game-menu #experiment-container .experiment-arrow{color:#abc1d4}
+#game-menu #menu-experiments .menu-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+#game-menu #menu-experiments .menu-actions button{display:flex;align-items:center;gap:6px;min-height:46px;
+  padding:10px 16px;background:#101d2bda;border:1px solid var(--hair);border-radius:5px;text-align:left;color:#e7f2ff;font-size:14px}
+#game-menu #menu-experiments .menu-actions kbd{margin-left:auto;flex-shrink:0}
+#game-menu #menu-experiments :is(.menu-actions button,.experiment):hover{border-color:var(--ember)}
+@media(max-width:1030px){
+  #game-menu #menu-tools .tool-choices :is(button,a){padding:11px 13px;gap:9px}
+  #game-menu #experiment-container .experiment{gap:9px}
+  #game-menu .experiment-arrow{display:none}
+}
+@media(max-width:840px){
+  .training-events{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #game-menu .tool-choices small{display:none}
+  #game-menu .tool-choices :is(button,a)::after{margin-left:auto}
+  #game-menu #menu-experiments .menu-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #game-menu #experiment-container{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .training-events{gap:10px}
+  .training-events button span{padding:10px 12px}
+  .training-events span::after{display:none}
+  .training-events b,.training-events small{margin-right:0}
+}
+@media(max-height:810px),(max-width:1000px){
+  #game-menu:not([data-page=home]){grid-template-rows:auto minmax(0,1fr)}
+  #game-menu:not([data-page=home]) .launch-nav{min-height:62px}
+  #game-menu:not([data-page=home]) .menu-main{padding:9px 4px}
+  #game-menu :is(#menu-tools,#menu-experiments) h2{margin:6px 0 16px}
+  #game-menu :is(#menu-tools,#menu-experiments) h3{font-size:15px}
+  #game-menu #menu-tools .tool-choices :is(button,a){min-height:41px;font-size:13px;padding:9px 12px}
+  #game-menu #menu-tools .tool-choices{margin-top:9px}
+  .tool-groups{row-gap:17px}
+  .training-events button span{padding-block:11px}
+  #game-menu #menu-experiments h3{margin:18px 0 10px}
+  #game-menu #experiment-container .experiment{padding:10px;min-height:63px}
+  #game-menu #menu-experiments .menu-actions button{min-height:43px;padding:8px 12px;font-size:13px}
+}
+@media(max-width:680px){
+  #game-menu:not([data-page=home]) .menu-main{align-items:flex-start}
+  #game-menu :is(#menu-tools,#menu-experiments) .city-eyebrow{display:none}
+  #game-menu :is(#menu-tools,#menu-experiments) h2{font-size:23px;margin:0 0 18px}
+  .tool-groups,.training-events{grid-template-columns:1fr}
+  #game-menu .tool-choices small{display:block}
+  #game-menu .tool-choices :is(button,a)::after{margin-left:0}
+  #game-menu .tool-choices .input-config-open::after{margin-left:auto}
+  #game-menu .training-events button{display:grid;grid-template-columns:36% minmax(0,1fr);align-items:stretch}
+  .training-events img{height:100%;min-height:76px;position:absolute;width:36%;left:0;top:0}
+  .training-events button span{grid-column:2;display:flex;flex-direction:column;justify-content:center;min-height:78px;gap:5px;padding:10px 11px}
+  .training-events b{font-size:15px}
+  .training-events small{font-size:12px;margin:0}
+  #game-menu #experiment-container .experiment-number{display:none}
+  #game-menu #menu-experiments .menu-actions button{padding:7px 9px;font-size:12px}
+  #game-menu #experiment-container,#game-menu #menu-experiments .menu-actions{gap:7px}
+}
+@media(max-width:395px){
+  #game-menu .tool-choices small{display:none}
+  #game-menu .tool-choices :is(button,a)::after{margin-left:auto}
+  #game-menu #experiment-container .experiment-text strong{font-size:13px}
+}
+@media(max-height:460px) and (orientation:landscape){
+  #game-menu:not([data-page=home]) .launch-nav{min-height:42px}
+  #game-menu:not([data-page=home]) .menu-main{align-items:start;padding-top:2px}
+  #game-menu :is(#menu-tools,#menu-experiments) .city-eyebrow{display:none}
+}
+
+#game-menu #menu-experiments .menu-actions button[aria-pressed=true]{background:#103439;color:#b0fff6;border-color:#60e5da}
+#game-menu #menu-experiments .menu-actions button[aria-pressed=true]::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:var(--cool)}

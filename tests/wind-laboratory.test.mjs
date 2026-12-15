@@ -2,6 +2,7 @@ import {REPORT_VERSION} from '../scripts/qa-report-version.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {GLTFLoader} from '../dist/vendor/addons/loaders/GLTFLoader.js';
 import * as THREE from '../dist/vendor/three.module.js';
 import {createWindLaboratory} from '../dist/wind-laboratory.js';
 import {WIND_LAB_GEOMETRY,WIND_LAB_SPAWN,WIND_LAB_DIMENSIONS} from '../dist/wind-lab-data.js';
@@ -32,12 +33,54 @@ test('The physical floor, roof and clear test volume use one metre-based datum',
   assert.equal(sim.geometry.some(g=>g.id==='ground'),false,'city ground leaked into wind laboratory');
 });
 
+const glb=readFileSync(new URL('../dist/assets/wind/impeller.glb',import.meta.url));
+const uploaded=await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.length),'');
+test('Blender impeller has two indexed PBR shells with finite normals, positive area and clearance for 12 rotors',()=>{
+  let tris=0;
+  const radii={};
+  assert.ok(glb.length<100000);
+  for(const name of ['Impeller','Inlet']){
+    const mesh=uploaded.scene.getObjectByName(name);
+    assert.ok(mesh?.isMesh&&mesh.material.isMeshStandardMaterial);
+    const {index,attributes:{position,normal}}=mesh.geometry;
+    assert.equal(position.count,normal.count);
+    let max=0,min=Infinity;
+    for(let i=0;i<position.count;i++){
+      const pt=new THREE.Vector3().fromBufferAttribute(position,i);
+      assert.ok(pt.toArray().every(Number.isFinite));assert.ok(Math.abs(pt.z)<.5);
+      const r=Math.hypot(pt.x,pt.y);
+      min=Math.min(r,min);max=Math.max(max,r);
+      close(new THREE.Vector3().fromBufferAttribute(normal,i).length(),1,.0001);
+    }
+    radii[name]={min,max};
+    assert.ok(index.count%3===0&&index.count>300);
+    for(let i=0;i<index.count;i+=3){
+      const points=[0,1,2].map(k=>new THREE.Vector3().fromBufferAttribute(position,index.getX(i+k)));
+      assert.ok(new THREE.Triangle(...points).getArea()>1e-9);
+    }
+    tris+=index.count/3;
+    mesh.geometry.dispose();mesh.material.dispose();
+  }
+  assert.ok(radii.Impeller.max<radii.Inlet.min);
+  assert.ok(radii.Inlet.max*2<9.4);
+  const fans=find('prescribed wind instrument fan rotors'),inlet=find('Intake shroud');
+  assert.equal(fans.count,12);assert.equal(inlet.count,fans.count);
+  // Include all instances. The renderer-free fallback geometry is replaced.
+  const oldTris=(fans.geometry.index.count+inlet.geometry.index.count)*fans.count/3;
+  profiles.impeller={radii,bytes:glb.length,triangles:tris*12,addedTriangles:tris*12-oldTris};
+});
+
 test('All qualities keep finite geometry and a bounded scene budget without reallocating meshes',()=>{
   const ids=[];lab.group.traverse(o=>{if(o.geometry)ids.push(o.uuid+':'+o.geometry.uuid);});
   for(const quality of ['balanced','high','ultra','balanced']){
     lab.setQuality(quality);lab.update({windVelocity:{x:0,y:0,z:12}},.1);profiles[quality]={...lab.stats.liveScene,shadowSize:lab.stats.renderBudget.shadowSize,tracers:lab.stats.prescribedFlow.tracers};
     const after=[];lab.group.traverse(o=>{if(!o.geometry)return;after.push(o.uuid+':'+o.geometry.uuid);for(const attribute of Object.values(o.geometry.attributes))assert.ok(attribute.array.every(Number.isFinite),quality+' '+o.name+' has nonfinite attributes');});
     assert.deepEqual(after,ids);assert.ok(lab.stats.liveScene.activeDistanceBatches<=40);assert.ok(lab.stats.liveScene.activeDistanceTriangles<35000);assert.equal(lab.stats.renderBudget.shadowCascades,1);assert.equal(lab.stats.renderBudget.pointLights,0);
+  }
+  for(const quality of ['balanced','high','ultra']){
+    const profile=profiles[quality];
+    profile.trianglesWithGLB=profile.activeDistanceTriangles+profiles.impeller.addedTriangles;
+    assert.ok(profile.trianglesWithGLB<70000);
   }
   assert.equal(profiles.balanced.tracers,44);assert.equal(profiles.high.tracers,100);assert.equal(profiles.ultra.tracers,160);
   assert.ok(profiles.balanced.activeDistanceTriangles<profiles.high.activeDistanceTriangles);
@@ -93,6 +136,6 @@ test('Disposal releases owned GPU resources once and leaves shared arrow geometr
   lab.dispose();lab.dispose();for(const count of counts.values())assert.equal(count,1);assert.equal(sharedDisposals,0);assert.equal(scene.children.length,0);assert.equal(scene.background,null);assert.equal(scene.fog,null);
 });
 
-const sourceFiles=['dist/wind-lab-data.js','dist/wind-laboratory.js','tests/wind-laboratory.test.mjs'],sourceHashes=Object.fromEntries(sourceFiles.map(path=>[path,createHash('sha256').update(readFileSync(new URL('../'+path,import.meta.url))).digest('hex')]));
+const sourceFiles=['art/wind-rotor.py','dist/wind-room.js','dist/assets/wind/impeller.glb','dist/wind-lab-data.js','dist/wind-laboratory.js','tests/wind-laboratory.test.mjs'],sourceHashes=Object.fromEntries(sourceFiles.map(path=>[path,createHash('sha256').update(readFileSync(new URL('../'+path,import.meta.url))).digest('hex')]));
 writeFileSync(new URL(`../qa/wind-laboratory-${REPORT_VERSION}.json`,import.meta.url),JSON.stringify({version:REPORT_VERSION,generatedAt:new Date().toISOString(),scope:'Node geometry, actual static physics raycasts, passive tracer math and render-state failure handling. No browser images, real GPU compilation, reflection success-path image validation or FPS measurement.',tests:results,sourceHashes,physicalSolids:WIND_LAB_GEOMETRY.length,profiles},null,2)+'\n');
 console.log(`Wind laboratory: ${results.length} checks passed.`);

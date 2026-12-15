@@ -1,0 +1,3023 @@
+{
+  "modelVersion": "2.0.0",
+  "modelBuildId": "ad3254aac688cd010f8f9d5d2a0d9e32782d4e7ae4f83bd4597635362c4590ce",
+  "protocol": "rfl.height-delay.v1",
+  "scope": "One crosswind schedule. Eight independent deterministic observer seeds. Delay affects sensing in both loops. Ideal vertical linearization uses a symmetric 45 ms actuator. Actual runs include valve asymmetry, contacts, lateral and attitude loops and both layers of limits.",
+  "stimulus": {
+    "profile": "crosswind",
+    "seed": 79219,
+    "delayMs": 75
+  },
+  "defaultConditions": {
+    "task": {
+      "schema": "roadster.landing-task",
+      "version": 1,
+      "name": "Wind crosswind / seed 79219",
+      "seed": 31415,
+      "supplyMode": "bench",
+      "initialPressureBar": 350,
+      "targetHeightM": 2.5,
+      "timeoutS": 16,
+      "nozzleScale": 1,
+      "landingRadiusM": 1.5,
+      "disturbances": [
+        {
+          "timeS": 1.5,
+          "speedMps": 10.544628,
+          "directionDeg": 70.893793,
+          "gustMps": 3.141257,
+          "gustPeriodS": 1.363598
+        },
+        {
+          "timeS": 2.6,
+          "speedMps": 11.101956,
+          "directionDeg": 287.902879,
+          "gustMps": 3.433938,
+          "gustPeriodS": 1.577435
+        },
+        {
+          "timeS": 3.8,
+          "speedMps": 9.62185,
+          "directionDeg": 113.105012,
+          "gustMps": 3.683482,
+          "gustPeriodS": 2.518557
+        },
+        {
+          "timeS": 5,
+          "speedMps": 11.407157,
+          "directionDeg": 288.855873,
+          "gustMps": 3.040478,
+          "gustPeriodS": 2.532831
+        },
+        {
+          "timeS": 7.5,
+          "speedMps": 0,
+          "directionDeg": 0,
+          "gustMps": 0,
+          "gustPeriodS": 3
+        }
+      ],
+      "faultTimeS": 4.5,
+      "nozzleId": "lift-FL"
+    },
+    "observation": {
+      "enabled": true,
+      "seed": 31415,
+      "delayMs": 75,
+      "positionNoiseM": 0.015,
+      "velocityNoiseMps": 0.035,
+      "attitudeNoiseDeg": 0.1,
+      "angularRateNoiseRadS": 0.004
+    }
+  },
+  "laws": [
+    {
+      "algorithm": {
+        "schema": "roadster.height-controller",
+        "version": 1,
+        "name": "PD / height outer loop",
+        "interfaceVersion": "height-outer-acceleration-1",
+        "controlHz": 60,
+        "outputLimit": 6,
+        "slewLimit": 18,
+        "root": {
+          "op": "sub",
+          "args": [
+            {
+              "op": "mul",
+              "args": [
+                {
+                  "op": "const",
+                  "value": 3.2
+                },
+                {
+                  "op": "input",
+                  "name": "error"
+                }
+              ]
+            },
+            {
+              "op": "mul",
+              "args": [
+                {
+                  "op": "const",
+                  "value": 3.6
+                },
+                {
+                  "op": "input",
+                  "name": "verticalSpeed"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "formula": "3.2 * e - 3.6 * v"
+    },
+    {
+      "algorithm": {
+        "schema": "roadster.height-controller",
+        "version": 1,
+        "name": "PD / high gain",
+        "interfaceVersion": "height-outer-acceleration-1",
+        "controlHz": 60,
+        "outputLimit": 6,
+        "slewLimit": 18,
+        "root": {
+          "op": "sub",
+          "args": [
+            {
+              "op": "mul",
+              "args": [
+                {
+                  "op": "const",
+                  "value": 17
+                },
+                {
+                  "op": "input",
+                  "name": "error"
+                }
+              ]
+            },
+            {
+              "op": "mul",
+              "args": [
+                {
+                  "op": "const",
+                  "value": 6
+                },
+                {
+                  "op": "input",
+                  "name": "verticalSpeed"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "formula": "17 * e - 6 * v"
+    }
+  ],
+  "windows": [
+    {
+      "delaySteps": 0,
+      "delayMs": 0,
+      "a": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.977294921875,
+          "hi": 0.9772958755493164
+        }
+      },
+      "b": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9390926361083984,
+          "hi": 0.9390935897827148
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1369,
+            "initial": "fnv1a32-d531b287",
+            "terminal": "fnv1a32-26bc2a28",
+            "impactMps": 0.3240448018609003,
+            "tiltDeg": 0.006365819931543526,
+            "settlingS": 2.091666666666667,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.1495541429111794
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1263,
+            "initial": "fnv1a32-d531b287",
+            "terminal": "fnv1a32-3ccd2aa8",
+            "impactMps": 0.5234355993215168,
+            "tiltDeg": 0.010260879987758,
+            "settlingS": 0.5583333333333333,
+            "limitsS": 3.166666666666658,
+            "windM": 0.003910611651982247
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1370,
+            "initial": "fnv1a32-511558da",
+            "terminal": "fnv1a32-846ddd42",
+            "impactMps": 0.32250383121405957,
+            "tiltDeg": 0.007971703860160459,
+            "settlingS": 2.075,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.14900479860266838
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1263,
+            "initial": "fnv1a32-511558da",
+            "terminal": "fnv1a32-1ed7ca59",
+            "impactMps": 0.5112046575474406,
+            "tiltDeg": 0.002197441755768428,
+            "settlingS": 0.55,
+            "limitsS": 3.3999999999999906,
+            "windM": 0.0036467589307941995
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1370,
+            "initial": "fnv1a32-bcc0ac4c",
+            "terminal": "fnv1a32-8a6ce608",
+            "impactMps": 0.3257447387518169,
+            "tiltDeg": 0.005452928067221974,
+            "settlingS": 2.066666666666667,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.1473465689672654
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1263,
+            "initial": "fnv1a32-bcc0ac4c",
+            "terminal": "fnv1a32-11564cd7",
+            "impactMps": 0.497959295527392,
+            "tiltDeg": 0.012675992723342728,
+            "settlingS": 0.8666666666666667,
+            "limitsS": 3.1833333333333247,
+            "windM": 0.004105521910408893
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1369,
+            "initial": "fnv1a32-da263057",
+            "terminal": "fnv1a32-b3b8c456",
+            "impactMps": 0.3304058468459923,
+            "tiltDeg": 0.01809647089185899,
+            "settlingS": 2.0833333333333335,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.14815662144316286
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1263,
+            "initial": "fnv1a32-da263057",
+            "terminal": "fnv1a32-b2c99fa6",
+            "impactMps": 0.5203240467725093,
+            "tiltDeg": 0.007057135925915998,
+            "settlingS": 0.5666666666666667,
+            "limitsS": 3.333333333333324,
+            "windM": 0.002732086433109221
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1369,
+            "initial": "fnv1a32-1c234f90",
+            "terminal": "fnv1a32-4414a4e5",
+            "impactMps": 0.33149714305553996,
+            "tiltDeg": 0.010491761479143016,
+            "settlingS": 2.0833333333333335,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.1496205146488517
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1264,
+            "initial": "fnv1a32-1c234f90",
+            "terminal": "fnv1a32-14fde406",
+            "impactMps": 0.5205997543218622,
+            "tiltDeg": 0.0030626223664726084,
+            "settlingS": 0.5666666666666667,
+            "limitsS": 3.2833333333333243,
+            "windM": 0.002967803242717861
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1369,
+            "initial": "fnv1a32-13b60b8a",
+            "terminal": "fnv1a32-a80a8fac",
+            "impactMps": 0.3305141190921655,
+            "tiltDeg": 0.005512431420596862,
+            "settlingS": 2.058333333333333,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.14580867123579322
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1264,
+            "initial": "fnv1a32-13b60b8a",
+            "terminal": "fnv1a32-0fbbabd2",
+            "impactMps": 0.5126414124913109,
+            "tiltDeg": 0.010051051024766946,
+            "settlingS": 0.5583333333333333,
+            "limitsS": 3.133333333333325,
+            "windM": 0.0024965066399476937
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1369,
+            "initial": "fnv1a32-bfcc0b9d",
+            "terminal": "fnv1a32-2ccdc6e9",
+            "impactMps": 0.3330789291568299,
+            "tiltDeg": 0.011538416454488259,
+            "settlingS": 2.058333333333333,
+            "limitsS": 0.049999999999999996,
+            "windM": 0.14753494007520937
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1264,
+            "initial": "fnv1a32-bfcc0b9d",
+            "terminal": "fnv1a32-e4da71d8",
+            "impactMps": 0.5236650508256074,
+            "tiltDeg": 0.0035614460462564447,
+            "settlingS": 0.5666666666666667,
+            "limitsS": 3.083333333333325,
+            "windM": 0.002122070516643396
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1368,
+            "initial": "fnv1a32-16191219",
+            "terminal": "fnv1a32-b27177b3",
+            "impactMps": 0.3259948265313292,
+            "tiltDeg": 0.007222913747312569,
+            "settlingS": 2.0833333333333335,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.14874464175585364
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1263,
+            "initial": "fnv1a32-16191219",
+            "terminal": "fnv1a32-2928f8c1",
+            "impactMps": 0.5084457282128607,
+            "tiltDeg": 0.011779221291353871,
+            "settlingS": 0.5666666666666667,
+            "limitsS": 3.083333333333325,
+            "windM": 0.0033092749287406825
+          }
+        }
+      ]
+    },
+    {
+      "delaySteps": 1,
+      "delayMs": 8.333333333333334,
+      "a": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9775686264038086,
+          "hi": 0.977569580078125
+        }
+      },
+      "b": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9361486434936523,
+          "hi": 0.9361495971679688
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1368,
+            "initial": "fnv1a32-45196657",
+            "terminal": "fnv1a32-b7a69715",
+            "impactMps": 0.33034396402588495,
+            "tiltDeg": 0.0062363770754175415,
+            "settlingS": 2.091666666666667,
+            "limitsS": 0.03333333333333333,
+            "windM": 0.14790487452986667
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1262,
+            "initial": "fnv1a32-45196657",
+            "terminal": "fnv1a32-4fadd908",
+            "impactMps": 0.525792984857539,
+            "tiltDeg": 0.009071912867852193,
+            "settlingS": 0.55,
+            "limitsS": 3.1833333333333247,
+            "windM": 0.0030890464807772043
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1368,
+            "initial": "fnv1a32-acce198a",
+            "terminal": "fnv1a32-ebe08254",
+            "impactMps": 0.3355056899369648,
+            "tiltDeg": 0.011441436475567742,
+            "settlingS": 2.058333333333333,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.14580278324939774
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1262,
+            "initial": "fnv1a32-acce198a",
+            "terminal": "fnv1a32-e767f7ce",
+            "impactMps": 0.5155068889925194,
+            "tiltDeg": 0.002100953363048764,
+            "settlingS": 0.7833333333333334,
+            "limitsS": 3.516666666666657,
+            "windM": 0.003144691706587522
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1368,
+            "initial": "fnv1a32-54dda780",
+            "terminal": "fnv1a32-90c3377b",
+            "impactMps": 0.32609195051648093,
+            "tiltDeg": 0.0038250632012894912,
+            "settlingS": 2.058333333333333,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.1458690863447869
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1262,
+            "initial": "fnv1a32-54dda780",
+            "terminal": "fnv1a32-0924ff92",
+            "impactMps": 0.5196727481792813,
+            "tiltDeg": 0.014644968813469545,
+            "settlingS": 0.5416666666666667,
+            "limitsS": 3.416666666666657,
+            "windM": 0.00282451184386301
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1367,
+            "initial": "fnv1a32-c974d507",
+            "terminal": "fnv1a32-7b0cf6cb",
+            "impactMps": 0.3402369909274491,
+            "tiltDeg": 0.01883590494149491,
+            "settlingS": 2.075,
+            "limitsS": 0.06666666666666667,
+            "windM": 0.14685429998079222
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1263,
+            "initial": "fnv1a32-c974d507",
+            "terminal": "fnv1a32-5212b2bb",
+            "impactMps": 0.514097492127814,
+            "tiltDeg": 0.014286989425025489,
+            "settlingS": 0.55,
+            "limitsS": 2.916666666666659,
+            "windM": 0.0026199290941740123
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1368,
+            "initial": "fnv1a32-583ae70c",
+            "terminal": "fnv1a32-43b807dd",
+            "impactMps": 0.32530692468551264,
+            "tiltDeg": 0.0062560748772593966,
+            "settlingS": 2.058333333333333,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.1457516556006633
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1263,
+            "initial": "fnv1a32-583ae70c",
+            "terminal": "fnv1a32-49ce0c14",
+            "impactMps": 0.5147581325861414,
+            "tiltDeg": 0.0034748203099919713,
+            "settlingS": 0.5416666666666667,
+            "limitsS": 3.466666666666657,
+            "windM": 0.0037490749173424614
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1366,
+            "initial": "fnv1a32-971393da",
+            "terminal": "fnv1a32-dd567b21",
+            "impactMps": 0.337337932953868,
+            "tiltDeg": 0.00620619412069368,
+            "settlingS": 2.075,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.14691008630865926
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1262,
+            "initial": "fnv1a32-971393da",
+            "terminal": "fnv1a32-70f9f5b7",
+            "impactMps": 0.5135262033798951,
+            "tiltDeg": 0.012144501365328266,
+            "settlingS": 0.8333333333333333,
+            "limitsS": 3.633333333333323,
+            "windM": 0.004310260962831586
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1368,
+            "initial": "fnv1a32-a53a146d",
+            "terminal": "fnv1a32-10ad0a10",
+            "impactMps": 0.3278484616092861,
+            "tiltDeg": 0.014249268583330218,
+            "settlingS": 2.058333333333333,
+            "limitsS": 0.049999999999999996,
+            "windM": 0.14646699061112436
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1262,
+            "initial": "fnv1a32-a53a146d",
+            "terminal": "fnv1a32-25de50e1",
+            "impactMps": 0.5234334826220487,
+            "tiltDeg": 0.004662980543854982,
+            "settlingS": 0.8583333333333334,
+            "limitsS": 3.433333333333324,
+            "windM": 0.003671246982875561
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1367,
+            "initial": "fnv1a32-75b297ed",
+            "terminal": "fnv1a32-c20db22f",
+            "impactMps": 0.3293647114350297,
+            "tiltDeg": 0.007274434996001524,
+            "settlingS": 2.058333333333333,
+            "limitsS": 0.18333333333333332,
+            "windM": 0.14489393218987323
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1262,
+            "initial": "fnv1a32-75b297ed",
+            "terminal": "fnv1a32-68dbdf47",
+            "impactMps": 0.5311858074090162,
+            "tiltDeg": 0.01308244240292767,
+            "settlingS": 0.5416666666666667,
+            "limitsS": 3.416666666666657,
+            "windM": 0.0032231026982548114
+          }
+        }
+      ]
+    },
+    {
+      "delaySteps": 2,
+      "delayMs": 16.666666666666668,
+      "a": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9778156280517578,
+          "hi": 0.9778165817260742
+        }
+      },
+      "b": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.933408260345459,
+          "hi": 0.9334092140197754
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1366,
+            "initial": "fnv1a32-10907444",
+            "terminal": "fnv1a32-91344c46",
+            "impactMps": 0.3256591921698285,
+            "tiltDeg": 0.006739584315660764,
+            "settlingS": 2.075,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.14561227600293158
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1261,
+            "initial": "fnv1a32-10907444",
+            "terminal": "fnv1a32-818c29e2",
+            "impactMps": 0.5213847569748303,
+            "tiltDeg": 0.011135330078229073,
+            "settlingS": 0.8166666666666667,
+            "limitsS": 3.2333333333333245,
+            "windM": 0.005287511822582474
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1367,
+            "initial": "fnv1a32-8a071cbb",
+            "terminal": "fnv1a32-337324b0",
+            "impactMps": 0.32510072022923997,
+            "tiltDeg": 0.006780451586923281,
+            "settlingS": 2.058333333333333,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.14506117843810104
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1261,
+            "initial": "fnv1a32-8a071cbb",
+            "terminal": "fnv1a32-3f171538",
+            "impactMps": 0.5156918000041977,
+            "tiltDeg": 0.0008993508199301689,
+            "settlingS": 0.95,
+            "limitsS": 3.6166666666666565,
+            "windM": 0.013108731225287986
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1368,
+            "initial": "fnv1a32-d1668689",
+            "terminal": "fnv1a32-af51b1cf",
+            "impactMps": 0.3243301554998975,
+            "tiltDeg": 0.0034245874279214853,
+            "settlingS": 2.05,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.14340096759977902
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1261,
+            "initial": "fnv1a32-d1668689",
+            "terminal": "fnv1a32-8e709a20",
+            "impactMps": 0.49967777301071853,
+            "tiltDeg": 0.012636323521362762,
+            "settlingS": 0.8916666666666666,
+            "limitsS": 3.241666666666658,
+            "windM": 0.007384600108850075
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1366,
+            "initial": "fnv1a32-2ee21ec8",
+            "terminal": "fnv1a32-4ef81ac4",
+            "impactMps": 0.3324433066290098,
+            "tiltDeg": 0.01887640498658699,
+            "settlingS": 2.066666666666667,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.14419348066756926
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1261,
+            "initial": "fnv1a32-2ee21ec8",
+            "terminal": "fnv1a32-d3793ef9",
+            "impactMps": 0.5152663530888775,
+            "tiltDeg": 0.0060760158215089925,
+            "settlingS": 0.5333333333333334,
+            "limitsS": 3.2833333333333243,
+            "windM": 0.0034136065729876764
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1366,
+            "initial": "fnv1a32-28575495",
+            "terminal": "fnv1a32-dcbe00b6",
+            "impactMps": 0.33237225591785113,
+            "tiltDeg": 0.009806610361506124,
+            "settlingS": 2.066666666666667,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.14566681594958675
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1262,
+            "initial": "fnv1a32-28575495",
+            "terminal": "fnv1a32-a91cb947",
+            "impactMps": 0.5217461831643803,
+            "tiltDeg": 0.0029047230486099035,
+            "settlingS": 0.8166666666666667,
+            "limitsS": 3.433333333333324,
+            "windM": 0.004425652007093757
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1367,
+            "initial": "fnv1a32-8468b15d",
+            "terminal": "fnv1a32-d97aec94",
+            "impactMps": 0.3303730981165137,
+            "tiltDeg": 0.007056922121682878,
+            "settlingS": 2.05,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.1418339102797034
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1262,
+            "initial": "fnv1a32-8468b15d",
+            "terminal": "fnv1a32-4d549ae3",
+            "impactMps": 0.5098713192854646,
+            "tiltDeg": 0.0110743708354937,
+            "settlingS": 0.95,
+            "limitsS": 3.383333333333324,
+            "windM": 0.01178261490755061
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1366,
+            "initial": "fnv1a32-ec047d14",
+            "terminal": "fnv1a32-cc763c89",
+            "impactMps": 0.33649010684177894,
+            "tiltDeg": 0.012715799307333152,
+            "settlingS": 2.05,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.14359118927524864
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1262,
+            "initial": "fnv1a32-ec047d14",
+            "terminal": "fnv1a32-4fbf7258",
+            "impactMps": 0.5233094085430877,
+            "tiltDeg": 0.003745921180195117,
+            "settlingS": 0.8999999999999999,
+            "limitsS": 3.299999999999991,
+            "windM": 0.007345461890954549
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1365,
+            "initial": "fnv1a32-b5c89826",
+            "terminal": "fnv1a32-2638df50",
+            "impactMps": 0.3255066225661705,
+            "tiltDeg": 0.006854426884942493,
+            "settlingS": 2.075,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.1447527491031735
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1261,
+            "initial": "fnv1a32-b5c89826",
+            "terminal": "fnv1a32-d2e84142",
+            "impactMps": 0.5102322758749401,
+            "tiltDeg": 0.01137184660218603,
+            "settlingS": 0.5249999999999999,
+            "limitsS": 3.1499999999999915,
+            "windM": 0.0042982764766510365
+          }
+        }
+      ]
+    },
+    {
+      "delaySteps": 3,
+      "delayMs": 25,
+      "a": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9780416488647461,
+          "hi": 0.9780426025390625
+        }
+      },
+      "b": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9324827194213867,
+          "hi": 0.9324836730957031
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1365,
+            "initial": "fnv1a32-9680323c",
+            "terminal": "fnv1a32-d82b4688",
+            "impactMps": 0.3300486575758714,
+            "tiltDeg": 0.007062606355532084,
+            "settlingS": 2.0833333333333335,
+            "limitsS": 0.016666666666666666,
+            "windM": 0.14403626964085364
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1260,
+            "initial": "fnv1a32-9680323c",
+            "terminal": "fnv1a32-1f2cad2c",
+            "impactMps": 0.5226417551664805,
+            "tiltDeg": 0.009481568998429626,
+            "settlingS": 0.8999999999999999,
+            "limitsS": 3.433333333333324,
+            "windM": 0.010685575736523784
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1365,
+            "initial": "fnv1a32-eb28028b",
+            "terminal": "fnv1a32-b18d1f9c",
+            "impactMps": 0.3390637500445617,
+            "tiltDeg": 0.010051921144445839,
+            "settlingS": 2.0416666666666665,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.14191153580614224
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1260,
+            "initial": "fnv1a32-eb28028b",
+            "terminal": "fnv1a32-d4e5b2b9",
+            "impactMps": 0.5174839654943839,
+            "tiltDeg": 0.0015437268499388023,
+            "settlingS": 1.3333333333333335,
+            "limitsS": 3.849999999999989,
+            "windM": 0.0183009524690538
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1365,
+            "initial": "fnv1a32-c2fc4fcd",
+            "terminal": "fnv1a32-99171393",
+            "impactMps": 0.3303078401999494,
+            "tiltDeg": 0.00284766646540304,
+            "settlingS": 2.05,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.14198557559302458
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1260,
+            "initial": "fnv1a32-c2fc4fcd",
+            "terminal": "fnv1a32-1e449b14",
+            "impactMps": 0.5191317780895266,
+            "tiltDeg": 0.014156006220215619,
+            "settlingS": 0.9166666666666667,
+            "limitsS": 3.6499999999999897,
+            "windM": 0.0101775774809787
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1364,
+            "initial": "fnv1a32-1fa03138",
+            "terminal": "fnv1a32-eb1c1782",
+            "impactMps": 0.3391282777975724,
+            "tiltDeg": 0.018318359760425295,
+            "settlingS": 2.066666666666667,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.1429697249937912
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1261,
+            "initial": "fnv1a32-1fa03138",
+            "terminal": "fnv1a32-7b7dd51c",
+            "impactMps": 0.5147061090350942,
+            "tiltDeg": 0.01678436948752249,
+            "settlingS": 0.7916666666666667,
+            "limitsS": 3.1499999999999915,
+            "windM": 0.004291588654450176
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1366,
+            "initial": "fnv1a32-c34d0781",
+            "terminal": "fnv1a32-2027e8b6",
+            "impactMps": 0.32777959182559024,
+            "tiltDeg": 0.004680702568084834,
+            "settlingS": 2.0416666666666665,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.14186520548762205
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1261,
+            "initial": "fnv1a32-c34d0781",
+            "terminal": "fnv1a32-5de8ff23",
+            "impactMps": 0.5127536324762892,
+            "tiltDeg": 0.003096277294765795,
+            "settlingS": 0.9083333333333334,
+            "limitsS": 3.708333333333323,
+            "windM": 0.008092371199285495
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1363,
+            "initial": "fnv1a32-d738c8cd",
+            "terminal": "fnv1a32-1e4361fa",
+            "impactMps": 0.3379593487709682,
+            "tiltDeg": 0.007905043445223654,
+            "settlingS": 2.066666666666667,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.14302816695536844
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1260,
+            "initial": "fnv1a32-d738c8cd",
+            "terminal": "fnv1a32-c76ed55b",
+            "impactMps": 0.5191994627927373,
+            "tiltDeg": 0.013448516973563092,
+            "settlingS": 0.8583333333333334,
+            "limitsS": 3.59999999999999,
+            "windM": 0.006830425578609218
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1365,
+            "initial": "fnv1a32-73104eb4",
+            "terminal": "fnv1a32-c78a8e14",
+            "impactMps": 0.33178736661956837,
+            "tiltDeg": 0.014195301699127721,
+            "settlingS": 2.0416666666666665,
+            "limitsS": 0.06666666666666667,
+            "windM": 0.14255703181303264
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1260,
+            "initial": "fnv1a32-73104eb4",
+            "terminal": "fnv1a32-8302826e",
+            "impactMps": 0.5203564803347781,
+            "tiltDeg": 0.004211931900683491,
+            "settlingS": 0.875,
+            "limitsS": 3.4499999999999904,
+            "windM": 0.0061758613499635065
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1365,
+            "initial": "fnv1a32-59878eba",
+            "terminal": "fnv1a32-b8665cc6",
+            "impactMps": 0.33125140351520027,
+            "tiltDeg": 0.006320579536804725,
+            "settlingS": 2.05,
+            "limitsS": 0.18333333333333332,
+            "windM": 0.14098429434431733
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1260,
+            "initial": "fnv1a32-59878eba",
+            "terminal": "fnv1a32-8f55e859",
+            "impactMps": 0.5351393583167742,
+            "tiltDeg": 0.011763630316403486,
+            "settlingS": 0.8833333333333333,
+            "limitsS": 3.4833333333333236,
+            "windM": 0.007944865767556276
+          }
+        }
+      ]
+    },
+    {
+      "delaySteps": 4,
+      "delayMs": 33.333333333333336,
+      "a": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9782495498657227,
+          "hi": 0.9782505035400391
+        }
+      },
+      "b": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.935117244720459,
+          "hi": 0.9351181983947754
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1364,
+            "initial": "fnv1a32-76d1981b",
+            "terminal": "fnv1a32-b1a36660",
+            "impactMps": 0.3289230639564442,
+            "tiltDeg": 0.008788786974038187,
+            "settlingS": 2.058333333333333,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.14181330346672213
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1259,
+            "initial": "fnv1a32-76d1981b",
+            "terminal": "fnv1a32-c103b50f",
+            "impactMps": 0.5149094263351538,
+            "tiltDeg": 0.011850392445816205,
+            "settlingS": 1.4249999999999998,
+            "limitsS": 3.6166666666666565,
+            "windM": 0.024932220114334318
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1364,
+            "initial": "fnv1a32-0e15cd90",
+            "terminal": "fnv1a32-f8885714",
+            "impactMps": 0.3250552246028015,
+            "tiltDeg": 0.0038066810543655495,
+            "settlingS": 2.05,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.14123286487500084
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1259,
+            "initial": "fnv1a32-0e15cd90",
+            "terminal": "fnv1a32-a59b86f3",
+            "impactMps": 0.517650519828541,
+            "tiltDeg": 0.001703907014127717,
+            "settlingS": 1.3166666666666669,
+            "limitsS": 3.6499999999999897,
+            "windM": 0.016174033602544324
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1365,
+            "initial": "fnv1a32-1081cc7c",
+            "terminal": "fnv1a32-2b701131",
+            "impactMps": 0.32526492797152773,
+            "tiltDeg": 0.0032149537982341524,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.13959089619013632
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1259,
+            "initial": "fnv1a32-1081cc7c",
+            "terminal": "fnv1a32-c57ae972",
+            "impactMps": 0.5001371912124843,
+            "tiltDeg": 0.011907576068201262,
+            "settlingS": 1.4166666666666665,
+            "limitsS": 3.6166666666666565,
+            "windM": 0.02345093544712569
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1364,
+            "initial": "fnv1a32-c1ce23b1",
+            "terminal": "fnv1a32-ed4cfd12",
+            "impactMps": 0.33099106152270996,
+            "tiltDeg": 0.018234565397615882,
+            "settlingS": 2.05,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.14039436375618025
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1259,
+            "initial": "fnv1a32-c1ce23b1",
+            "terminal": "fnv1a32-a62f54a0",
+            "impactMps": 0.5073267334326776,
+            "tiltDeg": 0.008352591665433852,
+            "settlingS": 0.9166666666666667,
+            "limitsS": 3.683333333333323,
+            "windM": 0.01210364075161468
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1364,
+            "initial": "fnv1a32-0fe6cb60",
+            "terminal": "fnv1a32-de52f72b",
+            "impactMps": 0.3366695832485176,
+            "tiltDeg": 0.005766413398760932,
+            "settlingS": 2.05,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.14187169122935625
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1260,
+            "initial": "fnv1a32-0fe6cb60",
+            "terminal": "fnv1a32-b581a962",
+            "impactMps": 0.5245095028325331,
+            "tiltDeg": 0.003030049660865632,
+            "settlingS": 0.8916666666666666,
+            "limitsS": 3.5666666666666567,
+            "windM": 0.009720404583715063
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1364,
+            "initial": "fnv1a32-39c0e4b4",
+            "terminal": "fnv1a32-d09925ba",
+            "impactMps": 0.334269465916752,
+            "tiltDeg": 0.009400249375324791,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.137995093746988
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1260,
+            "initial": "fnv1a32-39c0e4b4",
+            "terminal": "fnv1a32-9c3d77d3",
+            "impactMps": 0.5110829239156267,
+            "tiltDeg": 0.012061094902181886,
+            "settlingS": 1.3166666666666669,
+            "limitsS": 3.3999999999999906,
+            "windM": 0.015979345862718968
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1363,
+            "initial": "fnv1a32-c94bab09",
+            "terminal": "fnv1a32-d3154fee",
+            "impactMps": 0.33702252943912864,
+            "tiltDeg": 0.013247352296555936,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.13976699289713876
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1260,
+            "initial": "fnv1a32-c94bab09",
+            "terminal": "fnv1a32-f38d2db5",
+            "impactMps": 0.5201714982298451,
+            "tiltDeg": 0.0029718290932199388,
+            "settlingS": 1.3833333333333333,
+            "limitsS": 3.4999999999999902,
+            "windM": 0.020420873492043416
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1363,
+            "initial": "fnv1a32-2b131ed7",
+            "terminal": "fnv1a32-bcd5e9a8",
+            "impactMps": 0.32831673083965895,
+            "tiltDeg": 0.004767231236971478,
+            "settlingS": 2.058333333333333,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.1408856679147347
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1259,
+            "initial": "fnv1a32-2b131ed7",
+            "terminal": "fnv1a32-1334063a",
+            "impactMps": 0.507038748858319,
+            "tiltDeg": 0.010864348198468073,
+            "settlingS": 0.8999999999999999,
+            "limitsS": 3.3166666666666575,
+            "windM": 0.011494960517891124
+          }
+        }
+      ]
+    },
+    {
+      "delaySteps": 5,
+      "delayMs": 41.666666666666664,
+      "a": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9784421920776367,
+          "hi": 0.9784431457519531
+        }
+      },
+      "b": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9407100677490234,
+          "hi": 0.9407110214233398
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1363,
+            "initial": "fnv1a32-8d2c8ec8",
+            "terminal": "fnv1a32-e08015f4",
+            "impactMps": 0.33155492316022844,
+            "tiltDeg": 0.009950464054138318,
+            "settlingS": 2.066666666666667,
+            "limitsS": 0.03333333333333333,
+            "windM": 0.1402870414742441
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1259,
+            "initial": "fnv1a32-8d2c8ec8",
+            "terminal": "fnv1a32-ac6d2376",
+            "impactMps": 0.5207491202314065,
+            "tiltDeg": 0.00932064117305499,
+            "settlingS": 1.5,
+            "limitsS": 3.9499999999999886,
+            "windM": 0.03198313003874172
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1363,
+            "initial": "fnv1a32-d10b9eb3",
+            "terminal": "fnv1a32-c08de4ba",
+            "impactMps": 0.33843759135447427,
+            "tiltDeg": 0.0055868091048845905,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.13815730761714454
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1258,
+            "initial": "fnv1a32-d10b9eb3",
+            "terminal": "fnv1a32-16f34e80",
+            "impactMps": 0.515648024874673,
+            "tiltDeg": 0.0009831343849337527,
+            "settlingS": 1.9083333333333332,
+            "limitsS": 4.216666666666666,
+            "windM": 0.038921225830985166
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1362,
+            "initial": "fnv1a32-81740b51",
+            "terminal": "fnv1a32-58055792",
+            "impactMps": 0.33169093993819004,
+            "tiltDeg": 0.003919845275103601,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.13821348421901036
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1258,
+            "initial": "fnv1a32-81740b51",
+            "terminal": "fnv1a32-0af0d1ca",
+            "impactMps": 0.5172139510347413,
+            "tiltDeg": 0.013937635505451884,
+            "settlingS": 1.3333333333333335,
+            "limitsS": 3.8166666666666558,
+            "windM": 0.01622374142406172
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1362,
+            "initial": "fnv1a32-7d378860",
+            "terminal": "fnv1a32-576b648a",
+            "impactMps": 0.33913849955016756,
+            "tiltDeg": 0.015787612301960505,
+            "settlingS": 2.05,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.13923682928808234
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1259,
+            "initial": "fnv1a32-7d378860",
+            "terminal": "fnv1a32-6f2c93ed",
+            "impactMps": 0.5134015871542572,
+            "tiltDeg": 0.018798520793078713,
+            "settlingS": 1.3583333333333334,
+            "limitsS": 3.491666666666657,
+            "windM": 0.018020737210338155
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1363,
+            "initial": "fnv1a32-7710815d",
+            "terminal": "fnv1a32-1e323ab2",
+            "impactMps": 0.33015563115073676,
+            "tiltDeg": 0.0041332175054407385,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.1381070507233947
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1259,
+            "initial": "fnv1a32-7710815d",
+            "terminal": "fnv1a32-e592bbc9",
+            "impactMps": 0.5046551871506774,
+            "tiltDeg": 0.0032764030285506616,
+            "settlingS": 1.35,
+            "limitsS": 3.899999999999989,
+            "windM": 0.015936221268876623
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1361,
+            "initial": "fnv1a32-cbf89455",
+            "terminal": "fnv1a32-c71b5b0f",
+            "impactMps": 0.33986244057835935,
+            "tiltDeg": 0.013246798516981406,
+            "settlingS": 2.05,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.13931620158452857
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1258,
+            "initial": "fnv1a32-cbf89455",
+            "terminal": "fnv1a32-464cd33e",
+            "impactMps": 0.5224256635874581,
+            "tiltDeg": 0.015275768013855343,
+            "settlingS": 1.5,
+            "limitsS": 4.149999999999996,
+            "windM": 0.03134798046847463
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1362,
+            "initial": "fnv1a32-93c76dc0",
+            "terminal": "fnv1a32-0cec7fba",
+            "impactMps": 0.33123435989114103,
+            "tiltDeg": 0.014772014164845557,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.13879315081255622
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1258,
+            "initial": "fnv1a32-93c76dc0",
+            "terminal": "fnv1a32-ba2f148b",
+            "impactMps": 0.517876133567339,
+            "tiltDeg": 0.002571860587049881,
+            "settlingS": 1.1666666666666665,
+            "limitsS": 3.4999999999999902,
+            "windM": 0.009287664074543407
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1362,
+            "initial": "fnv1a32-7b129642",
+            "terminal": "fnv1a32-86cef306",
+            "impactMps": 0.33446657799200546,
+            "tiltDeg": 0.0032150548782744373,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.18333333333333332,
+            "windM": 0.1372145212594106
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1258,
+            "initial": "fnv1a32-7b129642",
+            "terminal": "fnv1a32-06a83a8f",
+            "impactMps": 0.5369361132559289,
+            "tiltDeg": 0.010976680489096183,
+            "settlingS": 1.5166666666666666,
+            "limitsS": 3.983333333333322,
+            "windM": 0.03210651788438886
+          }
+        }
+      ]
+    },
+    {
+      "delaySteps": 6,
+      "delayMs": 50,
+      "a": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9786214828491211,
+          "hi": 0.9786224365234375
+        }
+      },
+      "b": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.947697639465332,
+          "hi": 0.9476985931396484
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1361,
+            "initial": "fnv1a32-d9ad4d30",
+            "terminal": "fnv1a32-0dcee802",
+            "impactMps": 0.33033498698847824,
+            "tiltDeg": 0.011336769464943369,
+            "settlingS": 2.05,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.13815986512602044
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1257,
+            "initial": "fnv1a32-d9ad4d30",
+            "terminal": "fnv1a32-95df6c15",
+            "impactMps": 0.5096447267134494,
+            "tiltDeg": 0.011032384243197258,
+            "settlingS": 1.8833333333333333,
+            "limitsS": 3.9166666666666554,
+            "windM": 0.03502164599940283
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1362,
+            "initial": "fnv1a32-adab788f",
+            "terminal": "fnv1a32-4a30f895",
+            "impactMps": 0.33035809997967847,
+            "tiltDeg": 0.004279141658694587,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.13758916207451363
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1257,
+            "initial": "fnv1a32-adab788f",
+            "terminal": "fnv1a32-311bb92d",
+            "impactMps": 0.5145668249932107,
+            "tiltDeg": 0.006630339899572193,
+            "settlingS": 1.475,
+            "limitsS": 4.058333333333325,
+            "windM": 0.029173140979588775
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1362,
+            "initial": "fnv1a32-7ed30b9d",
+            "terminal": "fnv1a32-deea54d9",
+            "impactMps": 0.3268524074901814,
+            "tiltDeg": 0.004423394753987384,
+            "settlingS": 2.025,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.13593275377102604
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1257,
+            "initial": "fnv1a32-7ed30b9d",
+            "terminal": "fnv1a32-77e8e3c6",
+            "impactMps": 0.501454108646606,
+            "tiltDeg": 0.014678566213607896,
+            "settlingS": 2.6666666666666665,
+            "limitsS": 4.5916666666666845,
+            "windM": 0.06738443436514881
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1361,
+            "initial": "fnv1a32-984eecbc",
+            "terminal": "fnv1a32-64cc6e6a",
+            "impactMps": 0.3343294224863011,
+            "tiltDeg": 0.01648265863995892,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.13676346074383322
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1257,
+            "initial": "fnv1a32-984eecbc",
+            "terminal": "fnv1a32-95d46058",
+            "impactMps": 0.49698698933252317,
+            "tiltDeg": 0.014164880077909968,
+            "settlingS": 1.4333333333333331,
+            "limitsS": 3.8333333333333224,
+            "windM": 0.023465124061249697
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1361,
+            "initial": "fnv1a32-516a47b1",
+            "terminal": "fnv1a32-39abd869",
+            "impactMps": 0.33858298635096246,
+            "tiltDeg": 0.003781251982901868,
+            "settlingS": 2.0416666666666665,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.13816851565879845
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1258,
+            "initial": "fnv1a32-516a47b1",
+            "terminal": "fnv1a32-32435912",
+            "impactMps": 0.526295787829226,
+            "tiltDeg": 0.0038392879872352487,
+            "settlingS": 2.025,
+            "limitsS": 4.166666666666663,
+            "windM": 0.04330906861531842
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1361,
+            "initial": "fnv1a32-cbf8bb41",
+            "terminal": "fnv1a32-1ead97c8",
+            "impactMps": 0.33426790214818897,
+            "tiltDeg": 0.016049423715500975,
+            "settlingS": 2.0166666666666666,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.13433507093992483
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1258,
+            "initial": "fnv1a32-cbf8bb41",
+            "terminal": "fnv1a32-cf358a4b",
+            "impactMps": 0.5127154514197375,
+            "tiltDeg": 0.01259994032366266,
+            "settlingS": 1.9333333333333331,
+            "limitsS": 3.9499999999999886,
+            "windM": 0.03807055348276652
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1361,
+            "initial": "fnv1a32-1e5732e8",
+            "terminal": "fnv1a32-40a6caad",
+            "impactMps": 0.3417594117356734,
+            "tiltDeg": 0.01592085316478641,
+            "settlingS": 2.0166666666666666,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.1360934763639312
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1258,
+            "initial": "fnv1a32-1e5732e8",
+            "terminal": "fnv1a32-c46bdd45",
+            "impactMps": 0.5124271460554322,
+            "tiltDeg": 0.004890251069901291,
+            "settlingS": 3.1500000000000004,
+            "limitsS": 4.666666666666688,
+            "windM": 0.07444122046661376
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1360,
+            "initial": "fnv1a32-fbe073ba",
+            "terminal": "fnv1a32-566dd0bb",
+            "impactMps": 0.3322240275789825,
+            "tiltDeg": 0.0004808133311481743,
+            "settlingS": 2.0416666666666665,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.1372021413796655
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1257,
+            "initial": "fnv1a32-fbe073ba",
+            "terminal": "fnv1a32-40e54f8a",
+            "impactMps": 0.5014076892388395,
+            "tiltDeg": 0.010856805800914736,
+            "settlingS": 1.9500000000000002,
+            "limitsS": 3.933333333333322,
+            "windM": 0.04119173418209746
+          }
+        }
+      ]
+    },
+    {
+      "delaySteps": 7,
+      "delayMs": 58.333333333333336,
+      "a": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9787893295288086,
+          "hi": 0.978790283203125
+        }
+      },
+      "b": {
+        "completed": 7,
+        "localRadius": {
+          "lo": 0.9550437927246094,
+          "hi": 0.9550447463989258
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1360,
+            "initial": "fnv1a32-12eed3aa",
+            "terminal": "fnv1a32-5ed79a33",
+            "impactMps": 0.3348957310388012,
+            "tiltDeg": 0.012906188560116476,
+            "settlingS": 2.05,
+            "limitsS": 0.06666666666666667,
+            "windM": 0.1367177192721745
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 1142,
+            "initial": "fnv1a32-12eed3aa",
+            "terminal": "fnv1a32-854579e3",
+            "impactMps": 4.2692456662136165,
+            "tiltDeg": 0.0172880638718821,
+            "settlingS": null,
+            "limitsS": 8.76666666666681,
+            "windM": 0.33157960143307197
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1360,
+            "initial": "fnv1a32-b708e5d9",
+            "terminal": "fnv1a32-2661a0e0",
+            "impactMps": 0.3362269843651561,
+            "tiltDeg": 0.003892368939594427,
+            "settlingS": 2.0166666666666666,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.1345844515218135
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1256,
+            "initial": "fnv1a32-b708e5d9",
+            "terminal": "fnv1a32-7659f3b3",
+            "impactMps": 0.5094336582666773,
+            "tiltDeg": 0.0029555550595112244,
+            "settlingS": 2.5166666666666666,
+            "limitsS": 4.616666666666686,
+            "windM": 0.05280825752046626
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1360,
+            "initial": "fnv1a32-bf36ac7f",
+            "terminal": "fnv1a32-0be2f46e",
+            "impactMps": 0.3348325151252848,
+            "tiltDeg": 0.009993775504969061,
+            "settlingS": 2.025,
+            "limitsS": 0.049999999999999996,
+            "windM": 0.13464888824176197
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1256,
+            "initial": "fnv1a32-bf36ac7f",
+            "terminal": "fnv1a32-5b62a0ca",
+            "impactMps": 0.5141749883115242,
+            "tiltDeg": 0.017886311010032577,
+            "settlingS": 1.9833333333333334,
+            "limitsS": 4.433333333333343,
+            "windM": 0.039630320637158684
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1359,
+            "initial": "fnv1a32-011e4712",
+            "terminal": "fnv1a32-9edb055c",
+            "impactMps": 0.33692241509983833,
+            "tiltDeg": 0.013547301873420374,
+            "settlingS": 2.0416666666666665,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.13567669466536378
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1257,
+            "initial": "fnv1a32-011e4712",
+            "terminal": "fnv1a32-a9850838",
+            "impactMps": 0.5096710338234459,
+            "tiltDeg": 0.021996553475174374,
+            "settlingS": 1.4416666666666669,
+            "limitsS": 3.59999999999999,
+            "windM": 0.025613065153175248
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1360,
+            "initial": "fnv1a32-73cd4e6f",
+            "terminal": "fnv1a32-c8aca4f8",
+            "impactMps": 0.33066284411506386,
+            "tiltDeg": 0.0060632829079454295,
+            "settlingS": 2.0166666666666666,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.13448058649168562
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1257,
+            "initial": "fnv1a32-73cd4e6f",
+            "terminal": "fnv1a32-c6186423",
+            "impactMps": 0.49680051369908274,
+            "tiltDeg": 0.003217068696314916,
+            "settlingS": 2.591666666666667,
+            "limitsS": 4.666666666666688,
+            "windM": 0.05824249400106427
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1358,
+            "initial": "fnv1a32-90096fa7",
+            "terminal": "fnv1a32-eaf6a9cb",
+            "impactMps": 0.34154290581770685,
+            "tiltDeg": 0.02340220634605262,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.13579787699781815
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1256,
+            "initial": "fnv1a32-90096fa7",
+            "terminal": "fnv1a32-79a66dd9",
+            "impactMps": 0.5200601000505483,
+            "tiltDeg": 0.016581702618520433,
+            "settlingS": 3.1500000000000004,
+            "limitsS": 5.133333333333378,
+            "windM": 0.06904726179058905
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1360,
+            "initial": "fnv1a32-1c26e98a",
+            "terminal": "fnv1a32-f501080c",
+            "impactMps": 0.33574083185093,
+            "tiltDeg": 0.018215778886684894,
+            "settlingS": 2.0166666666666666,
+            "limitsS": 0.06666666666666667,
+            "windM": 0.13521972283237804
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1256,
+            "initial": "fnv1a32-1c26e98a",
+            "terminal": "fnv1a32-c576ae92",
+            "impactMps": 0.5118560989308842,
+            "tiltDeg": 0.005682290872275018,
+            "settlingS": 4.183333333333334,
+            "limitsS": 5.5500000000000655,
+            "windM": 0.08833523382477915
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1359,
+            "initial": "fnv1a32-50647ba0",
+            "terminal": "fnv1a32-10c3070b",
+            "impactMps": 0.33963227822996145,
+            "tiltDeg": 0.0030870521791183454,
+            "settlingS": 2.0166666666666666,
+            "limitsS": 0.18333333333333332,
+            "windM": 0.13362869815402426
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1256,
+            "initial": "fnv1a32-50647ba0",
+            "terminal": "fnv1a32-f99a8265",
+            "impactMps": 0.5347529146603152,
+            "tiltDeg": 0.011920404934597513,
+            "settlingS": 2.308333333333333,
+            "limitsS": 4.300000000000003,
+            "windM": 0.04064247216652572
+          }
+        }
+      ]
+    },
+    {
+      "delaySteps": 8,
+      "delayMs": 66.66666666666667,
+      "a": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9789466857910156,
+          "hi": 0.978947639465332
+        }
+      },
+      "b": {
+        "completed": 0,
+        "localRadius": {
+          "lo": 0.9622116088867188,
+          "hi": 0.9622125625610352
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1358,
+            "initial": "fnv1a32-06d7dca8",
+            "terminal": "fnv1a32-f2c92b4d",
+            "impactMps": 0.32878137862642326,
+            "tiltDeg": 0.009091836554285785,
+            "settlingS": 2.0416666666666665,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.13472255031307018
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 1064,
+            "initial": "fnv1a32-06d7dca8",
+            "terminal": "fnv1a32-ea0ce684",
+            "impactMps": 5.399253870761027,
+            "tiltDeg": 0.016204413303216193,
+            "settlingS": null,
+            "limitsS": 8.350000000000167,
+            "windM": 0.5912495790423203
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1359,
+            "initial": "fnv1a32-7035cb51",
+            "terminal": "fnv1a32-54768ae6",
+            "impactMps": 0.33533581596649703,
+            "tiltDeg": 0.0081499276864753,
+            "settlingS": 2.025,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.13415340417583496
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 961,
+            "initial": "fnv1a32-7035cb51",
+            "terminal": "fnv1a32-03566e60",
+            "impactMps": 4.440925826918886,
+            "tiltDeg": 0.014380870731954085,
+            "settlingS": null,
+            "limitsS": 7.391666666666824,
+            "windM": 0.5232174979375519
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1360,
+            "initial": "fnv1a32-91da790d",
+            "terminal": "fnv1a32-1c11389d",
+            "impactMps": 0.3303176366082872,
+            "tiltDeg": 0.009969147723566331,
+            "settlingS": 2.0083333333333333,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.13247979849875396
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 989,
+            "initial": "fnv1a32-91da790d",
+            "terminal": "fnv1a32-9b3426ea",
+            "impactMps": 4.631693920577724,
+            "tiltDeg": 0.007298214285085259,
+            "settlingS": null,
+            "limitsS": 7.658333333333504,
+            "windM": 0.5883973009701822
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1358,
+            "initial": "fnv1a32-49e07fda",
+            "terminal": "fnv1a32-3d5b1f89",
+            "impactMps": 0.3335430740876483,
+            "tiltDeg": 0.01792728190766319,
+            "settlingS": 2.025,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.1333309242206975
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 1049,
+            "initial": "fnv1a32-49e07fda",
+            "terminal": "fnv1a32-4a420750",
+            "impactMps": 3.9697375300392075,
+            "tiltDeg": 0.01945515296799157,
+            "settlingS": null,
+            "limitsS": 8.058333333333517,
+            "windM": 0.30022954244721417
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1359,
+            "initial": "fnv1a32-08d74fc1",
+            "terminal": "fnv1a32-1b4477e0",
+            "impactMps": 0.34131899900659823,
+            "tiltDeg": 0.008548768611512289,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.13470893957088612
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 958,
+            "initial": "fnv1a32-08d74fc1",
+            "terminal": "fnv1a32-7bde22c9",
+            "impactMps": 4.584521606377816,
+            "tiltDeg": 0.01573390942826661,
+            "settlingS": null,
+            "limitsS": 7.45000000000016,
+            "windM": 0.5111994937562301
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1359,
+            "initial": "fnv1a32-fb779d7f",
+            "terminal": "fnv1a32-92e8515f",
+            "impactMps": 0.33860923149741684,
+            "tiltDeg": 0.024636929509823127,
+            "settlingS": 2.0083333333333333,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.13087077606226044
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 1067,
+            "initial": "fnv1a32-fb779d7f",
+            "terminal": "fnv1a32-27dc39e1",
+            "impactMps": 5.410267164140929,
+            "tiltDeg": 0.010089580306937141,
+            "settlingS": null,
+            "limitsS": 8.341666666666834,
+            "windM": 0.5862080388084239
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1358,
+            "initial": "fnv1a32-356111e8",
+            "terminal": "fnv1a32-930e6cfc",
+            "impactMps": 0.3458185891742845,
+            "tiltDeg": 0.021115752602145217,
+            "settlingS": 2.0083333333333333,
+            "limitsS": 0.06666666666666667,
+            "windM": 0.13261886077812426
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 1068,
+            "initial": "fnv1a32-356111e8",
+            "terminal": "fnv1a32-46052185",
+            "impactMps": 5.342500330947446,
+            "tiltDeg": 0.007653339807494212,
+            "settlingS": null,
+            "limitsS": 8.233333333333507,
+            "windM": 0.5526118528396629
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1357,
+            "initial": "fnv1a32-3f44f2a8",
+            "terminal": "fnv1a32-ce125a74",
+            "impactMps": 0.3368314002884546,
+            "tiltDeg": 0.000694122699720934,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.13370336397613505
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 876,
+            "initial": "fnv1a32-3f44f2a8",
+            "terminal": "fnv1a32-9644906a",
+            "impactMps": 2.327298478512753,
+            "tiltDeg": 0.016422811911731786,
+            "settlingS": null,
+            "limitsS": 6.58333333333345,
+            "windM": 0.3664239311134975
+          }
+        }
+      ]
+    },
+    {
+      "delaySteps": 9,
+      "delayMs": 75,
+      "a": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.979095458984375,
+          "hi": 0.9790964126586914
+        }
+      },
+      "b": {
+        "completed": 3,
+        "localRadius": {
+          "lo": 0.9689474105834961,
+          "hi": 0.9689483642578125
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1357,
+            "initial": "fnv1a32-1517d56f",
+            "terminal": "fnv1a32-938a8f44",
+            "impactMps": 0.33474644806111636,
+            "tiltDeg": 0.012254635399325671,
+            "settlingS": 2.0416666666666665,
+            "limitsS": 0.06666666666666667,
+            "windM": 0.133401722784681
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 929,
+            "initial": "fnv1a32-1517d56f",
+            "terminal": "fnv1a32-f58527a4",
+            "impactMps": 4.47228175286279,
+            "tiltDeg": 0.021015576143623284,
+            "settlingS": null,
+            "limitsS": 7.091666666666809,
+            "windM": 0.45216527388343564
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1358,
+            "initial": "fnv1a32-73db1510",
+            "terminal": "fnv1a32-5d56535e",
+            "impactMps": 0.3352090325197755,
+            "tiltDeg": 0.005670178455866183,
+            "settlingS": 2,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.13122146292716325
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1254,
+            "initial": "fnv1a32-73db1510",
+            "terminal": "fnv1a32-9f3a7731",
+            "impactMps": 0.49852155695728023,
+            "tiltDeg": 0.006538335545136975,
+            "settlingS": 1.8583333333333334,
+            "limitsS": 4.216666666666666,
+            "windM": 0.02725986830880726
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1357,
+            "initial": "fnv1a32-a644eb5c",
+            "terminal": "fnv1a32-3f8c223a",
+            "impactMps": 0.3379691737119078,
+            "tiltDeg": 0.023046225333592626,
+            "settlingS": 2.0166666666666666,
+            "limitsS": 0.049999999999999996,
+            "windM": 0.13130894748894886
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 743,
+            "initial": "fnv1a32-a644eb5c",
+            "terminal": "fnv1a32-dbe50e08",
+            "impactMps": 2.1813254986536976,
+            "tiltDeg": 0.0260245472151925,
+            "settlingS": null,
+            "limitsS": 5.691666666666739,
+            "windM": 0.637514002136547
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1357,
+            "initial": "fnv1a32-5eaddd21",
+            "terminal": "fnv1a32-0924efb3",
+            "impactMps": 0.33971376409708076,
+            "tiltDeg": 0.030280843760094087,
+            "settlingS": 2.025,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.1323811890548867
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 919,
+            "initial": "fnv1a32-5eaddd21",
+            "terminal": "fnv1a32-c2565874",
+            "impactMps": 4.536060782717379,
+            "tiltDeg": 0.007547647342981133,
+            "settlingS": null,
+            "limitsS": 7.008333333333471,
+            "windM": 0.41263695961685193
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1358,
+            "initial": "fnv1a32-4ea92b40",
+            "terminal": "fnv1a32-80d57d4a",
+            "impactMps": 0.33653862686982927,
+            "tiltDeg": 0.011091130642323432,
+            "settlingS": 2,
+            "limitsS": 0.16666666666666666,
+            "windM": 0.13111591018719695
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 908,
+            "initial": "fnv1a32-4ea92b40",
+            "terminal": "fnv1a32-8317f910",
+            "impactMps": 4.435529960366289,
+            "tiltDeg": 0.005374734901780144,
+            "settlingS": null,
+            "limitsS": 6.933333333333468,
+            "windM": 0.42982765532169404
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1356,
+            "initial": "fnv1a32-ee8ee834",
+            "terminal": "fnv1a32-9c3e38f9",
+            "impactMps": 0.3413923057311758,
+            "tiltDeg": 0.02505821000557411,
+            "settlingS": 2.025,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.13247364535812511
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1255,
+            "initial": "fnv1a32-ee8ee834",
+            "terminal": "fnv1a32-4cedc719",
+            "impactMps": 0.5108370756044132,
+            "tiltDeg": 0.017373299519698387,
+            "settlingS": 2.8583333333333334,
+            "limitsS": 4.800000000000028,
+            "windM": 0.04647529239718135
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1357,
+            "initial": "fnv1a32-a9224c6d",
+            "terminal": "fnv1a32-ef1fa507",
+            "impactMps": 0.3409800001167236,
+            "tiltDeg": 0.024128822427194673,
+            "settlingS": 2.0083333333333333,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.13185896457484236
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1254,
+            "initial": "fnv1a32-a9224c6d",
+            "terminal": "fnv1a32-fb94f6ca",
+            "impactMps": 0.5021513719636188,
+            "tiltDeg": 0.00993904693576624,
+            "settlingS": 2.3333333333333335,
+            "limitsS": 4.416666666666676,
+            "windM": 0.03618468887687975
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1356,
+            "initial": "fnv1a32-30a1ea5b",
+            "terminal": "fnv1a32-96f489aa",
+            "impactMps": 0.341402381499199,
+            "tiltDeg": 0.0034041917899484586,
+            "settlingS": 2.0083333333333333,
+            "limitsS": 0.16666666666666666,
+            "windM": 0.130264540785328
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 756,
+            "initial": "fnv1a32-30a1ea5b",
+            "terminal": "fnv1a32-77594016",
+            "impactMps": 2.3777688447519516,
+            "tiltDeg": 0.017470346547892993,
+            "settlingS": null,
+            "limitsS": 5.733333333333408,
+            "windM": 0.6465172896962907
+          }
+        }
+      ]
+    },
+    {
+      "delaySteps": 10,
+      "delayMs": 83.33333333333333,
+      "a": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9792356491088867,
+          "hi": 0.9792366027832031
+        }
+      },
+      "b": {
+        "completed": 6,
+        "localRadius": {
+          "lo": 0.9751405715942383,
+          "hi": 0.9751415252685547
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1356,
+            "initial": "fnv1a32-a2061e72",
+            "terminal": "fnv1a32-46ba93fd",
+            "impactMps": 0.3314116180994936,
+            "tiltDeg": 0.013590733431444495,
+            "settlingS": 2.025,
+            "limitsS": 0.18333333333333332,
+            "windM": 0.13159984767694663
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1253,
+            "initial": "fnv1a32-a2061e72",
+            "terminal": "fnv1a32-b6deaf2b",
+            "impactMps": 0.49293641455671966,
+            "tiltDeg": 0.019372819932270455,
+            "settlingS": 2.216666666666667,
+            "limitsS": 3.983333333333322,
+            "windM": 0.027152437873906435
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1356,
+            "initial": "fnv1a32-cbdf4ea3",
+            "terminal": "fnv1a32-8f071050",
+            "impactMps": 0.3409519449499435,
+            "tiltDeg": 0.0053428598761408545,
+            "settlingS": 2.0083333333333333,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.13096654873141148
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1253,
+            "initial": "fnv1a32-cbdf4ea3",
+            "terminal": "fnv1a32-6283783f",
+            "impactMps": 0.4927370957601172,
+            "tiltDeg": 0.03019697488077406,
+            "settlingS": 1.725,
+            "limitsS": 4.016666666666656,
+            "windM": 0.017490766544046833
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1357,
+            "initial": "fnv1a32-ef5a6fcb",
+            "terminal": "fnv1a32-517743c0",
+            "impactMps": 0.33363216539755364,
+            "tiltDeg": 0.01696381713958129,
+            "settlingS": 2,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.12927614606403093
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 1042,
+            "initial": "fnv1a32-ef5a6fcb",
+            "terminal": "fnv1a32-a2d91fb6",
+            "impactMps": 5.579308437071098,
+            "tiltDeg": 0.015914862741255698,
+            "settlingS": null,
+            "limitsS": 8.083333333333515,
+            "windM": 0.6731394279480511
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1355,
+            "initial": "fnv1a32-a8f28310",
+            "terminal": "fnv1a32-c216e034",
+            "impactMps": 0.340210393265602,
+            "tiltDeg": 0.06818445928116341,
+            "settlingS": 2.0083333333333333,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.13015441256977509
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1252,
+            "initial": "fnv1a32-a8f28310",
+            "terminal": "fnv1a32-af7b9e18",
+            "impactMps": 0.5119645292130225,
+            "tiltDeg": 0.010459495192846387,
+            "settlingS": 1.2083333333333335,
+            "limitsS": 3.7333333333333227,
+            "windM": 0.00827789157689313
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1356,
+            "initial": "fnv1a32-23409903",
+            "terminal": "fnv1a32-962a8132",
+            "impactMps": 0.3448856435373757,
+            "tiltDeg": 0.015695738579162274,
+            "settlingS": 2.0166666666666666,
+            "limitsS": 0.15,
+            "windM": 0.13149131462362942
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1255,
+            "initial": "fnv1a32-23409903",
+            "terminal": "fnv1a32-cc2c8842",
+            "impactMps": 0.5176949354396174,
+            "tiltDeg": 0.012815383454195568,
+            "settlingS": 1.6833333333333331,
+            "limitsS": 3.6499999999999897,
+            "windM": 0.01552034519140635
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1356,
+            "initial": "fnv1a32-ce9ca4a5",
+            "terminal": "fnv1a32-3d003fcc",
+            "impactMps": 0.3417821747204629,
+            "tiltDeg": 0.016984707072498176,
+            "settlingS": 2,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.12765256380619847
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1253,
+            "initial": "fnv1a32-ce9ca4a5",
+            "terminal": "fnv1a32-84eb6221",
+            "impactMps": 0.5217069573485315,
+            "tiltDeg": 0.007516674317670772,
+            "settlingS": 1.6833333333333331,
+            "limitsS": 3.8333333333333224,
+            "windM": 0.01467424449790027
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1355,
+            "initial": "fnv1a32-a7d3944a",
+            "terminal": "fnv1a32-540f2f0c",
+            "impactMps": 0.34550569308375906,
+            "tiltDeg": 0.031971958730394254,
+            "settlingS": 2,
+            "limitsS": 0.06666666666666667,
+            "windM": 0.1294018786037789
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 772,
+            "initial": "fnv1a32-a7d3944a",
+            "terminal": "fnv1a32-e13353ed",
+            "impactMps": 2.590857507459679,
+            "tiltDeg": 0.010662088133618188,
+            "settlingS": null,
+            "limitsS": 5.933333333333418,
+            "windM": 0.76140530075914
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1354,
+            "initial": "fnv1a32-cc0543d2",
+            "terminal": "fnv1a32-3a5c8847",
+            "impactMps": 0.34377522155905327,
+            "tiltDeg": 0.005540021705138125,
+            "settlingS": 2.025,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.13045106473086143
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1252,
+            "initial": "fnv1a32-cc0543d2",
+            "terminal": "fnv1a32-670b9682",
+            "impactMps": 0.49372629122926776,
+            "tiltDeg": 0.017992573676137623,
+            "settlingS": 1.2833333333333332,
+            "limitsS": 3.5333333333333234,
+            "windM": 0.013186527826104298
+          }
+        }
+      ]
+    },
+    {
+      "delaySteps": 11,
+      "delayMs": 91.66666666666667,
+      "a": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9793691635131836,
+          "hi": 0.9793701171875
+        }
+      },
+      "b": {
+        "completed": 8,
+        "localRadius": {
+          "lo": 0.9807682037353516,
+          "hi": 0.980769157409668
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1346,
+            "initial": "fnv1a32-159ecc02",
+            "terminal": "fnv1a32-fb102d18",
+            "impactMps": 0.37367312657572904,
+            "tiltDeg": 0.623487893375851,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.13333333333333333,
+            "windM": 0.13069904378369707
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1251,
+            "initial": "fnv1a32-159ecc02",
+            "terminal": "fnv1a32-0430903f",
+            "impactMps": 0.5146253494182135,
+            "tiltDeg": 0.5657964608185055,
+            "settlingS": 1.6416666666666666,
+            "limitsS": 3.7333333333333227,
+            "windM": 0.013451500843628124
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1355,
+            "initial": "fnv1a32-9a77c917",
+            "terminal": "fnv1a32-e8f3fcca",
+            "impactMps": 0.336752764488397,
+            "tiltDeg": 0.020876570779415616,
+            "settlingS": 1.9916666666666667,
+            "limitsS": 0.15,
+            "windM": 0.12814274291789704
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1252,
+            "initial": "fnv1a32-9a77c917",
+            "terminal": "fnv1a32-cb6e4963",
+            "impactMps": 0.47502187683332286,
+            "tiltDeg": 0.12012576762795257,
+            "settlingS": 3.2583333333333337,
+            "limitsS": 4.983333333333371,
+            "windM": 0.04371368343050054
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1354,
+            "initial": "fnv1a32-680f77d7",
+            "terminal": "fnv1a32-57bd2f34",
+            "impactMps": 0.34037387648465633,
+            "tiltDeg": 0.09052345932869137,
+            "settlingS": 2,
+            "limitsS": 0.03333333333333333,
+            "windM": 0.1282251589436619
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1251,
+            "initial": "fnv1a32-680f77d7",
+            "terminal": "fnv1a32-6215b73b",
+            "impactMps": 0.4910016915510636,
+            "tiltDeg": 0.21497011657350235,
+            "settlingS": 2.175,
+            "limitsS": 4.216666666666666,
+            "windM": 0.022917253246111272
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1352,
+            "initial": "fnv1a32-6c131fc4",
+            "terminal": "fnv1a32-efa4880a",
+            "impactMps": 0.35781410652702594,
+            "tiltDeg": 0.15510179129583848,
+            "settlingS": 2.0166666666666666,
+            "limitsS": 0.08333333333333333,
+            "windM": 0.1292993123838805
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1252,
+            "initial": "fnv1a32-6c131fc4",
+            "terminal": "fnv1a32-548ea54a",
+            "impactMps": 0.48820703971698876,
+            "tiltDeg": 0.03671761375394661,
+            "settlingS": 2.0166666666666666,
+            "limitsS": 3.6499999999999897,
+            "windM": 0.014540334923504511
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1355,
+            "initial": "fnv1a32-7627c007",
+            "terminal": "fnv1a32-d63a4446",
+            "impactMps": 0.342787246021331,
+            "tiltDeg": 0.022645392084132063,
+            "settlingS": 1.9916666666666667,
+            "limitsS": 0.15,
+            "windM": 0.12803354942242332
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1252,
+            "initial": "fnv1a32-7627c007",
+            "terminal": "fnv1a32-35aa4945",
+            "impactMps": 0.49164610688302196,
+            "tiltDeg": 0.038155757116158796,
+            "settlingS": 2.6666666666666665,
+            "limitsS": 4.550000000000016,
+            "windM": 0.030506242143137765
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1350,
+            "initial": "fnv1a32-bcc4b709",
+            "terminal": "fnv1a32-9230209b",
+            "impactMps": 0.35981322465351184,
+            "tiltDeg": 0.1771076720461045,
+            "settlingS": 2.0166666666666666,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.1295386617096274
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1252,
+            "initial": "fnv1a32-bcc4b709",
+            "terminal": "fnv1a32-4ae4bdfd",
+            "impactMps": 0.48220202769815784,
+            "tiltDeg": 0.27161619471639054,
+            "settlingS": 4.116666666666666,
+            "limitsS": 5.133333333333378,
+            "windM": 0.04807383170126931
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1352,
+            "initial": "fnv1a32-05f803ba",
+            "terminal": "fnv1a32-63422281",
+            "impactMps": 0.35434459976288196,
+            "tiltDeg": 0.13991425741603128,
+            "settlingS": 1.9916666666666667,
+            "limitsS": 0.09999999999999999,
+            "windM": 0.12879675964155748
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1251,
+            "initial": "fnv1a32-05f803ba",
+            "terminal": "fnv1a32-70cb56e9",
+            "impactMps": 0.48032607703476204,
+            "tiltDeg": 0.2740801841571202,
+            "settlingS": 2.025,
+            "limitsS": 3.8166666666666558,
+            "windM": 0.014359913517100541
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1349,
+            "initial": "fnv1a32-82fd85b2",
+            "terminal": "fnv1a32-99d0ad50",
+            "impactMps": 0.37031142091102104,
+            "tiltDeg": 0.37236583279177077,
+            "settlingS": 2,
+            "limitsS": 0.15,
+            "windM": 0.12716000561422347
+          },
+          "b": {
+            "reason": "stable_landing",
+            "steps": 1250,
+            "initial": "fnv1a32-82fd85b2",
+            "terminal": "fnv1a32-aa505e44",
+            "impactMps": 0.5252848115005561,
+            "tiltDeg": 0.3306990567782096,
+            "settlingS": 2.2,
+            "limitsS": 4.266666666666668,
+            "windM": 0.022808479272241257
+          }
+        }
+      ]
+    },
+    {
+      "delaySteps": 12,
+      "delayMs": 100,
+      "a": {
+        "completed": 7,
+        "localRadius": {
+          "lo": 0.9794960021972656,
+          "hi": 0.979496955871582
+        }
+      },
+      "b": {
+        "completed": 0,
+        "localRadius": {
+          "lo": 0.9858407974243164,
+          "hi": 0.9858417510986328
+        }
+      },
+      "rows": [
+        {
+          "seed": 31415,
+          "a": {
+            "reason": "landing_not_reached",
+            "steps": 1920,
+            "initial": "fnv1a32-73df7dee",
+            "terminal": "fnv1a32-99186add",
+            "impactMps": null,
+            "tiltDeg": null,
+            "settlingS": 2.033333333333333,
+            "limitsS": 0.8333333333333328,
+            "windM": 0.13075666344505357
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 743,
+            "initial": "fnv1a32-73df7dee",
+            "terminal": "fnv1a32-1dba3798",
+            "impactMps": 3.6248453115376424,
+            "tiltDeg": 0.8177982943567994,
+            "settlingS": null,
+            "limitsS": 5.808333333333412,
+            "windM": 0.7848749482156787
+          }
+        },
+        {
+          "seed": 601,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1315,
+            "initial": "fnv1a32-cf5c1b4f",
+            "terminal": "fnv1a32-85766090",
+            "impactMps": 0.5835541993006115,
+            "tiltDeg": 5.622090061402275,
+            "settlingS": 2.0083333333333333,
+            "limitsS": 0.2833333333333334,
+            "windM": 0.1283438330610568
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 837,
+            "initial": "fnv1a32-cf5c1b4f",
+            "terminal": "fnv1a32-a26dcef0",
+            "impactMps": 4.802889203876075,
+            "tiltDeg": 0.9329332540386143,
+            "settlingS": null,
+            "limitsS": 6.691666666666789,
+            "windM": 1.136685169680573
+          }
+        },
+        {
+          "seed": 113,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1311,
+            "initial": "fnv1a32-ba2a43df",
+            "terminal": "fnv1a32-37bf35f6",
+            "impactMps": 0.5850318735127457,
+            "tiltDeg": 6.424465812909075,
+            "settlingS": 1.9916666666666667,
+            "limitsS": 0.33333333333333354,
+            "windM": 0.12658300140263734
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 681,
+            "initial": "fnv1a32-ba2a43df",
+            "terminal": "fnv1a32-0df0d116",
+            "impactMps": 1.6695172583834703,
+            "tiltDeg": 0.6131460574162862,
+            "settlingS": null,
+            "limitsS": 5.108333333333377,
+            "windM": null
+          }
+        },
+        {
+          "seed": 40517,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1329,
+            "initial": "fnv1a32-6e79c60c",
+            "terminal": "fnv1a32-89c306ba",
+            "impactMps": 0.505545971759801,
+            "tiltDeg": 0.80681658175093,
+            "settlingS": 2,
+            "limitsS": 0.11666666666666665,
+            "windM": 0.12729417923820233
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 896,
+            "initial": "fnv1a32-6e79c60c",
+            "terminal": "fnv1a32-05d076b4",
+            "impactMps": 5.861604571556396,
+            "tiltDeg": 0.9847754303169952,
+            "settlingS": null,
+            "limitsS": 7.283333333333485,
+            "windM": 1.0930778803656005
+          }
+        },
+        {
+          "seed": 81011,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1317,
+            "initial": "fnv1a32-5435964f",
+            "terminal": "fnv1a32-1dfa275e",
+            "impactMps": 0.5846690954172915,
+            "tiltDeg": 4.4306806802973835,
+            "settlingS": 2.0083333333333333,
+            "limitsS": 0.2833333333333334,
+            "windM": 0.12875163723894686
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 877,
+            "initial": "fnv1a32-5435964f",
+            "terminal": "fnv1a32-f66ed578",
+            "impactMps": 5.598306550188894,
+            "tiltDeg": 1.4085712239814112,
+            "settlingS": null,
+            "limitsS": 7.075000000000141,
+            "windM": 1.1486623022848137
+          }
+        },
+        {
+          "seed": 501921,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1306,
+            "initial": "fnv1a32-d4d4f381",
+            "terminal": "fnv1a32-590bdcc5",
+            "impactMps": 0.6085685012401627,
+            "tiltDeg": 6.809453287251882,
+            "settlingS": 1.9916666666666667,
+            "limitsS": 0.3000000000000001,
+            "windM": 0.12496490504529914
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 896,
+            "initial": "fnv1a32-d4d4f381",
+            "terminal": "fnv1a32-8cddd1d6",
+            "impactMps": 5.973803455915962,
+            "tiltDeg": 2.1328692059685648,
+            "settlingS": null,
+            "limitsS": 7.333333333333488,
+            "windM": 1.131081523156823
+          }
+        },
+        {
+          "seed": 982063,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1304,
+            "initial": "fnv1a32-1472e5ce",
+            "terminal": "fnv1a32-10442156",
+            "impactMps": 0.6127327873066063,
+            "tiltDeg": 7.632926569969872,
+            "settlingS": 1.9916666666666667,
+            "limitsS": 0.35000000000000026,
+            "windM": 0.12672705977739201
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 985,
+            "initial": "fnv1a32-1472e5ce",
+            "terminal": "fnv1a32-0ccbd766",
+            "impactMps": 6.010003236869836,
+            "tiltDeg": 2.765556780798696,
+            "settlingS": null,
+            "limitsS": 7.625000000000169,
+            "windM": 0.7373611842682898
+          }
+        },
+        {
+          "seed": 746833,
+          "a": {
+            "reason": "stable_landing",
+            "steps": 1322,
+            "initial": "fnv1a32-3f21eede",
+            "terminal": "fnv1a32-2768d1ad",
+            "impactMps": 0.549372256710685,
+            "tiltDeg": 4.736532835005044,
+            "settlingS": 2.0166666666666666,
+            "limitsS": 0.3000000000000001,
+            "windM": 0.1275219827461017
+          },
+          "b": {
+            "reason": "hard_or_tilted_touchdown",
+            "steps": 741,
+            "initial": "fnv1a32-3f21eede",
+            "terminal": "fnv1a32-3c69bc5b",
+            "impactMps": 3.6797464746608948,
+            "tiltDeg": 0.2716632168767619,
+            "settlingS": null,
+            "limitsS": 5.725000000000074,
+            "windM": 0.8053612393007981
+          }
+        }
+      ]
+    }
+  ]
+}

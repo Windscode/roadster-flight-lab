@@ -47,9 +47,12 @@ const city=JSON.parse(readFileSync(file('live-record-city-3.12.json'))),destinat
 assert.notEqual(oldSignature,newSignature,'The current city collision identity differs from the archived complete city');
 const recorder=new ExperimentRecorder({getSim:()=>destination,getContext:()=> 'city',now:()=> '2026-10-20T00:00:00.000Z'});recorder.start({name:'Current-model geometry rejection fixture'});
 const input=recorder.beforeStep({}),telemetry=destination.advanceFixed(input,1/120);recorder.afterStep(telemetry,input,1/120);const incompatible=recorder.finish();
+// 3.12 knew only the raw signature. A portable identity, when present,
+// deliberately takes precedence over platform-sensitive raw signatures.
+delete incompatible.initialSnapshot.physical.geometryIdentity;
 incompatible.initialSnapshot.physical.geometrySignature=oldSignature;incompatible.initialSnapshot.stateLabel=contentLabel(incompatible.initialSnapshot.physical);
 const geometryRejection=await assertCurrentSnapshotRejected({record:incompatible,createSim:currentWorld,message:'快照不可恢复：场景几何或世界类型不匹配'});
-evidence.push({fixture:'genuine-current-city-state-with-old-signature',...geometryRejection,oldGeometrySignature:oldSignature,currentGeometrySignature:newSignature,recordIdentity:incompatible.identity,scope:'Independent single-factor geometry fixture; no historical snapshot is relabelled or migrated.'});
+evidence.push({fixture:'genuine-current-city-state-with-old-signature',...geometryRejection,oldGeometrySignature:oldSignature,currentGeometrySignature:newSignature,recordIdentity:incompatible.identity,scope:'Legacy raw-signature fixture; no historical snapshot is relabelled or migrated.'});
 
 const files=['tests/history-compatibility-3.13.test.mjs','tests/history-contract-3.14.mjs','qa/fixtures/generate-live-records-3.12.mjs','qa/fixtures/live-record-3.12-provenance.json',...provenance.outputs.map(v=>'qa/fixtures/'+v.file),'qa/fixtures/x-midroll-3.12.json','dist/experiment-records.js','dist/simulation-snapshot.js','dist/physics.js','dist/vehicle-models.js'];
 const report={status:'passed',createdAt:new Date().toISOString(),modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,scope:'Genuine published 3.12 histories retain original identities, bytes, parameters, gas, wheels, old X profile and input/command journals in read/export. The current model has no declared migrator for their complete states and rejects before import or integration. A genuine current-model city snapshot independently tests collision-signature rejection; historical records are never relabelled as current.',fixtureProvenance:provenance,sourceHashes:Object.fromEntries(files.map(p=>[p,hash(readFileSync(new URL('../'+p,import.meta.url)))])),evidence};

@@ -7,6 +7,8 @@ export const SWEEP_KEYS={coast:['dryMass','tireMu'],steer:['tireMu','cornerStiff
 export const PAIRS={
  supplyMode:{label:'有限储气 / 恒压试验台',key:'supplyMode',values:['finite','bench'],labels:['有限储气','恒压外供气']},
  gasModel:{label:'绝热 / 等温罐温模型',key:'gasModel',values:['adiabatic','isothermal'],labels:['绝热放空','等温对照']},
+ dryAirMatched:{label:'理想空气 / HEOS · 同为 50 bar 截止',key:'gasModel',values:['ideal50','heos'],labels:['绝热理想空气 · 50 bar 截止','干空气 HEOS · 50 bar 截止']},
+ dryAir:{label:'回热降压 / HEOS 截止',key:'gasModel',values:['adiabatic','heos'],labels:['理想气体 + 换热','干空气 HEOS · 50 bar 截止']},
  nozzleModel:{label:'温压排速 / 固定650 m/s',key:'nozzleModel',values:['isentropic','constant'],labels:['温压排速','固定650 m/s']},
  steeringAssist:{label:'道路限舵辅助 关 / 开',key:'steeringAssist',values:[false,true],labels:['限舵关闭','限舵开启']},
  tractionAssist:{label:'轮速反馈 TCS 关 / 开',key:'tractionAssist',values:[false,true],labels:['TCS关闭','TCS开启']},
@@ -17,7 +19,7 @@ export const PAIRS={
  stabilization:{label:'G空中稳姿 关 / 开',key:'stabilization',values:[false,true],labels:['G关闭','G开启'],input:true},
  tireMu:{label:'摩擦系数 0.65 / 1.25',key:'tireMu',values:[.65,1.25],labels:['μ = 0.65','μ = 1.25']},
 };
-export const PAIR_KEYS={coast:['liftOffBraking','regenEnabled','wingMode'],steer:['steeringAssist','tractionAssist'],brake:['absEnabled','regenEnabled','wingMode','tireMu'],launch:['tractionAssist','wingMode'],attitude:['stabilization','supplyMode'],rise:['supplyMode','gasModel','nozzleModel'],hover:['supplyMode','gasModel','nozzleModel'],roll:['supplyMode','gasModel','nozzleModel']};
+export const PAIR_KEYS={coast:['liftOffBraking','regenEnabled','wingMode'],steer:['steeringAssist','tractionAssist'],brake:['absEnabled','regenEnabled','wingMode','tireMu'],launch:['tractionAssist','wingMode'],attitude:['stabilization','supplyMode'],rise:['supplyMode','gasModel','dryAirMatched','dryAir','nozzleModel'],hover:['supplyMode','gasModel','dryAirMatched','dryAir','nozzleModel'],roll:['supplyMode','gasModel','dryAirMatched','dryAir','nozzleModel']};
 export function researchConditionLabel(request){
  const p=request.params||{};if(!['steer','brake','coast','launch'].includes(request.kind))return'';
  return[({dry:'干地',wet:'湿地',split:'左右分离附着'})[p.roadSurface]||p.roadSurface,`ABS${p.absEnabled?'开启':'关闭'}`,`TCS${p.tractionAssist?'开启':'关闭'}`].join(' · ');

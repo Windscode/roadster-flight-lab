@@ -48,7 +48,16 @@ check('G+W+E+2 independently requests the opposite physical pitch',row('air-g-on
 check('G remains armed during pitch override and returns to level after release',row('air-g-on-pitch').hold.intent.controller==='g-pitch-override'&&row('air-g-on-pitch').final.stabilizationMode==='level'&&Math.abs(row('air-g-on-pitch').final.pitchDeg)<1);
 check('G-off pitch still holds the achieved attitude after release',row('air-g-off-pitch').hold.pitchDeg>8&&Math.abs(row('air-g-off-pitch').final.pitchDeg-row('air-g-off-pitch').hold.pitchDeg)<1);
 check('Z/B keep their established G lateral-translation meaning, including simultaneous pitch',row('air-g-on-z').hold.intent.roll.meaning==='lateral-translation'&&row('air-g-on-we1z').hold.intent.roll.meaning==='lateral-translation'&&Math.abs(row('air-g-on-we1z').hold.rollDeg)<3&&row('air-g-on-we1z').hold.position[0]>.1);
-for(const id of ['air-g-on-z','air-g-on-we'])check(id+' physical trajectory remains exactly the historical no-pitch path',JSON.stringify(row(id).hold.position)===JSON.stringify(row(id,'before').hold.position)&&JSON.stringify(row(id).hold.quaternion)===JSON.stringify(row(id,'before').hold.quaternion));
+// A controller equivalence test must hold the integrator, valve response
+// and passive forces fixed. The 3.14 integration remains a measured baseline.
+for(const id of ['air-g-on-z','air-g-on-we']){
+ const test=row(id),ref=fixture(RoadsterSim,cases.find(c=>c[0]===id)[1]);
+ const direct=id==='air-g-on-z'?{roll:1}:{throttle:1,lift:1};
+ for(let i=0;i<78;i++)ref._advance(dt,direct);
+ const a=physical(ref),b=test.hold;
+ const deltaM=Math.hypot(...b.position.map((v,i)=>v-row(id,'before').hold.position[i]));
+ check(id+' matches direct pilot command with no pitch input',Object.entries(a).every(([k,v])=>JSON.stringify(v)===JSON.stringify(b[k]))&&Math.abs(b.pitchDeg)<.01&&Math.abs(b.rollDeg)<.01&&b.reference.manualRate.x===0,{deltaFrom314M:deltaM});
+}
 check('Grounded pitch without takeoff is explicitly reported instead of silently discarded',row('ground-g-on-pitch').hold.intent.pitch.reason==='takeoff-required'&&row('ground-g-on-pitch').final.mode==='drive');
 check('Simultaneous grounded W+E+1 reaches the hover pitch control path',row('ground-g-on-we1').hold.intent.controller==='g-pitch-override'&&row('ground-g-on-we1').hold.intent.pitch.accepted&&row('ground-g-on-we1').maxPitchDeg>3);
 check('Raw wrench mode accepts 1/2 pitch separately from W/S axial thrust',row('air-raw-pitch').hold.desiredWrench[3]===-12000&&row('air-raw-w').hold.desiredWrench[3]===0&&row('air-raw-w','before').hold.desiredWrench[3]===-12000);

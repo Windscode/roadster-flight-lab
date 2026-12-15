@@ -4,8 +4,13 @@ export const LANGUAGE_STORAGE_KEY='roadster-language';
 const translations=new Map(),dynamicPatterns=[],listeners=new Set(),missing=new Set();
 const normalise=value=>String(value).replace(/\s+/g,' ').trim();
 const hasHan=value=>/[\u3400-\u9fff]/u.test(value);
-let language='zh';
-try{if(globalThis.localStorage?.getItem(LANGUAGE_STORAGE_KEY)==='en')language='en';}catch{}
+// Explicit choice wins across all views, including the standalone studio.
+// Node and worker output remain independent of the host's locale.
+let language=typeof window!=='undefined'&&/^en(?:-|$)/i.test(window.navigator?.language??'')?'en':'zh';
+try{
+  const saved=globalThis.localStorage?.getItem(LANGUAGE_STORAGE_KEY);
+  if(saved==='zh'||saved==='en')language=saved;
+}catch{}
 
 export function getLanguage(){return language;}
 export function registerTranslations(entries={},patterns=[]){

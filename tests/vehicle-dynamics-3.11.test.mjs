@@ -61,10 +61,30 @@ check('Wheel rays, contact velocities and forces use a consistent world-space co
       close(applications[i].force.distanceTo(normal.scale(w.normalLoadN)),0,1e-8,'Reported normal load is the applied normal force');
       close(applications[4+i].force.distanceTo(forward.scale(w.longitudinalForceN).vadd(right.scale(w.lateralForceN))),0,1e-8,'Reported tire forces are the applied tangent force');
       const relativeSpinChange=sim.params.wheelInertia*(w.angularVelocityRadS-startOmega[i]);
-      sumMoment.vsub(b.quaternion.vmult(new Vec3(Math.cos(w.steer),0,-Math.sin(w.steer))).scale(relativeSpinChange/DT),sumMoment);
+      // The frozen chassis accumulated a wheel reaction torque. The live
+      // chassis integrates vehicle + wheel momentum together, so only
+      // external contact moments may appear in b.torque before integration.
+      if(version!==REPORT_VERSION)sumMoment.vsub(b.quaternion.vmult(new Vec3(Math.cos(w.steer),0,-Math.sin(w.steer))).scale(relativeSpinChange/DT),sumMoment);
       wheels.push({id:w.id,point:{...point},normal:{...normal},contactVelocity:{...velocity},longitudinalMps:longitudinal,lateralMps:lateral,loadN:w.normalLoadN,slipDeg:w.slipAngle*DEG});
     }
-    close(sumForce.distanceTo(b.force),0,1e-8,'All accumulated contact force is accounted for');close(sumMoment.distanceTo(b.torque),0,1e-7,'Contact moments and wheel spin reaction account for accumulated torque');
+    close(sumForce.distanceTo(b.force),0,1e-8,'All accumulated contact force is accounted for');close(sumMoment.distanceTo(b.torque),0,1e-7,'Contact moments count wheel reaction exactly once');
+    if(version===REPORT_VERSION){
+      const systemMomentum=()=>{
+        const omega=b.quaternion.conjugate().vmult(b.angularVelocity);
+        const p=new Vec3(omega.x*b.inertia.x,omega.y*b.inertia.y,omega.z*b.inertia.z);
+        for(const w of sim.wheelStates){
+          const h=sim.params.wheelInertia*w.angularVelocityRadS;
+          p.x+=h*Math.cos(w.steer);p.z-=h*Math.sin(w.steer);
+        }
+        return b.quaternion.vmult(p);
+      };
+      // The fixture started unsteered with known equal wheel speeds. Test
+      // the actual angular update, including the changed axle directions.
+      const omega=b.quaternion.conjugate().vmult(b.angularVelocity);
+      const p0=b.quaternion.vmult(new Vec3(omega.x*b.inertia.x+sim.params.wheelInertia*startOmega.reduce((v,w)=>v+w,0),omega.y*b.inertia.y,omega.z*b.inertia.z));
+      b.integrate(DT,true,false);
+      close(systemMomentum().vsub(p0).distanceTo(sumMoment.scale(DT)),0,1e-8,'Total angular momentum change equals the external contact impulse');
+    }
     evidence.contactGeometry.push({version,static:staticData,tiltedProbe:{rollRad:.016,pitchRad:.012,yawRad:.3,wheels,appliedForce:{...b.force},appliedTorque:{...b.torque}},scope:'An isolated numerical contact call, not a suspension calibration or a rendered inspection.'});
   }
 });

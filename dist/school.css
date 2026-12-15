@@ -1,0 +1,66 @@
+/* The same single input target is used by mouse, touch and keyboard. */
+#game-menu .school-start,.help-modal .school-start{display:inline-flex;align-items:center;gap:8px;color:var(--cool);font-size:14px;line-height:1.45;letter-spacing:.03em;padding:9px 2px;background:none;border:0}
+#game-menu .school-start svg,.help-modal .school-start svg{fill:none;stroke:currentColor;width:21px;height:21px;stroke-width:1.6}
+#game-menu .school-start:hover,.help-modal .school-start:hover{color:#fff}
+#game-menu .school-start:disabled,.help-modal .school-start:disabled{opacity:.4}
+#menu-home .school-start{margin-top:10px}
+.help-modal .school-start{min-height:44px;padding:10px 16px;margin-bottom:14px;background:#52c7c214;border:1px solid #65d6d44f;border-radius:6px}
+body[data-learning-session=school] #app :is(.game-tools,.driver-hud,.vertical-response-card,.touch-controls,.operation-stack,#drive-pause-hint,#render-stat-chip,#status-banner,#toast,.language-control){display:none!important}
+.school{--edge:clamp(18px,3.4vw,58px);position:absolute;inset:0;z-index:23;pointer-events:none;color:#f5f9ff;font-variant-numeric:tabular-nums}
+.school[hidden],.school [hidden]{display:none!important}
+.school article,.school-nav{pointer-events:auto}
+.school-nav{position:absolute;right:var(--edge);top:max(var(--edge),env(safe-area-inset-top));display:flex;gap:6px}
+.school-nav button{background:#091627eb;border:1px solid #c2dcf13d;border-radius:5px;padding:10px 15px;color:#eff7ff;font-weight:500;font-size:13px;min-height:40px}
+.school-nav button:hover{background:#213649}
+.school article{position:absolute;left:var(--edge);bottom:max(var(--edge),env(safe-area-inset-bottom));width:clamp(316px,24vw,390px);padding:22px 22px 15px;border-radius:11px;border:1px solid #b8e0ff42;background:linear-gradient(135deg,#111d2bf7,#091422f5);box-shadow:0 10px 32px #040a1236;max-height:calc(100% - 80px - var(--edge));overflow:auto}
+.school header{display:flex;align-items:center;justify-content:space-between;color:var(--cool);font:600 13px Barlow,"Microsoft YaHei UI",sans-serif;letter-spacing:.16em}
+.school header strong{font-size:15px;letter-spacing:.08em}
+.school-steps{display:flex;gap:4px;margin-top:12px}
+.school-steps i{flex:1;height:3px;background:#fff2}
+.school-steps .now{background:var(--ember)}
+.school-steps .past{background:var(--cool)}
+.school h2{color:#fff;font-size:clamp(21px,1.63vw,29px);line-height:1.18;letter-spacing:-.02em;margin:20px 0 8px}
+.school p{margin:0;color:#c5d6e8;font-size:14px;line-height:1.65;min-height:3.3em}
+.school-data{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:18px 0;font:600 21px/1.16 Barlow,"Segoe UI",sans-serif}
+.school-data b{font-weight:inherit}
+.school-data b:before{display:block;content:attr(data-label);font:12px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;color:#a6b7ca;margin-bottom:2px}
+.school article button{display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:16px;font-weight:650;background:#ff763e;color:#0b1321;width:100%;min-height:55px;padding:10px 14px;border-radius:6px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.school kbd{font:bold 14px/1.2 Consolas,monospace;color:inherit;background:#0001;border:1px solid #10152960;border-radius:4px;padding:5px 10px;max-width:58%;overflow-wrap:anywhere}
+.school #school-input[data-release=true],.school #school-save{background:var(--cool)}
+.school article button.pressed,.school article button:active{box-shadow:inset 0 0 0 3px #ffe9c9}
+.school #school-input:disabled{background:#294151;color:#e2f0ff;opacity:1;cursor:default}
+.school small{display:block;font-size:11px;line-height:1.6;color:#b9ccda;margin-top:11px;white-space:pre-wrap}
+@media(max-width:960px),(max-height:640px){
+  #menu-home .school-start{margin-top:3px;padding-block:4px}
+  .school article{padding:16px}
+  .school h2{margin-top:12px}
+  .school-data{gap:6px;margin:12px 0;font-size:18px}
+}
+@media(max-width:730px) and (orientation:portrait){
+  .school{--edge:14px}
+  .school-nav{left:var(--edge)}
+  .school-nav button{flex:1;padding:6px 3px;font-size:12px;min-height:44px}
+  .school article{bottom:max(10px,env(safe-area-inset-bottom));right:var(--edge);width:auto;padding:14px 16px 10px}
+  .school-steps{margin-top:8px}
+  .school h2{font-size:20px;line-height:1.14;margin:11px 0 6px}
+  .school p{font-size:13px;line-height:1.55;min-height:3.1em}
+  .school:not([data-state=finished]) .school-data{grid-template-columns:repeat(4,1fr);font-size:clamp(14px,4vw,18px)}
+  .school small{margin-top:6px;font-size:10px}
+  .school article button{min-height:52px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .school{--edge:12px}
+  .school article{max-height:calc(100% - 24px);width:clamp(240px,37vw,296px);padding:12px}
+  .school-nav{flex-direction:column}
+  .school-nav button{font-size:12px;padding:4px 10px}
+  .school h2{font-size:18px;margin:9px 0 4px}
+  .school p{font-size:12px;line-height:1.4;min-height:2.8em}
+  .school-steps{margin-top:6px}
+  .school-data{gap:4px;margin:7px 0;font-size:16px}
+  .school-data b:before{font-size:11px;line-height:1.2}
+  .school article button{min-height:40px;font-size:14px;padding:6px 10px}
+  .school small{font-size:10px;margin-top:5px}
+}
+.school-export{display:flex;gap:7px}
+.school article .school-export button{flex:1;min-width:0;justify-content:center;padding:8px 10px;font-size:14px;touch-action:manipulation}
+.school article #school-save{color:#d5fff7;background:#1f414b;border:1px solid #71dbcf6b}

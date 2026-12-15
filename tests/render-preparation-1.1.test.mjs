@@ -23,5 +23,20 @@ await assert.rejects(awaitSceneReady(Promise.reject(Error('asset failure')),{tim
 const busy=[];let compiled=false;
 const stuck=createRenderPreparation(async()=>{await awaitSceneReady(new Promise(()=>{}),{timeoutMs:5});compiled=true;},{onBusy:v=>busy.push(v)});
 await assert.rejects(stuck.run(),/载入超时/);assert.equal(compiled,false);assert.deepEqual(busy,[true,false]);assert.equal(stuck.needed,false);
-const report={status:'passed',modelVersion:MODEL_VERSION,checks:['Every submitted shared-material variant completes before controls resume','Already-ready programs require no wait','Synchronous/facade fallback and compilation failures retain their semantics','Resource failure/deadline releases UI lock, never starts compilation and never retries each frame'],scope:'Pinned Three.js program-readiness contract; real shader/link timing and scene pixels require browser acceptance.'};
+// The main render pass writes linear color to the compositor. Compile for
+// that exact target, then release it even on failure, before yielding.
+const target={label:'linear'},source={label:'cube'};
+let bound=source,done=false;
+const staged={getRenderTarget:()=>bound,getActiveCubeFace:()=>4,getActiveMipmapLevel:()=>2,
+  setRenderTarget(next,face,mip){
+    if(next===source){assert.equal(face,4);assert.equal(mip,2);}
+    bound=next;
+  },compile(){assert.equal(bound,target);},info:{programs:[{isReady:()=>done}]}};
+await compileScenePrograms(staged,{}, {},{target,yieldFrame:async()=>{
+  assert.equal(bound,source);done=true;
+}});
+assert.ok(done);assert.equal(bound,source);
+await assert.rejects(compileScenePrograms({...staged,compile(){throw Error('offscreen failure');}}, {},{}, {target}),/offscreen failure/);
+assert.equal(bound,source);
+const report={status:'passed',modelVersion:MODEL_VERSION,checks:['Exact compositor target selected and restored before the first yield or any failure','Every submitted shared-material variant completes before controls resume','Already-ready programs require no wait','Synchronous/facade fallback and compilation failures retain their semantics','Resource failure/deadline releases UI lock, never starts compilation and never retries each frame'],scope:'Pinned Three.js program-readiness contract; real shader/link timing and scene pixels require browser acceptance.'};
 mkdirSync(`qa/rendering-${REPORT_VERSION}`,{recursive:true});writeFileSync(`qa/rendering-${REPORT_VERSION}/preparation.json`,JSON.stringify(report,null,2)+'\n');console.log('PASS all submitted shader variants awaited');

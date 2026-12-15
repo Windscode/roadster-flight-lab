@@ -1,4 +1,5 @@
 import {createLandingArchiveStore} from './landing-archive-store.js';
+import {compareLandingExecution} from './landing-repeat.js';
 import {windMatrixPlan,validateWindMatrix,summarizeWindMatrix,WIND_MATRIX_LIMITS} from './wind-matrix-study.js';
 import {drawWindResponseChart} from './wind-response-chart.js';
 import {windStudyPlan,windStudyCandidate,summarizeWindPair} from './wind-control-study.js';
@@ -34,7 +35,8 @@ export function createLandingResearchPanel({mount,getSim,getLiveAvailable=()=>tr
   const preview=$('preview').closest('details'),law=$('algorithm').closest('section'),study=$('study-results').closest('section'),history=$('records').closest('section');
   const taskFields=mount.querySelector(':scope > .rc-grid'),runButtons=mount.querySelector(':scope > .rc-program-actions'),intro=mount.querySelector(':scope > .rc-help');
   const editor=doc.createElement('details');editor.className='rc-section lr-editor';editor.innerHTML='<summary>'+label('law')+'</summary>';law.querySelector('h3')?.remove();while(law.firstChild)editor.append(law.firstChild);law.replaceWith(editor);preview.open=false;
-  setup.append(taskFields,runButtons,preview,editor);analysis.append(history,study);
+  const studio=doc.createElement('button');studio.type='button';studio.className='lr-control';studio.dataset.openControl='';
+  setup.append(studio,taskFields,runButtons,preview,editor);analysis.append(history,study);
   const windSetup=doc.createElement('section');windSetup.className='rc-section lr-wind-setup';
   windSetup.innerHTML='<h3>'+label('windTitle')+'</h3><p class="rc-help">'+label('windHelp')+'</p><label class="rc-field">'+label('windSource')+'<select data-lr="wind-source"></select></label><div class="rc-grid"><label class="rc-field">'+label('windProfile')+'<select data-lr="wind-profile"><option value="calm">0 m/s</option><option value="crosswind" selected>12 + 4 m/s</option><option value="strong">20 + 10 m/s</option></select></label><label class="rc-field">'+label('windSeed')+'<input data-lr="wind-seed" type="number" min="0" max="4294967295" step="1" value="31701"></label><label class="rc-field">'+label('windDirection')+'<select data-lr="wind-direction"><option value="lateral" data-lr-label="windLateral"></option><option value="longitudinal" data-lr-label="windLongitudinal"></option></select></label><label class="rc-field rc-full">'+label('windCandidate')+'<select data-lr="wind-candidate"><option value="responsive">PD · P ×1.625 / D ×0.8611</option><option value="edited">'+L('当前编辑控制图','Current edited graph')+'</option></select></label></div><p class="rc-help" data-lr="wind-declaration"></p>'+button('windRun')+'<details class="lr-matrix-plan"><summary>'+label('matrixPlan')+'</summary><p class="rc-help" data-lr="wind-matrix-plan"></p>'+button('windMatrix')+'</details>';
   setup.insertBefore(windSetup,editor);
@@ -94,15 +96,18 @@ export function createLandingResearchPanel({mount,getSim,getLiveAvailable=()=>tr
     try{const WorkerClass=doc.defaultView?.Worker??globalThis.Worker,createdWorker=new WorkerClass(new URL('./landing-research-worker.js',import.meta.url),{type:'module'});worker=createdWorker;const current=()=>!disposed&&worker===createdWorker&&job?.id===id;createdWorker.onmessage=({data})=>{if(!current()||data?.id!==id)return;try{if(data.type==='progress'){job.lastProgress=data.progress;paintStatus();}else if(data.type==='error'||data.type==='rejected')failWorker(data.error);else if(data.type==='result'){const values=data.result?.study||data.result?.matrix?data.result.records:data.result?.baseline?[data.result.baseline,data.result.candidate].filter(Boolean):[data.result];values.forEach(validateLandingResult);recordAttempt('completed','Worker returned a physical task outcome');append(data.result);message=L('后台执行结束，详见任务结局。','Numerical execution ended; see the task outcome.');finishWorker();}}catch(error){if(current())failWorker('Worker result rejected: '+error.message);}};createdWorker.onerror=event=>{if(current())failWorker(event.message||'Worker error');};createdWorker.postMessage({id,action,task:draft.task,algorithm:draft.algorithm,source,...(wind?{wind}:{})});paintStatus();}catch(error){failWorker(error.message);}
   }
   function loadSelectedDraft({duplicate=false}={}){const source=selected();if(!source)throw Error(L('先选择完整任务记录。','Select a complete task record first.'));const algorithm=copy(source.algorithm.algorithm);if(duplicate)algorithm.name=(algorithm.name.slice(0,66)+' / my revision').slice(0,80);$('algorithm').value=JSON.stringify(algorithm,null,2);for(const [field,key]of [['supply','supplyMode'],['pressure','initialPressureBar'],['height','targetHeightM'],['fault','nozzleScale'],['seed','seed']])$(field).value=source.task[key];validateDraft({persist:true});}
-  function live(reexecute=false){
+  function live(reexecute=false,studioSource=null){
     if(!getLiveAvailable()||typeof onRestoreExperiment!=='function')throw Error(L('三维不可用；后台同任务研究仍可运行。','Live graphics unavailable; numerical task research remains available.'));
-    const draft=validateDraft({persist:true}),source=reexecute?selected():null;if(reexecute&&!source)throw Error(L('先选择完整任务记录。','Select a complete task record first.'));
+    const draft=studioSource?{algorithm:studioSource.algorithm.algorithm}:validateDraft({persist:true}),source=studioSource??(reexecute?selected():null);if(reexecute&&!source)throw Error(L('先选择完整任务记录。','Select a complete task record first.'));
     if(source){validateLandingResult(source);const current=currentExperimentIdentity();if(source.identity.modelVersion!==current.modelVersion||source.identity.modelBuildId!==current.modelBuildId)throw Error(L('原任务模型不匹配，保留历史；请明确创建新模型任务。','Task model differs; history is retained. Explicitly create a new-model task.'));}
     cancel('user_cancel');onBeforeStart();taskReturnSettings=captureTaskSettings(getSim());exitContract=null;
     const taskDefinition=source?.task??draft.task,fixture=createLandingFixture(taskDefinition),snapshot=source?.initialSnapshot??captureExperimentSnapshot(fixture,'lab');
     const restored=onRestoreExperiment({snapshot:copy(snapshot.physical),context:'lab',sceneConfiguration:null,allowVersionMismatch:false});
     runner=new LandingTaskRunner(restored||getSim(),{task:taskDefinition,algorithm:draft.algorithm,initialControllerState:source&&contentLabel(draft.algorithm)===source.algorithm.hash?source.initialControllerState:null,onFinish:r=>{
-      if(source)r.reexecutionOf=source.id;
+      if(source){
+        r.reexecutionOf=source.id;
+        if(studioSource||contentLabel(draft.algorithm)===source.algorithm.hash)r.repetition=compareLandingExecution(source,r);
+      }
       // Preserve the actual terminal before restoring the surrounding settings.
       exitContract=restoreTaskSettings(runner.sim,taskReturnSettings,{reason:r.reason});taskReturnSettings=null;r.exitContract=copy(exitContract);append(r);paintStatus();
     }});runner.start();message='';onStart({id:'landing-challenge',name:L('抗扰着陆挑战','Disturbed landing challenge')});paintStatus();onPresentationChange('observe');
@@ -155,13 +160,31 @@ export function createLandingResearchPanel({mount,getSim,getLiveAvailable=()=>tr
       '<button type="button" data-lr-inspect="metrics"><span>'+L('稳 · 平台超调','Settling · overshoot')+'</span><strong>'+fmt(summary.overshootM)+' <small>m</small></strong><em>'+L('接地前垂速 ','Pre-contact vertical ')+fmt(summary.touchdownVerticalMps)+' m/s'+delta('overshootM')+'</em></button>'+
       '<button type="button" data-lr-inspect="metrics"><span>'+(summary.supplyMode==='bench'?L('气 · 外供全任务吞吐','Gas · full-task external supply'):L('气 · 车载排气','Gas · onboard discharged'))+'</span><strong>'+fmt(summary.totalGasKg,2)+' <small>kg</small></strong><em>'+L('固定 0–6 s：','Fixed 0–6 s: ')+fmt(summary.fixedWindowGasKg,2)+' kg'+delta('fixedWindowGasKg')+'</em></button></div>'+
       '<p class="rc-help">'+(summary.comparison?(summary.comparison.qualified?L('同条件、两次均落稳；分别比较时间、超调和固定时窗气量。','Same conditions; both landed stably. Compare time, overshoot and fixed-window gas separately.'):L('条件或结局不满足受控比较，只展示各自结果。','Conditions or outcomes do not qualify for a controlled comparison; results remain descriptive.')):L('选择另一条结果可比较取舍。全任务气量随结束时间变化；固定时窗单独列出。','Select another saved result to compare tradeoffs. Full-task gas depends on finish time; the fixed window is separate.'))+'</p>';
+    const repeat=record?.repetition;
+    if(repeat?.schema==='roadster.landing-repeat'){
+      const message=doc.createElement('p');message.className='rc-help';
+      const state=repeat.fixedMatch===true?
+        L('复飞记录 · 动力学、事件和控制输出一致','Flight receipt · Dynamics, events and control outputs matched'):
+        L('复飞记录 · 检出差异','Flight receipt · Mismatch');
+      const tick=repeat.firstTraceDifference?.step;
+      message.textContent=state+' · '+record.stepCount+L(' 步',' steps')+
+        (Number.isInteger(tick)?L(' · 首个轨迹差异在第 ',' · First trace difference at step ')+tick:'')+
+        L(' · 帧时间余量 ',' · Scheduler carry ')+fmt(1000*repeat.sourceCarryS,3)+' → '+fmt(1000*repeat.repeatCarryS,3)+' ms';
+      node.firstElementChild.after(message);
+    }
+  }
+  function recordLabel(r){
+    const sensor=r.initialSnapshot?.physical?.state?._observationConfig;
+    const latency=Number.isFinite(sensor?.delayMs)?Number(sensor.delayMs.toFixed(2))+' ms':'—';
+    return [r.algorithm.algorithm.name,latency,r.task.name,r.status+' / '+r.supplyMode].map(esc).join(' · ');
   }
   function render(){
+    studio.textContent=L('设计控制公式 · A/B 验证 ↗','Design & compare controllers ↗');
     for(const n of mount.querySelectorAll('[data-lr-label]'))n.textContent=L(...words[n.dataset.lrLabel]);paintPersistence();paintStatus();renderStudy();renderWind();renderWindMatrix();renderSummary();setPresentation(presentation);
-    const record=selected();$('records').innerHTML=library.records.length?library.records.slice().reverse().map(r=>`<option value="${esc(r.id)}"${r.id===selectedId?' selected':''}>${esc(r.task.name)} · ${esc(r.algorithm.algorithm.name)} · ${r.status} / ${r.supplyMode}</option>`).join(''):`<option>${L('尚无任务结果','No task results yet')}</option>`;
-    $('compare-record').innerHTML='<option value="">—</option>'+library.records.filter(r=>r.id!==selectedId).map(r=>`<option value="${esc(r.id)}">${esc(r.task.name)} · ${esc(r.algorithm.algorithm.name)} · ${r.status} / ${r.supplyMode}</option>`).join('');$('compare-record').value=pair?.baseline?.id===selectedId?pair.candidate?.id??'':'';
+    const record=selected();$('records').innerHTML=library.records.length?library.records.slice().reverse().map(r=>`<option value="${esc(r.id)}"${r.id===selectedId?' selected':''}>${recordLabel(r)}</option>`).join(''):`<option>${L('尚无任务结果','No task results yet')}</option>`;
+    $('compare-record').innerHTML='<option value="">—</option>'+library.records.filter(r=>r.id!==selectedId).map(r=>`<option value="${esc(r.id)}">${recordLabel(r)}</option>`).join('');$('compare-record').value=pair?.baseline?.id===selectedId?pair.candidate?.id??'':pair?.candidate?.id===selectedId?pair.baseline?.id??'':'';
     const currentGraph=$('algorithm').value,oldSelection=$('algorithms').value;$('algorithms').innerHTML='<option value="">—</option>'+library.algorithms.map((a,i)=>`<option value="${i}">${esc(a.name)} · ${contentLabel(a)}</option>`).join('');$('algorithms').value=oldSelection;
-    if(record){const best=bestLanding(library.records,record.task,record.algorithm.hash),reason=reasonNames[record.reason];$('verdict').textContent=(reason?L(...reason):record.reason)+` · ${fmt(record.durationS,3)} s`+(record.status==='completed'&&best?L(' · 本条件个人最好 ',' · Personal best for these conditions ')+fmt(best.durationS,3)+' s':'');
+    if(record){const best=bestLanding(library.records,record.task,record.algorithm.hash,record),reason=reasonNames[record.reason];$('verdict').textContent=(reason?L(...reason):record.reason)+` · ${fmt(record.durationS,3)} s`+(record.status==='completed'&&best?L(' · 本条件个人最好 ',' · Personal best for these conditions ')+fmt(best.durationS,3)+' s':'');
       const compared=pair?[pair.baseline,pair.candidate]:[record],conditions=pair?compareConditions(pair.baseline,pair.candidate):null;
       const rows=[[L('任务结局','Task outcome'),r=>reasonNames[r.reason]?L(...reasonNames[r.reason]):r.reason],[L('落点误差 / m','Landing error / m'),r=>r.summary.landingErrorM],[L('首次接地前垂速 / m/s','Pre-contact vertical speed / m/s'),r=>r.summary.firstContact?.preContactVerticalMps],[L('接地倾角 / °','Contact tilt / °'),r=>r.summary.firstContact?.tiltDeg],[L('最小包络间隙估计 / m','Minimum envelope gap estimate / m'),r=>r.summary.minEnvelopeClearanceM],[L('分配受限时间 / s','Allocation-limited time / s'),r=>r.summary.saturationSeconds],[L('高度 RMSE / m','Height RMSE / m'),r=>r.summary.heightRmseM],[L('高度平台稳定时间 / s','Height plateau settling / s'),r=>r.summary.hoverSettlingTimeS],[L('平台超调 / m','Plateau overshoot / m'),r=>r.summary.holdOvershootM],[L('相同0–6s窗口气量 / kg','Same 0–6s gas window / kg'),r=>r.summary.takeoffHoldDurationS>=6-1e-9?r.summary.takeoffHoldGasKg:null],[L('控制图输出/变化率受限 / s','Graph output/slew limited / s'),r=>r.summary.controllerLimitedSeconds],[L('稳定着陆时刻 / s','Stable landing / s'),r=>r.summary.stableLandingAtS],[L('末次风变化至落稳 / s（含下降）','Last wind change to stable landing / s (includes descent)'),r=>r.summary.recoveryFromLastDisturbanceS],[L('外供气吞吐量 / kg','External gas throughput / kg'),r=>r.summary.externalSupplyKg],[L('车载排气量 / kg','Onboard discharged gas / kg'),r=>r.summary.onboardDischargedKg]];
       $('metrics').innerHTML=(conditions?`<p class="rc-help">${conditions.controlled?L('受控比较：只改变已声明的算法；先看接触与落稳，再看时间和气量。','Controlled comparison: declared algorithm changes only; judge contact and stable landing before time and gas.'):L('描述性比较：初态、模型、风、供气或任务不一致；不判定哪组更好。','Descriptive comparison: initial state, model, wind, supply or task differ; no better/worse verdict.')}</p><pre class="rc-record-details">${esc(JSON.stringify(conditions,null,2))}</pre>`:'')+'<table><thead><tr><th></th>'+compared.map(r=>`<th>${esc(r.algorithm.algorithm.name)} / ${esc(r.supplyMode)}</th>`).join('')+'</tr></thead><tbody>'+rows.map(([k,value])=>`<tr><th>${esc(k)}</th>${compared.map(r=>{const v=value(r);return`<td>${typeof v==='string'?esc(v):fmt(v)}</td>`;}).join('')}</tr>`).join('')+'</tbody></table>'+`<p class="rc-help">${L('主指标：全部','Metrics: all')} ${record.summary.count} × 120 Hz ${L('物理步；曲线20 Hz，控制决策','physical steps; curves 20 Hz, control decisions')} ${record.algorithm.controlHz} Hz. ${esc(record.identity.modelVersion)} / ${esc(record.identity.modelBuildId.slice(0,12))}</p>`;
@@ -194,5 +217,28 @@ export function createLandingResearchPanel({mount,getSim,getLiveAvailable=()=>tr
     archiveReady=true;render();
   }).catch(error=>{if(disposed)return;archiveReady=true;archiveAvailable=false;archiveFailure=error;persistence.failed(error,library.records.map(r=>r.id));render();});
   mount.addEventListener('click',click);mount.addEventListener('input',input);mount.addEventListener('change',change);$('import').addEventListener('change',importFile);const off=onLanguageChange(()=>{render();try{validateDraft();}catch{}});try{validateDraft();}catch{}render();
-  return{setPresentation,beforeStep(input={}){return runner&&!runner.finished?runner.beforeStep(input):input;},afterStep(t){if(runner&&!runner.finished)runner.afterStep(t);},cancel,onContextChange(){if(runner&&!runner.finished&&runner.sim!==getSim())cancel('pilot_takeover');},update(){paintStatus();},getState:()=>({running:!!runner&&!runner.finished,numericRunning:!!job,recordCount:library.records.length,selectedId,presentation,result:selected()?{id:selected().id,status:selected().status,reason:selected().reason}:null,persistence:persistence.snapshot(),live:runner?.getState()??null,exitContract:copy(exitContract),studyCount:library.studies.length,windMatrixCount:library.windMatrices.length,archiveReady,archiveBackend:archiveAvailable?'indexeddb':'legacy-localstorage'}),getRecords:()=>copy(library.records),dispose(){if(disposed)return;disposed=true;cancel();if(worker){recordAttempt('cancelled','Panel disposed before Worker returned; terminal state unavailable');save();worker.terminate();worker=null;job=null;}archiveStore?.close();off();mount.removeEventListener('click',click);mount.removeEventListener('input',input);mount.removeEventListener('change',change);$('import').removeEventListener('change',importFile);}};
+  const controlTools={
+    read(){
+      if(runner&&!runner.finished||worker)throw Error(L('着陆实验运行中','Landing trial in progress'));
+      return validateDraft();
+    },
+    reason:key=>reasonNames[key]?L(...reasonNames[key]):key,
+    liveAvailable:()=>getLiveAvailable()&&typeof onRestoreExperiment==='function'&&archiveReady,
+    fly:source=>live(true,source),
+    stage(algorithm){
+      $('algorithm').value=JSON.stringify(algorithm,null,2);
+      validateDraft({persist:true});
+      setPresentation('setup');
+    },
+    archive(result){
+      if(!archiveReady)throw Error(L('任务库正在载入','Loading archive'));
+      const records=[result.baseline,result.candidate];
+      records.forEach(validateLandingResult);
+      const limit=archiveAvailable?128:32;
+      const hashes=new Set([...library.algorithms.map(a=>contentLabel(a)),...records.map(r=>r.algorithm.hash)]);
+      if(library.records.length+2>limit||hashes.size>limit)throw Error(L('任务库已满，可先导出 JSON','Archive full. Export JSON first.'));
+      append(copy(result));
+    }
+  };
+  return{controlTools,setPresentation,beforeStep(input={}){return runner&&!runner.finished?runner.beforeStep(input):input;},afterStep(t){if(runner&&!runner.finished)runner.afterStep(t);},cancel,onContextChange(){if(runner&&!runner.finished&&runner.sim!==getSim())cancel('pilot_takeover');},update(){paintStatus();},getState:()=>({running:!!runner&&!runner.finished,numericRunning:!!job,recordCount:library.records.length,selectedId,presentation,result:selected()?{id:selected().id,status:selected().status,reason:selected().reason}:null,persistence:persistence.snapshot(),live:runner?.getState()??null,exitContract:copy(exitContract),studyCount:library.studies.length,windMatrixCount:library.windMatrices.length,archiveReady,archiveBackend:archiveAvailable?'indexeddb':'legacy-localstorage'}),getRecords:()=>copy(library.records),dispose(){if(disposed)return;disposed=true;cancel();if(worker){recordAttempt('cancelled','Panel disposed before Worker returned; terminal state unavailable');save();worker.terminate();worker=null;job=null;}archiveStore?.close();off();mount.removeEventListener('click',click);mount.removeEventListener('input',input);mount.removeEventListener('change',change);$('import').removeEventListener('change',importFile);}};
 }

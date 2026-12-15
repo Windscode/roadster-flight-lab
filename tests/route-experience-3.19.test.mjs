@@ -12,12 +12,31 @@ import {setLanguage} from '../dist/i18n.js';
 import {REPORT_VERSION} from '../scripts/qa-report-version.mjs';
 
 const require=createRequire(import.meta.url),{JSDOM}=require(process.argv[2]||process.env.JSDOM_MODULE_PATH||'jsdom');
-const DT=1/120,output=`qa/route-experience-${REPORT_VERSION}`,fixturePath='qa/surface-route-3.19/route-drive.json';
+import {prepareResourceRoute,completeResourcePreparation} from '../dist/resource-mission.js';
+import {driver,prepare,routeTerminal} from './route-driver-3.21.mjs';
+const DT=1/120,output=`qa/route-experience-${REPORT_VERSION}`,fixturePath='tests/route-driver-3.21.mjs';
 mkdirSync(output,{recursive:true});
-const bytes=readFileSync(fixturePath),fixture=JSON.parse(bytes),sha=b=>createHash('sha256').update(b).digest('hex');
+const bytes=readFileSync(fixturePath),sha=b=>createHash('sha256').update(b).digest('hex');
+// The archived 3.19 input journal was never recovered. Freeze two independent
+// closed-loop passes, then apply those inputs open-loop via the real UI.
+function recordDrive(preset) {
+  const sim=new RoadsterSim();prepareResourceRoute(sim,true);
+  const descriptor=prepare(sim,preset),control=driver('economy');
+  completeResourcePreparation(sim,true);
+  const inputRuns=[];let stationary=0;
+  for(let i=0;i<120*70;i++){
+    const input=control(sim),t=sim.advanceFixed(input,DT);
+    inputRuns.push({steps:1,input});
+    stationary=routeTerminal(descriptor,t)?stationary+1:0;
+    if(stationary>=72)break;
+  }
+  assert.ok(stationary>=72,'Source driver must complete and hold for 0.6 s');
+  return{preset,inputRuns,visitedRegions:descriptor.regions.map(r=>r.id)};
+}
+const fixture={...currentExperimentIdentity(),runs:['dry-day','after-rain'].map(recordDrive)};
 const sourcePaths=['dist/route-experience.js','dist/route-surface.js','dist/experiment-console.js','dist/experiment-records.js','dist/physics.js','tests/route-experience-3.19.test.mjs'];
 const hashes=()=>Object.fromEntries(sourcePaths.map(path=>[path,sha(readFileSync(path))]));
-const report={schema:'roadster-route-experience-ui-3.19',identity:currentExperimentIdentity(),startedAt:new Date().toISOString(),status:'running',environment:'JSDOM, actual route UI, RoadsterSim and archive console/ExperimentRecorder with an explicit host adapter. No main.js DOM integration, native keyboard, rendered pixels, audible device or GPU acceptance.',inputFixture:{path:fixturePath,sha256:sha(bytes),modelVersion:fixture.modelVersion,modelBuildId:fixture.modelBuildId,scope:'The existing numerical driver input sequences are applied to the current model after the host 0.5 s preparation. This is not a claim that a historical solver or its exact recorded initial snapshot was replayed.'},sourceHashesAtStart:hashes(),checks:[],continuousRuns:[],limits:['Completion boundary cases use labelled read-only telemetry fixtures derived from a real terminal state. They test UI classification and are not physical trajectory claims.','The harness owns only an in-memory archive. Only the two actual continuous integrations are exported as experiment records.','Current main.js environment/map restoration and actual browser operation need their separate integration checks.']};
+const report={schema:'roadster-route-experience-ui-3.19',identity:currentExperimentIdentity(),startedAt:new Date().toISOString(),status:'running',environment:'JSDOM, actual route UI, RoadsterSim and archive console/ExperimentRecorder with an explicit host adapter. No main.js DOM integration, native keyboard, rendered pixels, audible device or GPU acceptance.',inputFixture:{path:fixturePath,sha256:sha(bytes),modelVersion:fixture.modelVersion,modelBuildId:fixture.modelBuildId,scope:'Closed-loop numerical driver inputs frozen before a second independent UI run after the same 0.5 s preparation. No archived 3.19 journal was available.'},sourceHashesAtStart:hashes(),checks:[],continuousRuns:[],limits:['Completion boundary cases use labelled read-only telemetry fixtures derived from a real terminal state. They test UI classification and are not physical trajectory claims.','The harness owns only an in-memory archive. Only the two actual continuous integrations are exported as experiment records.','Current main.js environment/map restoration and actual browser operation need their separate integration checks.']};
 const realRecords=[];let realTerminal=null;
 const persist=()=>writeFileSync(`${output}/report.json`,JSON.stringify(report,null,2)+'\n');
 async function check(name,fn){try{const detail=await fn();report.checks.push({name,status:'passed',detail});console.log('PASS: '+name);}catch(error){report.checks.push({name,status:'failed',error:{message:error.message,stack:error.stack}});console.error('FAIL: '+name+' — '+error.message);}persist();}
@@ -31,10 +50,10 @@ function harness(){
   const presentation=()=>({version:3,context:'city',routeSurface:sim.getRouteSurface(),routeId:sim.getRouteSurface()?.descriptor.id??null,weatherPreset:'clear-day'});
   const experiments=createExperimentConsole({mount:doc.getElementById('archive'),getSim:()=>sim,getContext:()=> 'city',getSceneConfiguration:presentation,storage,onStart:()=>{paused=false;}});
   const ui=createRouteExperience({mount:doc.getElementById('route'),hudMount:doc.getElementById('hud'),getSim:()=>sim,getContext:()=> 'city',getPaused:()=>paused,getSessionMode:()=>mode,getRecording:experiments.getState,
-    onPrepare:preset=>{
+    onPrepare:(preset,{prepareSim})=>{
       assert.equal(paused,true,'host requires paused preparation');assert.equal(mode,'live','host forbids changing a review/practice scene');preparations++;
       const descriptor=createRouteSurfacePreset(preset==='dry-day'?'dry-day':'after-rain'),p=descriptor.route.start;
-      sim.reset('city');sim.setRoadSurface('dry');assert.equal(sim.setRouteSurface(descriptor,{phase:'preparation'}),true);
+      prepareSim(sim);sim.reset('city');sim.setRoadSurface('dry');assert.equal(sim.setRouteSurface(descriptor,{phase:'preparation'}),true);
       sim.body.position.set(p.x,p.y,p.z);sim.body.quaternion.setFromEuler(0,p.yaw,0);sim.body.previousPosition.copy(sim.body.position);sim.body.interpolatedPosition.copy(sim.body.position);sim.body.previousQuaternion.copy(sim.body.quaternion);sim.body.interpolatedQuaternion.copy(sim.body.quaternion);sim.body.aabbNeedsUpdate=true;
       for(let i=0;i<60;i++)sim.advanceFixed({brake:1},DT);sim.releasePilotInput('route-preparation');paused=true;return{descriptor};
     },
@@ -44,7 +63,7 @@ function harness(){
   const action=name=>doc.querySelector('[data-route-action="'+name+'"]');
   async function click(name){action(name).click();await Promise.resolve();await Promise.resolve();ui.update();}
   async function prepare(preset='dry-day'){paused=true;doc.querySelector('[data-route="condition"]').value=preset;ui.update();assert.equal(action('prepare').disabled,false);await click('prepare');assert.equal(ui.getState().prepared,true);assert.equal(paused,true);}
-  function step(input){const applied=experiments.beforeStep(input),t=sim.advanceFixed(applied,DT);experiments.afterStep(t,applied,DT);ui.afterStep(t,DT);return t;}
+  function step(input,view=t=>t){const applied=experiments.beforeStep(input),t=sim.advanceFixed(applied,DT);experiments.afterStep(t,applied,DT);ui.afterStep(view(t),DT);return t;}
   return{dom,doc,sim,ui,experiments,action,click,prepare,step,finishes,inspected,notices,get starts(){return starts;},get preparations(){return preparations;},setPaused(value){paused=value;ui.update();},setMode(value){mode=value;ui.update();},dispose(){ui.dispose();experiments.dispose();globalThis.document=oldDocument;dom.window.close();}};
 }
 function appendInput(runs,input){const value=normalizeRecordedInput(input),last=runs.at(-1);if(last&&JSON.stringify(last.input)===JSON.stringify(value))last.steps++;else runs.push({steps:1,input:value});}
@@ -52,11 +71,11 @@ function appendInput(runs,input){const value=normalizeRecordedInput(input),last=
 await check('Both declared route input sequences create complete current-model records with ordered checkpoints and per-wheel surface events',async()=>{
   for(const source of fixture.runs){
     const h=harness();try{
-      await h.prepare(source.preset);await h.click('start');const startId=h.ui.getState().recordId;assert.ok(startId);assert.equal(h.experiments.getState().id,startId);
+      await h.prepare(source.preset);await h.click('start');const startId=h.ui.getState().recordId;assert.ok(startId,JSON.stringify(h.notices));assert.equal(h.experiments.getState().id,startId);
       const expectedInputs=[],visited=new Set();let completedStep=null,terminal=null,step=0;
       for(const block of source.inputRuns)for(let i=0;i<block.steps;i++){
         const recording=h.experiments.getState().recording;if(recording)appendInput(expectedInputs,block.input);
-        const t=h.step(block.input);step++;assert.equal(t.fault,null);assert.equal(t.contactCount,4);assert.equal(t.rigidContactCount,0);
+        const t=h.step(block.input);step++;assert.equal(t.fault,null);assert.equal(t.contactCount,4,'Four tyre supports on '+source.preset+' step '+step);assert.equal(t.rigidContactCount,0);
         for(const wheel of t.wheelStates)if(wheel.contact)visited.add(wheel.surfaceId);
         if(completedStep===null&&h.ui.getState().run?.finished){completedStep=step;terminal=structuredClone(t);}
         if(step%30===0)h.ui.update();
@@ -96,28 +115,36 @@ function telemetryFixture(h,changes={}){
   assert.ok(realTerminal,'actual continuous integration must provide the terminal fixture');
   return {...structuredClone(realTerminal),simTime:h.sim.simTime,...changes};
 }
-function orderedSignals(h){for(const z of [-380,-300,-180,-140])h.ui.afterStep(telemetryFixture(h,{position:{x:-200,y:.597,z}}),DT);}
+function approachStop(h){
+  // Run the actual driver all the way to the first supported stop sample.
+  for(const block of fixture.runs[0].inputRuns){
+    const t=h.step(block.input);
+    if(routeTerminal(h.sim.getRouteSurface().descriptor,t))return t;
+  }
+  assert.fail('Could not reach the final box');
+}
+const brake={brake:1};
 await check('Read-only completion fixtures require ordered route progress, four wheels, low linear/angular speed, limited tilt and a continuous half-second stop',async()=>{
   const h=harness();try{
     await h.prepare();await h.click('start');const valid=telemetryFixture(h);
-    for(let i=0;i<120;i++)h.ui.afterStep(valid,DT);assert.equal(h.ui.getState().run.finished,false,'appearing at the finish cannot replace traversing checkpoints');
-    orderedSignals(h);
+    for(let i=0;i<120;i++)h.step(brake,t=>({...t,position:valid.position}));assert.equal(h.ui.getState().run.finished,false,'appearing at the finish cannot replace traversing checkpoints');
+    await h.click('end');h.setPaused(true);await h.prepare();await h.click('start');h.finishes.length=0;approachStop(h);
     const missingWheel=structuredClone(valid.wheelStates);missingWheel[0].contact=false;
     const invalid=[['three-wheel support',{contactCount:3,wheelStates:missingWheel}],['roll',{rollDeg:6}],['pitch',{pitchDeg:6}],['vertical motion',{velocity:{...valid.velocity,y:.3}}],['angular motion',{angularVelocity:{x:.3,y:0,z:0}}],['horizontal motion',{velocity:{x:.6,y:0,z:0}}]];
-    for(const [label,change]of invalid){for(let i=0;i<90;i++)h.ui.afterStep(telemetryFixture(h,change),DT);assert.equal(h.ui.getState().run.finished,false,label+' must not complete the route');}
-    for(let i=0;i<59;i++)h.ui.afterStep(valid,DT);assert.equal(h.ui.getState().run.finished,false,'less than half a second cannot complete');
-    h.ui.afterStep(valid,DT);assert.equal(h.ui.getState().lastResult.reason,'route-completed');assert.equal(h.finishes.length,1);
+    for(const [label,change]of invalid){for(let i=0;i<90;i++)h.step(brake,t=>({...t,...change}));assert.equal(h.ui.getState().run.finished,false,label+' must not complete the route');}
+    for(let i=0;i<60;i++)h.step(brake);assert.equal(h.ui.getState().run.finished,false,'less than half a second cannot complete');
+    h.step(brake);assert.equal(h.ui.getState().lastResult.reason,'route-completed');assert.equal(h.finishes.length,1);
     return{scope:'UI decision boundary fixtures, not additional physical trajectories',rejectedConditions:invalid.map(([label])=>label),orderedCheckpointsRequired:true,continuousStopSeconds:.5};
   }finally{h.dispose();}
 });
 
 await check('An external recording stop is respected by the next fixed step before any display refresh; the original record remains inspectable',async()=>{
   const h=harness();try{
-    await h.prepare();await h.click('start');h.step({brake:1});const id=h.ui.getState().recordId;orderedSignals(h);const valid=telemetryFixture(h);
-    for(let i=0;i<59;i++)h.ui.afterStep(valid,DT);const external=h.experiments.stopRecording('external-panel-stop','cancelled');assert.equal(external.id,id);
+    await h.prepare();await h.click('start');const id=h.ui.getState().recordId;approachStop(h);
+    for(let i=0;i<59;i++)h.step(brake);const external=h.experiments.stopRecording('external-panel-stop','cancelled');assert.equal(external.id,id);
     // The browser can execute another physics step before the next UI paint.
-    h.ui.afterStep(valid,DT);assert.equal(h.finishes.length,0,'route must not complete an externally stopped recording');h.ui.update();assert.equal(h.ui.getState().lastResult.reason,'recording-ended-externally');
-    for(let i=0;i<120;i++)h.ui.afterStep(valid,DT);assert.equal(h.finishes.length,0);assert.equal(h.experiments.getRecords().find(r=>r.id===id).status,'cancelled');
+    h.step(brake);assert.equal(h.finishes.length,0,'route must not complete an externally stopped recording');h.ui.update();assert.equal(h.ui.getState().lastResult.reason,'recording-ended-externally');
+    for(let i=0;i<120;i++)h.step(brake);assert.equal(h.finishes.length,0);assert.equal(h.experiments.getRecords().find(r=>r.id===id).status,'cancelled');
     await h.click('inspect');assert.equal(h.inspected.at(-1),id);assert.equal(h.experiments.getState().selectedId,id);
     return{scope:'Actual recorder interruption plus a read-only terminal telemetry boundary fixture',externalRecordId:id,retainedStatus:'cancelled',falseCompletionCount:h.finishes.length};
   }finally{h.dispose();}

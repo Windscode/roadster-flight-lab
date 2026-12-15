@@ -1,6 +1,9 @@
+import {usesIsolation} from './tank-state.js';
+import {gasThroughputKg} from './step-resources.js';
 /** One live city task: real wheel driving, takeoff, swept air gate, and stable
  * landing on the existing terrace. This observer never moves a rigid body or
  * changes thrust, mass, gas, control targets or the collision world. */
+import {isolatedMassKg} from './tank-state.js';
 import {ExperimentRecorder,contentLabel,canonicalJSON,currentExperimentIdentity,validateExperimentRecord} from './experiment-records.js';
 import {readProtectedArchive,writeArchiveCandidate} from './research-storage.js';
 import {createCityRunId,violationMeasurements} from './city-flight-review.js';
@@ -100,7 +103,7 @@ export class CityFlightChallenge{
   const envelope=physicalEnvelope(this.sim),stats=this.summary,delta=Math.hypot(...['x','y','z'].map(a=>t.position[a]-this.previous.position[a])),time=this.step*DT,tilt=Math.max(Math.abs(t.rollDeg),Math.abs(t.pitchDeg)),wheels=support(t),hull=contacts(this.sim).filter(c=>!c.wheelStop),distance=Math.hypot(t.position.x-400,t.position.z-305);
   stats.count++;stats.pathDistanceM+=delta;if(this.previous.contactCount>=3&&t.contactCount>=3&&!this.airborne)stats.groundDistanceM+=Math.hypot(t.position.x-this.previous.position.x,t.position.z-this.previous.position.z);
   stats.peakSpeedMps=Math.max(stats.peakSpeedMps,norm(t.velocity));stats.minimumWorldCgHeightM=Math.min(stats.minimumWorldCgHeightM??Infinity,t.position.y);stats.maximumWorldCgHeightM=Math.max(stats.maximumWorldCgHeightM??-Infinity,t.position.y);stats.minimumHullGapEstimateM=Math.min(stats.minimumHullGapEstimateM??Infinity,...envelope.slice(0,32).map(p=>p.y-CITY_FLIGHT_ROUTE.surfaceY));
-  const gas=Math.max(0,t.massFlowKgS??0)*DT;stats.gasThroughputKg+=gas;if(t.supplyMode==='bench')stats.externalSupplyKg+=gas;else stats.onboardDischargedKg+=gas;if(t.pressureLimited||t.controlAuthority?.saturatedNozzles?.length)stats.saturationSeconds+=DT;
+  const gas=gasThroughputKg(t,DT);stats.gasThroughputKg+=gas;if(t.supplyMode==='bench')stats.externalSupplyKg+=gas;else stats.onboardDischargedKg+=gas;if(t.pressureLimited||t.controlAuthority?.saturatedNozzles?.length)stats.saturationSeconds+=DT;
   if(hull.length){stats.hullCollision=true;this.fail('hull_collision',{contacts:hull});return this.getState();}
   const bounds=CITY_FLIGHT_ROUTE.bounds;if(!inRectangle(t.position,bounds)||t.position.y<bounds.minY||t.position.y>bounds.maxY){this.fail('outside_task_bounds',{position:t.position});return this.getState();}
   if(this.phase==='drive'){
@@ -137,7 +140,11 @@ export class CityFlightChallenge{
   if(this.finished||!this.started)return this.result??null;
   this.finished=true;this.pending=false;this.event('finish',{status,reason});const live=this.recorder.active?this.recorder.finish(status,reason):this.liveExperiment;for(const restore of this.restorers.splice(0))restore();
   if(live?.status==='failed'&&status==='completed'){status='failed';reason='record_terminal_failure';}
-  this.phase=status;const summary={...this.summary,landingSucceeded:status==='completed',gasRemainingKg:live?.summary.gasRemainingKg??null,clearanceMeaning:'Minimum world-Y corner gap of the four actual hull boxes above the declared flat 8 m terrace; an estimate, not city AGL or recovery height.',supplyMeaning:this.task.supplyMode==='bench'?'External regulated flow; not an onboard tank consumption result.':'Actual finite onboard discharge; no refill during the attempt.'};
+  const terminal=live?.finalSnapshot?.physical;
+  const dry=usesIsolation(terminal?.params.gasModel)&&this.task.supplyMode==='finite';
+  const trapped=dry?isolatedMassKg(terminal.params):null;
+  this.phase=status;const summary={...this.summary,tankModel:terminal?.params.gasModel??null,
+   isolatedResidualKg:trapped,gasAboveIsolationKg:dry?Math.max(0,terminal.state.gasMass-trapped):null,landingSucceeded:status==='completed',gasRemainingKg:live?.summary.gasRemainingKg??null,clearanceMeaning:'Minimum world-Y corner gap of the four actual hull boxes above the declared flat 8 m terrace; an estimate, not city AGL or recovery height.',supplyMeaning:this.task.supplyMode==='bench'?'External regulated flow; not an onboard tank consumption result.':'Actual finite onboard discharge; no refill during the attempt.'};
   this.result={schema:'roadster.city-flight-result',version:1,id:this.runId,runId:this.runId,parentRunId:this.parentRunId,attemptClass:this.attemptClass,identity:identity(),task:this.task,taskId:contentLabel(this.task),conditionsLabel:this.conditionsLabel,frozenConditions:this.frozenConditions,collisionIdentity:this.initialSnapshot.physical.geometrySignature,status,reason,durationS:this.step*DT,stepCount:this.step,supplyMode:this.task.supplyMode,summary,events:this.events,violations:this.violations,liveExperimentId:live?.id??null,liveExperiment:live,sampling:{statisticsHz:120,statisticsCount:summary.count,curveHz:20,curveSource:'liveExperiment.samples',gateDetection:'every acknowledged 120 Hz physical step; linear segment crossing',completeInputs:true},score:{eligible:status==='completed'&&this.attemptClass==='official',class:this.attemptClass,ordering:['completed without a collision or violation','durationS ascending','gasThroughputKg ascending'],timeS:status==='completed'?this.step*DT:null,gasKg:status==='completed'?summary.gasThroughputKg:null}};
   try{this.onFinish(this.result);}catch{}return this.result;
  }

@@ -13,6 +13,7 @@ else if(preset==='brake-regen')jobs=buildStudyRequests({kind:'brake',initialSoc:
 else if(preset==='brake')jobs=buildStudyRequests({kind:'brake'},{mode:'sweep',sweepKey:'tireMu',from:.65,to:1.25,count:3});
 else if(preset==='attitude')jobs=buildStudyRequests({kind:'attitude'},{mode:'pair',pairKey:'stabilization'});
 else if(preset==='hover')jobs=buildStudyRequests({kind:'hover'},{mode:'pair',pairKey:'supplyMode'});
-else throw Error('预设支持 brake / brake-regen / coast / attitude / hover，或使用 --plan 研究包路径');
+else if(preset==='dry-air'||preset==='tank-systems')jobs=buildStudyRequests({kind:'hover',params:{supplyMode:'finite'}},{mode:'pair',pairKey:preset==='dry-air'?'dryAirMatched':'dryAir'});
+else throw Error('预设支持 brake / brake-regen / coast / attitude / hover / dry-air / tank-systems，或使用 --plan 研究包路径');
 const entries=jobs.map(job=>{const report=runExperiment(job.request);console.log(job.label+' | '+report.runId+' | '+report.outcome);return{...job,report};});
 const output=resolve(value('--out')||'.runtime/headless-study.json');mkdirSync(dirname(output),{recursive:true});writeFileSync(output,JSON.stringify(studyArchive(entries,'Headless recomputation; see source/build/protocol metadata'),null,2)+'\n');console.log('Saved '+output);

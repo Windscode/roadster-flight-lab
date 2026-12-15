@@ -1,0 +1,799 @@
+{
+  "status": "passed",
+  "modelVersion": "2.0.0",
+  "modelBuildId": "ad3254aac688cd010f8f9d5d2a0d9e32782d4e7ae4f83bd4597635362c4590ce",
+  "source": "qa/fixtures/arrival-baseline.json",
+  "prior": "720e8fc061104a21203e9361509e3b86cf43dc71415a72e976c80ac900d20a6b",
+  "controlHz": 120,
+  "contactHz": [
+    960,
+    1920,
+    3840,
+    7680
+  ],
+  "scope": "Absolute differences between 8 and 64 field slices, maxima over all 14 cases. Disagreement counts cases with different outcomes at any resolution. Each trajectory SHA-256 hashes JSON arrays of position, orientation, velocity, pressure and field totals, in order at every 120 Hz step. The finest solution is a reference only.",
+  "before": {
+    "verticalMps": 0.03413838896183896,
+    "slipMps": 0.031256448369725964,
+    "tiltDeg": 0.00048279148607152655,
+    "disagreement": 3
+  },
+  "after": {
+    "verticalMps": 0.0005979201571544301,
+    "slipMps": 0.000025158579513462342,
+    "tiltDeg": 0.0000028664075061302086,
+    "disagreement": 0
+  },
+  "residualM": 9.986456106503283e-12,
+  "sameTrajectory": 56,
+  "total": 56,
+  "rows": [
+    {
+      "article": "balanced",
+      "pressure": 350,
+      "program": "drop",
+      "patch": {},
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "supported",
+          "trajectory": "75ab7eab992fc4f7aebd9d8b872e0b4cb39e2f1fc12328ced6a309e5260a8673",
+          "verticalMps": -2.6204961362306882,
+          "slipMps": 0,
+          "tiltDeg": 0,
+          "contactS": 0.26712498840272175,
+          "firstMps": -2.6204961362306882,
+          "peakStrokeM": 0.06671109929369246
+        },
+        {
+          "slices": 16,
+          "reason": "supported",
+          "trajectory": "388d3e70b4413bd82a5319d64b4b92308db13bc9f6e8a8dd720e50a31f8b6fb4",
+          "verticalMps": -2.6204961362333723,
+          "slipMps": 0,
+          "tiltDeg": 0,
+          "contactS": 0.2671249884029955,
+          "firstMps": -2.6204961362333723,
+          "peakStrokeM": 0.06670897812996013
+        },
+        {
+          "slices": 32,
+          "reason": "supported",
+          "trajectory": "f25a6fc1e35db0451453432dfaab28e2a313b2fdb983fc364946097aa9880d43",
+          "verticalMps": -2.6204961362311923,
+          "slipMps": 0,
+          "tiltDeg": 0,
+          "contactS": 0.26712498840277327,
+          "firstMps": -2.6204961362311923,
+          "peakStrokeM": 0.06670848396155149
+        },
+        {
+          "slices": 64,
+          "reason": "supported",
+          "trajectory": "f9228e4a6e6f9f160b1da205ede982349fcb8e2f4b41c3aaa77d095801021efa",
+          "verticalMps": -2.620496136230747,
+          "slipMps": 0,
+          "tiltDeg": 0,
+          "contactS": 0.2671249884027279,
+          "firstMps": -2.620496136230747,
+          "peakStrokeM": 0.06670839988863997
+        }
+      ]
+    },
+    {
+      "article": "balanced",
+      "pressure": 350,
+      "program": "drop",
+      "patch": {
+        "drop": {
+          "vx": 1.23,
+          "vz": 2.91,
+          "roll": 5,
+          "pitch": 3
+        }
+      },
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "timeout",
+          "trajectory": "faf84b2501edffd8836bff82af5aa0f6c5a95d49a53e82692d2ef948aedfa40e",
+          "verticalMps": -2.2128512935554605,
+          "slipMps": 3.19844864941472,
+          "tiltDeg": 5.828991157608209,
+          "contactS": 0.22557097793633743,
+          "firstMps": -2.2128512935554605,
+          "peakStrokeM": 0.11260014017538411
+        },
+        {
+          "slices": 16,
+          "reason": "timeout",
+          "trajectory": "4d2d787cccb8813c980fc8a72dd6b0eecb84ba6f041c00db6fe90141b5ef8cf7",
+          "verticalMps": -2.212851293511535,
+          "slipMps": 3.198448649413789,
+          "tiltDeg": 5.828991157608209,
+          "contactS": 0.22557097793185996,
+          "firstMps": -2.212851293511535,
+          "peakStrokeM": 0.11259906562018829
+        },
+        {
+          "slices": 32,
+          "reason": "timeout",
+          "trajectory": "962b19075f8e7955a91d7f627dfa3c4e9d27bb4d213e35a15b1be789ecf55734",
+          "verticalMps": -2.2128512935112585,
+          "slipMps": 3.1984486494137836,
+          "tiltDeg": 5.828991157608209,
+          "contactS": 0.2255709779318318,
+          "firstMps": -2.2128512935112585,
+          "peakStrokeM": 0.11259932650076954
+        },
+        {
+          "slices": 64,
+          "reason": "timeout",
+          "trajectory": "02b37021bf8abf042371d0aa15a01c73fa0a86e71c692be124a120253d024bb9",
+          "verticalMps": -2.2128512935111986,
+          "slipMps": 3.1984486494137814,
+          "tiltDeg": 5.828991157608209,
+          "contactS": 0.2255709779318257,
+          "firstMps": -2.2128512935111986,
+          "peakStrokeM": 0.11259928141501474
+        }
+      ]
+    },
+    {
+      "article": "balanced",
+      "pressure": 350,
+      "program": "drop",
+      "patch": {
+        "height": 0.18,
+        "drop": {
+          "roll": -7,
+          "pitch": -4,
+          "yawRate": 0.8,
+          "vx": 1.2,
+          "vz": 1.5
+        }
+      },
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "supported",
+          "trajectory": "e27b52dabb6235a08fc0049d082d6b9741b769e933420c9c4f08fcb6d3c6df1b",
+          "verticalMps": -2.299806124654755,
+          "slipMps": 1.958023784566961,
+          "tiltDeg": 8.037432498950569,
+          "contactS": 0.09657538841148375,
+          "firstMps": -0.9414175801125158,
+          "peakStrokeM": 0.10640645948128313
+        },
+        {
+          "slices": 16,
+          "reason": "supported",
+          "trajectory": "49b6a6f741f69e0e93fb08ace10f941c38138b1682a7b727240c04af9c78a179",
+          "verticalMps": -2.2997519442444174,
+          "slipMps": 1.9580078485136037,
+          "tiltDeg": 8.03743249687113,
+          "contactS": 0.09657538850052169,
+          "firstMps": -0.9414175810222364,
+          "peakStrokeM": 0.10640510101725131
+        },
+        {
+          "slices": 32,
+          "reason": "supported",
+          "trajectory": "8fc63ea61a33549c062c4dd1a395e418f021746aec464dfb52d74f62fb4d3805",
+          "verticalMps": -2.299728876933459,
+          "slipMps": 1.9580013102956155,
+          "tiltDeg": 8.037432496349211,
+          "contactS": 0.09657538851936291,
+          "firstMps": -0.9414175812163121,
+          "peakStrokeM": 0.10640492024804349
+        },
+        {
+          "slices": 64,
+          "reason": "supported",
+          "trajectory": "16c53c1f1db00e4ed2f2f3d61f7e8448c61dc1b666b43d8fabe30abe18b166c6",
+          "verticalMps": -2.2997184426462685,
+          "slipMps": 1.9579986259874476,
+          "tiltDeg": 8.03743249622028,
+          "contactS": 0.09657538852469992,
+          "firstMps": -0.9414175812710028,
+          "peakStrokeM": 0.10640481051577477
+        }
+      ]
+    },
+    {
+      "article": "balanced",
+      "pressure": 350,
+      "program": "hop",
+      "patch": {},
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "landed",
+          "trajectory": "03e7c0915e635704b28c5dbba602978fa3949d41635e30b1c0c947e6dfec6b51",
+          "verticalMps": -0.7773092130105063,
+          "slipMps": 0.22976708712616023,
+          "tiltDeg": 0.00009381414630478372,
+          "contactS": 2.9992243330346464,
+          "firstMps": -0.7773092130105063,
+          "peakStrokeM": 0.031417088557873174
+        },
+        {
+          "slices": 16,
+          "reason": "landed",
+          "trajectory": "926a45715fca83d5c0c9dc3d52689f3db44a5791e18fc669e85a58ac3f0055b8",
+          "verticalMps": -0.7773122374670175,
+          "slipMps": 0.22976532530649807,
+          "tiltDeg": 0.00009398492933557413,
+          "contactS": 2.9992250643945555,
+          "firstMps": -0.7773122374670175,
+          "peakStrokeM": 0.03141652806668149
+        },
+        {
+          "slices": 32,
+          "reason": "landed",
+          "trajectory": "5834fc6a519dc0b616d75eed857bf7360350d5253a9311977114b2b6a419ef39",
+          "verticalMps": -0.7773121950171984,
+          "slipMps": 0.22976540082206934,
+          "tiltDeg": 0.00009408182703470802,
+          "contactS": 2.9992252397746353,
+          "firstMps": -0.7773121950171984,
+          "peakStrokeM": 0.03141635411804056
+        },
+        {
+          "slices": 64,
+          "reason": "landed",
+          "trajectory": "1b5f182f4ba225f849de9815cc01271463d0b8b04abbd465040e8977ea24c2c0",
+          "verticalMps": -0.7773125701644609,
+          "slipMps": 0.22976515165298741,
+          "tiltDeg": 0.00009412443042068349,
+          "contactS": 2.9992252825883217,
+          "firstMps": -0.7773125701644609,
+          "peakStrokeM": 0.031416331467566616
+        }
+      ]
+    },
+    {
+      "article": "balanced",
+      "pressure": 350,
+      "program": "hop",
+      "patch": {
+        "duration": 2.3
+      },
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "hard",
+          "trajectory": "9fec8ac49987a74398d2b8863c7b3e1ddd217813732684aca4b1fd90eb9c16b6",
+          "verticalMps": -1.046296810984342,
+          "slipMps": 1.5700027391757265,
+          "tiltDeg": 0.029213857082224747,
+          "contactS": 2.052136027505272,
+          "firstMps": -1.0014999584411555,
+          "peakStrokeM": 0.05330730190445576
+        },
+        {
+          "slices": 16,
+          "reason": "hard",
+          "trajectory": "18041e9e50349e53f0b2b7a0c19a57b2726624d680cd56d7d22f350b2a9f7d5e",
+          "verticalMps": -1.0462750376729972,
+          "slipMps": 1.5700025298839848,
+          "tiltDeg": 0.02921363118297225,
+          "contactS": 2.052136449624079,
+          "firstMps": -1.001501031792922,
+          "peakStrokeM": 0.05330672475967002
+        },
+        {
+          "slices": 32,
+          "reason": "hard",
+          "trajectory": "66fef24544f848685a244feaeeb449f9257303f36e00443b6b43f57e51fcf313",
+          "verticalMps": -1.046325749173184,
+          "slipMps": 1.570002850190971,
+          "tiltDeg": 0.029213587417675112,
+          "contactS": 2.0521366258973956,
+          "firstMps": -1.0015014999910727,
+          "peakStrokeM": 0.05330644166604381
+        },
+        {
+          "slices": 64,
+          "reason": "hard",
+          "trajectory": "1fcd5055d1cf842b10fa7d8b7fcb98d68d0f3682b06f82704f673f4ada355d15",
+          "verticalMps": -1.0463515319563834,
+          "slipMps": 1.5700028266866557,
+          "tiltDeg": 0.029213530016169758,
+          "contactS": 2.052136690186622,
+          "firstMps": -1.0015015810285737,
+          "peakStrokeM": 0.0533063779976064
+        }
+      ]
+    },
+    {
+      "article": "balanced",
+      "pressure": 150,
+      "program": "hop",
+      "patch": {
+        "duration": 2.603711
+      },
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "hard",
+          "trajectory": "4f0969de37deaf8db59548704947ae9037a83eff1ab9e161a0c6e94006af29f1",
+          "verticalMps": -0.8633608368551583,
+          "slipMps": 1.1657956179612625,
+          "tiltDeg": 0.0018237050752299266,
+          "contactS": 2.3400129080554244,
+          "firstMps": -0.8633608368551583,
+          "peakStrokeM": 0.04303745252060742
+        },
+        {
+          "slices": 16,
+          "reason": "hard",
+          "trajectory": "f13aa7dbdf39e9ae48ff874b48b865528c84027a7b686fd5d680e967f609d945",
+          "verticalMps": -0.8633538287582776,
+          "slipMps": 1.1657956420454072,
+          "tiltDeg": 0.001823820384167746,
+          "contactS": 2.3400134846823812,
+          "firstMps": -0.8633538286994934,
+          "peakStrokeM": 0.043036142139621814
+        },
+        {
+          "slices": 32,
+          "reason": "hard",
+          "trajectory": "704133edb79367f0f11561d3752beb1ec703a0721afeb94fa31e4169972919a8",
+          "verticalMps": -0.8633540250982703,
+          "slipMps": 1.165796024275487,
+          "tiltDeg": 0.0018237918074155246,
+          "contactS": 2.3400136492129433,
+          "firstMps": -0.8633540250598173,
+          "peakStrokeM": 0.04303595218362488
+        },
+        {
+          "slices": 64,
+          "reason": "hard",
+          "trajectory": "370e3e3d6dcf5b2835ad1a86f27e558ed3fa81ff893c29d5ae3387da482d6128",
+          "verticalMps": -0.8633539648023653,
+          "slipMps": 1.1657962905896053,
+          "tiltDeg": 0.0018237304558125261,
+          "contactS": 2.340013707946156,
+          "firstMps": -0.8633539648023653,
+          "peakStrokeM": 0.04303594556039847
+        }
+      ]
+    },
+    {
+      "article": "balanced",
+      "pressure": 150,
+      "program": "hop",
+      "patch": {
+        "duration": 3.059278
+      },
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "hard",
+          "trajectory": "b8ff6f5d3cfb4558a8e04c84d240cd354d70e2f11d3a333974d7cc5a529d415b",
+          "verticalMps": -1.4172873372128205,
+          "slipMps": 0.7539533780649555,
+          "tiltDeg": 0.21815632070399962,
+          "contactS": 2.6985010074953224,
+          "firstMps": -1.2208050000928852,
+          "peakStrokeM": 0.042909415277199714
+        },
+        {
+          "slices": 16,
+          "reason": "hard",
+          "trajectory": "95fb5e954c3d744e17d73d94e6f08af58115e046225ee7093e1712c63444ae72",
+          "verticalMps": -1.4177823789424955,
+          "slipMps": 0.7539535245519887,
+          "tiltDeg": 0.21815655873820258,
+          "contactS": 2.698501151542841,
+          "firstMps": -1.2207913576919094,
+          "peakStrokeM": 0.04290864661429905
+        },
+        {
+          "slices": 32,
+          "reason": "hard",
+          "trajectory": "13bd4da3ba8458f8b791e5027109ebe61a3a0cb28386f0d96660d34a898c59db",
+          "verticalMps": -1.4178731996950624,
+          "slipMps": 0.7539537256405894,
+          "tiltDeg": 0.21815651486831752,
+          "contactS": 2.6985012120746554,
+          "firstMps": -1.2207907832582632,
+          "peakStrokeM": 0.04290824290357764
+        },
+        {
+          "slices": 64,
+          "reason": "hard",
+          "trajectory": "e1fc8e799391459a75fd376647fb75f0aaa5993055db882a6e78414f1f3c1576",
+          "verticalMps": -1.417885257369975,
+          "slipMps": 0.7539540413330402,
+          "tiltDeg": 0.2181565026758326,
+          "contactS": 2.69850122416327,
+          "firstMps": -1.2207904799472642,
+          "peakStrokeM": 0.04290817188530727
+        }
+      ]
+    },
+    {
+      "article": "balanced",
+      "pressure": 350,
+      "program": "hop",
+      "patch": {
+        "duration": 2.651562
+      },
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "hard",
+          "trajectory": "5867ccfcd342f286c47d326647a89d451d104d32b5b71ce9e9ca3811abf06b39",
+          "verticalMps": -0.8763905257140069,
+          "slipMps": 1.1647836489269898,
+          "tiltDeg": 0.009858703310125746,
+          "contactS": 2.384586321124757,
+          "firstMps": -0.8599650089148123,
+          "peakStrokeM": 0.047626129501393444
+        },
+        {
+          "slices": 16,
+          "reason": "hard",
+          "trajectory": "723f24dc8f9cacf3ec31558a5b149ed1ff8fb8708878247e2c795ca68b7f5202",
+          "verticalMps": -0.8763997577833683,
+          "slipMps": 1.1647837012567717,
+          "tiltDeg": 0.009858333060346279,
+          "contactS": 2.3845868797272582,
+          "firstMps": -0.8599641684411031,
+          "peakStrokeM": 0.04762502465005347
+        },
+        {
+          "slices": 32,
+          "reason": "hard",
+          "trajectory": "ba1ddb53f77a1507c0e757e74efde8fd68a96b09d76c1a649932acd6483b3692",
+          "verticalMps": -0.8765263395352544,
+          "slipMps": 1.1647839524937316,
+          "tiltDeg": 0.009858159742441253,
+          "contactS": 2.384587053687394,
+          "firstMps": -0.8599630339094677,
+          "peakStrokeM": 0.047624939254046095
+        },
+        {
+          "slices": 64,
+          "reason": "hard",
+          "trajectory": "745814993ac6e959098566a4834b3db0f06babf32b811705776804461e3b26f3",
+          "verticalMps": -0.876546100104302,
+          "slipMps": 1.1647840874849151,
+          "tiltDeg": 0.009858070679218225,
+          "contactS": 2.384587109876139,
+          "firstMps": -0.8599632597469432,
+          "peakStrokeM": 0.04762488657701247
+        }
+      ]
+    },
+    {
+      "article": "balanced",
+      "pressure": 350,
+      "program": "traverse",
+      "patch": {},
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "landed",
+          "trajectory": "2f0f7ca6939b97b87f8f4340bb87cde36e38c8b89b12a3e9e1f4b7b3158969e3",
+          "verticalMps": -1.1335938796104332,
+          "slipMps": 0.20709851038240643,
+          "tiltDeg": 0.47253690199258014,
+          "contactS": 6.586273010510087,
+          "firstMps": -0.734103561631925,
+          "peakStrokeM": 0.03842293862092028
+        },
+        {
+          "slices": 16,
+          "reason": "landed",
+          "trajectory": "73b3019ed2d7d5b2e46be62cec6ad44bee17039153d058eac4c47cf60c54dbee",
+          "verticalMps": -1.1332989698407423,
+          "slipMps": 0.20709778918333913,
+          "tiltDeg": 0.4725360924429042,
+          "contactS": 6.586273712515049,
+          "firstMps": -0.73410896650962,
+          "peakStrokeM": 0.038422240504189076
+        },
+        {
+          "slices": 32,
+          "reason": "landed",
+          "trajectory": "273104c5ec9fe8952b1ef8c05376e1985b25015958db98e8b8d7df43af73d3e7",
+          "verticalMps": -1.1331410291179689,
+          "slipMps": 0.207097493165381,
+          "tiltDeg": 0.47253617203372944,
+          "contactS": 6.58627383519014,
+          "firstMps": -0.7341095378680761,
+          "peakStrokeM": 0.03842204103157265
+        },
+        {
+          "slices": 64,
+          "reason": "landed",
+          "trajectory": "2fda281c04180c30f0f5ea3659bd33ed59075909679588db9e7ba5e3527375ed",
+          "verticalMps": -1.1330733042871681,
+          "slipMps": 0.20709737159515063,
+          "tiltDeg": 0.4725363325782329,
+          "contactS": 6.58627383944909,
+          "firstMps": -0.7341094225398537,
+          "peakStrokeM": 0.038421968145006535
+        }
+      ]
+    },
+    {
+      "article": "balanced",
+      "pressure": 350,
+      "program": "traverse",
+      "patch": {
+        "control": "level"
+      },
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "landed",
+          "trajectory": "a3cf4701203701fa1702902efdca863d82391f44003746ac441cea87e25f2b5f",
+          "verticalMps": -0.7446281723284363,
+          "slipMps": 0.9004435882176173,
+          "tiltDeg": 0.0006545738392702619,
+          "contactS": 6.627108825614879,
+          "firstMps": -0.7434432215329838,
+          "peakStrokeM": 0.04663049141345743
+        },
+        {
+          "slices": 16,
+          "reason": "landed",
+          "trajectory": "6f0d225caad70aa640a82a8eb37ac0758ed94312d35a4a7934d8d685bca13bd7",
+          "verticalMps": -0.7446458000788766,
+          "slipMps": 0.9004542149475657,
+          "tiltDeg": 0.0006542630728002468,
+          "contactS": 6.627109530627541,
+          "firstMps": -0.7434494362443785,
+          "peakStrokeM": 0.04663065491183371
+        },
+        {
+          "slices": 32,
+          "reason": "landed",
+          "trajectory": "b1c6bf68225c940ae513bfbd04efb0e40d22e2b38f4bdc03ea6eab033241549b",
+          "verticalMps": -0.7446526011369591,
+          "slipMps": 0.9004596049830496,
+          "tiltDeg": 0.0006541087485849767,
+          "contactS": 6.627109652992916,
+          "firstMps": -0.7434504081270146,
+          "peakStrokeM": 0.04663056334346416
+        },
+        {
+          "slices": 64,
+          "reason": "landed",
+          "trajectory": "f96045643e2380d4be53a6532ac039a3a9b7d72611b2cd0595bb0844deb92b0e",
+          "verticalMps": -0.7446554999818151,
+          "slipMps": 0.9004623944330407,
+          "tiltDeg": 0.0006540296224140457,
+          "contactS": 6.627109656658942,
+          "firstMps": -0.7434503608944729,
+          "peakStrokeM": 0.04663055461461707
+        }
+      ]
+    },
+    {
+      "article": "hex",
+      "pressure": 350,
+      "program": "traverse",
+      "patch": {
+        "wind": -16
+      },
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "landed",
+          "trajectory": "e30ebc3d49b67cd9ca2480ef19fbd3636f44cbafb666e542fa584a3a1b1517bf",
+          "verticalMps": -1.1005839574298282,
+          "slipMps": 0.19725479760695339,
+          "tiltDeg": 0.42027773002903174,
+          "contactS": 6.6038090916859105,
+          "firstMps": -0.7369452800478228,
+          "peakStrokeM": 0.03778854217556493
+        },
+        {
+          "slices": 16,
+          "reason": "landed",
+          "trajectory": "5d7c95528e929755927f75d8f911403032af4cd32dde2a9648cb3728526102fc",
+          "verticalMps": -1.1004143367211476,
+          "slipMps": 0.19725385359161157,
+          "tiltDeg": 0.42027895838759677,
+          "contactS": 6.603809095937766,
+          "firstMps": -0.736941841192277,
+          "peakStrokeM": 0.037787715070115246
+        },
+        {
+          "slices": 32,
+          "reason": "landed",
+          "trajectory": "c8e5aed8adc2b18a2720ca103086e8c1026f06b3e8e6ff8f044fdd7f4bfe0945",
+          "verticalMps": -1.1003329002090314,
+          "slipMps": 0.19725348699170064,
+          "tiltDeg": 0.4202799824920746,
+          "contactS": 6.603808870149623,
+          "firstMps": -0.7369384482500423,
+          "peakStrokeM": 0.037787440692317986
+        },
+        {
+          "slices": 64,
+          "reason": "landed",
+          "trajectory": "d12cca2403127f17a7dc05499ea4b3042ec18e6b6fb7358527f528e09602b0a6",
+          "verticalMps": -1.1003254282212331,
+          "slipMps": 0.19725332713733004,
+          "tiltDeg": 0.42028059643653787,
+          "contactS": 6.603808700326882,
+          "firstMps": -0.7369362943206963,
+          "peakStrokeM": 0.03778741671940433
+        }
+      ]
+    },
+    {
+      "article": "hex",
+      "pressure": 350,
+      "program": "traverse",
+      "patch": {
+        "wind": 12
+      },
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "landed",
+          "trajectory": "a90d8b41aea5d74f3b49ced17c850852da070a08de95f0a945441a02ea2dd66c",
+          "verticalMps": -1.1212122372729558,
+          "slipMps": 0.2038657088539565,
+          "tiltDeg": 0.45266233196564537,
+          "contactS": 6.595093187171083,
+          "firstMps": -0.7306558751724255,
+          "peakStrokeM": 0.03925395858944103
+        },
+        {
+          "slices": 16,
+          "reason": "landed",
+          "trajectory": "66c7c6cffb632dc487878969c77c5e68e5a29abf73a3711f5eb5cd4f17da408e",
+          "verticalMps": -1.121150343901378,
+          "slipMps": 0.20386509982959078,
+          "tiltDeg": 0.4526624328988816,
+          "contactS": 6.595093491448969,
+          "firstMps": -0.7306560721427979,
+          "peakStrokeM": 0.039253652377885695
+        },
+        {
+          "slices": 32,
+          "reason": "landed",
+          "trajectory": "3a94af02c68887efc072657b2850e4f67c9ddd53705c918d21e9532ecc6710ad",
+          "verticalMps": -1.1211193662903287,
+          "slipMps": 0.2038648669982821,
+          "tiltDeg": 0.45266294601090906,
+          "contactS": 6.5950934148600915,
+          "firstMps": -0.7306542163202572,
+          "peakStrokeM": 0.03925345402228686
+        },
+        {
+          "slices": 64,
+          "reason": "landed",
+          "trajectory": "cd3ca7793033c95ca165397e952c9f1b198df5306e8b29322c8941a41f1e828f",
+          "verticalMps": -1.1211035267318972,
+          "slipMps": 0.20386478176692377,
+          "tiltDeg": 0.45266331912114927,
+          "contactS": 6.595093319330316,
+          "firstMps": -0.730652963896738,
+          "peakStrokeM": 0.039253387524471384
+        }
+      ]
+    },
+    {
+      "article": "hex",
+      "pressure": 350,
+      "program": "hop",
+      "patch": {
+        "control": "vector",
+        "loss": {
+          "id": "lift-3",
+          "step": 48,
+          "scale": 0.5
+        }
+      },
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "landed",
+          "trajectory": "476d0eaa821f9b4bd4cd631a1da8c94de5e4783a19fadb5e917aa4025cfd6a8f",
+          "verticalMps": -1.046304679001829,
+          "slipMps": 0.1902300173995976,
+          "tiltDeg": 0.34350911151824554,
+          "contactS": 2.9890433485734267,
+          "firstMps": -0.7472687755030123,
+          "peakStrokeM": 0.03382281289601763
+        },
+        {
+          "slices": 16,
+          "reason": "landed",
+          "trajectory": "ef83e9ba8281bde1d203889d5848ba4e93fc75fe3753374e817f6e7512dd8d09",
+          "verticalMps": -1.0459981496653739,
+          "slipMps": 0.19022914410452949,
+          "tiltDeg": 0.3435078938522619,
+          "contactS": 2.9890440853295552,
+          "firstMps": -0.7472684533363763,
+          "peakStrokeM": 0.03382217196146353
+        },
+        {
+          "slices": 32,
+          "reason": "landed",
+          "trajectory": "4cc0b6623bf925b363f9e1788af390a1ca7bca75c1d04e041896391695bdc1fe",
+          "verticalMps": -1.0459293504523182,
+          "slipMps": 0.19022909260031481,
+          "tiltDeg": 0.3435075371187968,
+          "contactS": 2.98904427052309,
+          "firstMps": -0.7472699610733434,
+          "peakStrokeM": 0.03382196001864335
+        },
+        {
+          "slices": 64,
+          "reason": "landed",
+          "trajectory": "9cd9edb8aa175f4f82b2a73c733d19d2b23dc979e1ecc6c5640ea99efaefce89",
+          "verticalMps": -1.045901121136582,
+          "slipMps": 0.19022908735832772,
+          "tiltDeg": 0.34350742179803795,
+          "contactS": 2.9890443173075014,
+          "firstMps": -0.7472703339768574,
+          "peakStrokeM": 0.033821894168657884
+        }
+      ]
+    },
+    {
+      "article": "offset",
+      "pressure": 350,
+      "program": "hop",
+      "patch": {
+        "control": "vector"
+      },
+      "runs": [
+        {
+          "slices": 8,
+          "reason": "strike",
+          "trajectory": "4f7a3f514884b4f5d4c20d23679a2b60b4c212bffbab3ea39a6dc2d9d29ca100",
+          "verticalMps": -1.162011385455231,
+          "slipMps": 0.2557414180950003,
+          "tiltDeg": 0.523341398877786,
+          "contactS": 2.924102318140479,
+          "firstMps": -0.8564443937807062,
+          "peakStrokeM": 0.05843971640499812
+        },
+        {
+          "slices": 16,
+          "reason": "strike",
+          "trajectory": "ca9fe8deac72038407b63c81912bab471e05b15bde7a957d8baa1d08bdb209cf",
+          "verticalMps": -1.1618953191412411,
+          "slipMps": 0.2557408638887747,
+          "tiltDeg": 0.5233401524910176,
+          "contactS": 2.924102909579511,
+          "firstMps": -0.8564458967447752,
+          "peakStrokeM": 0.0584394935202478
+        },
+        {
+          "slices": 32,
+          "reason": "strike",
+          "trajectory": "a934d0ab19623922509ea368accd32fc4620aa4d4f65440a74a576f8aa71a2aa",
+          "verticalMps": -1.161872220612684,
+          "slipMps": 0.2557406702358617,
+          "tiltDeg": 0.5233397265159467,
+          "contactS": 2.9241030745561036,
+          "firstMps": -0.8564456784404361,
+          "peakStrokeM": 0.058439485044676664
+        },
+        {
+          "slices": 64,
+          "reason": "strike",
+          "trajectory": "a812fc028d2a5c4ebb2785dc91933b1cf3028d05221aec995f4b8ced961dc609",
+          "verticalMps": -1.1618647777214441,
+          "slipMps": 0.2557406091929283,
+          "tiltDeg": 0.5233395595209214,
+          "contactS": 2.9241031278201026,
+          "firstMps": -0.8564455308822045,
+          "peakStrokeM": 0.05843947743096101
+        }
+      ]
+    }
+  ]
+}

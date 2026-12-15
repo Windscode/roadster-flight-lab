@@ -28,12 +28,12 @@ export class ContactAOPass extends SSAOPass{
         vec2 offsets[4];offsets[0]=vec2(-1.5,0.);offsets[1]=vec2(1.5,0.);offsets[2]=vec2(0.,-1.5);offsets[3]=vec2(0.,1.5);
         for(int i=0;i<4;i++){
           vec2 uv=vUv+offsets[i]/resolution;
-          float neighbour=contactDistance(texture2D(tDepth,uv).r);
-          vec3 neighbourNormal=normalize(texture2D(tNormal,uv).xyz*2.-1.);
+          float neighbour=contactDistance(textureLod(tDepth,uv,0.).r);
+          vec3 neighbourNormal=normalize(textureLod(tNormal,uv,0.).xyz*2.-1.);
           float depthWeight=exp(-abs(neighbour-centre)/(.045+min(.30,centre*.008)));
           float normalWeight=pow(max(dot(normal,neighbourNormal),0.),8.);
           float w=depthWeight*normalWeight;
-          sum+=texture2D(tDiffuse,uv).r*w;weight+=w;
+          sum+=textureLod(tDiffuse,uv,0.).r*w;weight+=w;
         }
         gl_FragColor=vec4(vec3(sum/weight),1.);
       }`;

@@ -1,3 +1,4 @@
+import {vesperMassing} from './skyline.js';
 import {createCityContinuity} from './city-continuity.js';
 import {CITY_PLAN_SOLIDS,CITY_STREETS,buildingExtras,plannedDistrictAt} from './city-plan.js';
 import {LANDMARK_RESERVATIONS,LANDMARK_LOCATIONS,LANDMARK_COLLIDERS} from './city-landmarks.js';
@@ -62,8 +63,12 @@ export function buildingStoreys(b){
   return{shopH,floorCount,floorH:(b.height-shopH)/floorCount};
 }
 export function buildingMassing(b){
-  // Three existing anchor parcels now have different large-scale profiles.
-  // These volumes are shared by facade construction, physics and light bakes.
+  return vesperMassing(b,buildingStoreys(b),referenceMassing(b));
+}
+// Published city survey from 4028dc8. Drives initial shop heights, three
+// structural anchors and named terminal roofs. The historical experiment
+// adapter derives the old tower identity from this same survey.
+export function referenceMassing(b){
   const profiles={
     'arcology-west':[{bottom:0,top:31,w:45,d:64,x:0,z:0,yaw:0},{bottom:31,top:92,w:35,d:43,x:-3,z:4,yaw:0},{bottom:92,top:122,w:20,d:43,x:-8,z:4,yaw:0}],
     'arcology-east':[{bottom:0,top:24,w:47,d:58,x:0,z:0,yaw:0},{bottom:24,top:98,w:40,d:26,x:0,z:10,yaw:0},{bottom:98,top:116,w:19,d:26,x:10,z:10,yaw:0}],
@@ -100,7 +105,7 @@ export function buildingMassing(b){
   }
   return result;
 }
-export const CITY_CONTINUITY=createCityContinuity(CITY_STREETS,CITY_ROUTES,CITY_BUILDINGS,LANDMARK_RESERVATIONS);
+export const CITY_CONTINUITY=createCityContinuity(CITY_STREETS,CITY_ROUTES,CITY_BUILDINGS);
 export const CITY_COLLIDERS=[...LANDMARK_COLLIDERS,...CITY_PLAN_SOLIDS,...CITY_CONTINUITY.solids];
 for(const b of CITY_BUILDINGS){
   const lower=/^market-(front|gate)-/.test(b.id)||b.archetype==='foundry'||b.archetype==='civic',side=Math.sign(b.x-(b.archetype==='foundry'?100:b.archetype==='civic'?400:-200));

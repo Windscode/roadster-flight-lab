@@ -48,7 +48,7 @@ export function createCityPracticalLights(scene,anchors,{surfaceHeight=()=>0}={}
   const stats={enabled:false,streetSpots:0,headlightSpots:0,shadowMaps:0,shadowMapSize:256,shadowHz:20,updates:0,selected:[],
     policy:'Main camera coverage on its visible street or ramp layer, 20% selection hysteresis, one occupied-slot crossfade at a time, 2/3/4 bounded shadowed fixtures. Static bounced diffuse stays continuous between direct-light pools.',selectionAnchor:null,selectionDirection:null,selectionSurfaceY:0,transitions:0};
   const add=(isHead,index)=>{
-    const light=new THREE.SpotLight(isHead?0xe6f0ff:0xffd1a0,0,isHead?66:30,isHead?.29:.90,.55,2);
+    const light=new THREE.SpotLight(isHead?0xe6f0ff:0xffd1a0,0,isHead?66:30,isHead?.249:.90,isHead?.78:.55,2);
     light.name=(isHead?'Roadster headlamp ':'City practical ')+index;
     light.castShadow=true;light.shadow.camera.near=.10;light.shadow.camera.far=light.distance;
     light.shadow.bias=-.00008;light.shadow.normalBias=isHead?.004:.014;light.shadow.radius=2;
@@ -70,15 +70,22 @@ export function createCityPracticalLights(scene,anchors,{surfaceHeight=()=>0}={}
     heads.forEach((entry,i)=>{resizeShadow(entry,profile.headSize);entry.light.visible=enabled&&i<profile.heads;if(i>=profile.heads){entry.emitting=false;entry.light.intensity=0;}});
     Object.assign(stats,{shadowMapSize:profile.size,headlightShadowMapSize:profile.headSize,shadowHz:profile.hz,shaderLightSlots:profile.street+profile.heads});shadowDirty=true;lastSelect=-Infinity;
   }
-  function update(time,p,camera=null){
+  function update(time,p,camera=null,still=false){
     const dt=lastTime===null?1/60:Math.max(0,Math.min(.10,time-lastTime));lastTime=time;
-    if(!enabled){stats.streetSpots=stats.headlightSpots=stats.shadowMaps=0;return;}
+    if(!enabled){stats.streetSpots=stats.headlightSpots=stats.shadowMaps=0;stats.selected.length=0;return;}
     if(camera)camera.getWorldDirection(forward);else forward.set(0,0,1);
+    const previousLayer=stats.selectionSurfaceY;
     stats.selectionAnchor=[p.x,p.y,p.z];stats.selectionDirection=forward.toArray();stats.selectionSurfaceY=surfaceHeight(p);
+    // A jump between a road and its overhead deck can be only a few metres
+    // in plan. Retire hidden fixtures immediately, including their shadows.
+    if(previousLayer!=null&&Math.abs(stats.selectionSurfaceY-previousLayer)>3){
+      for(const entry of pool){entry.anchor=entry.next=null;entry.gain=0;}
+      lastSelect=-Infinity;
+    }
     if(lastViewpoint.distanceToSquared(p)>70*70){for(const entry of pool){if(entry.anchor&&Math.hypot(entry.anchor.position[0]-p.x,entry.anchor.position[2]-p.z)>65){entry.anchor=entry.next=null;entry.gain=0;}}lastSelect=-Infinity;}
     lastViewpoint.copy(p);
-    if(time-lastSelect>.18||time<lastSelect){
-      lastSelect=time;const active=pool.slice(0,profile.street),ranked=rankCityPracticalAnchors(anchors,p,{direction:forward,previous:active.map(e=>e.anchor).filter(Boolean),surfaceY:stats.selectionSurfaceY});
+    if(still||time-lastSelect>.18||time<lastSelect){
+      lastSelect=time;const active=pool.slice(0,profile.street),ranked=rankCityPracticalAnchors(anchors,p,{direction:forward,previous:still?[]:active.map(e=>e.anchor).filter(Boolean),surfaceY:stats.selectionSurfaceY});
       // Greedy residual coverage avoids spending two scarce slots on the same
       // bright doorway while the next road segment receives no direct light.
       const chosen=[],covered=[0,0,0,0,0];
@@ -87,25 +94,32 @@ export function createCityPracticalLights(scene,anchors,{surfaceHeight=()=>0}={}
         for(const row of ranked){if(chosen.includes(row))continue;const marginal=row.contributions.reduce((sum,v,i)=>sum+Math.max(0,v-covered[i]*.75)*[.25,.31,.26,.09,.09][i],0)*(row.score/Math.max(.00001,row.coverage));if(marginal>bestValue){best=row;bestValue=marginal;}}
         if(!best)break;chosen.push(best);best.contributions.forEach((v,i)=>covered[i]+=v);
       }
-      // An outgoing fixture still owns a visible light while it fades. A
-      // newly available slot must not select it again until that old light
-      // reaches zero, even when the outgoing slot already has a next target.
-      const desired=chosen.map(row=>row.anchor),occupied=new Set(active.flatMap(e=>[e.anchor,e.next]).filter(Boolean));
-      for(const entry of active.filter(e=>!e.anchor&&!e.next)){const next=desired.find(a=>!occupied.has(a));if(next){entry.next=next;occupied.add(next);}}
-      const inTransition=active.some(e=>e.anchor!==e.next);
-      if(!inTransition){
-        const next=desired.find(a=>!occupied.has(a)),out=active.filter(e=>!desired.includes(e.anchor)).sort((a,b)=>(ranked.find(r=>r.anchor===a.anchor)?.score||0)-(ranked.find(r=>r.anchor===b.anchor)?.score||0))[0];
-        if(out&&out.next!==(next||null)){out.next=next||null;stats.transitions++;}
+      if(still){
+        // Photography freezes scene time, including transitions. Resolve a
+        // fresh selection at the actual lens, independent of the entry shot.
+        active.forEach((entry,i)=>{entry.next=chosen[i]?.anchor??null;});
+      }else{
+        // An outgoing fixture still owns a visible light while it fades. A
+        // newly available slot must not select it again until that old light
+        // reaches zero, even when the outgoing slot already has a next target.
+        const desired=chosen.map(row=>row.anchor),occupied=new Set(active.flatMap(e=>[e.anchor,e.next]).filter(Boolean));
+        for(const entry of active.filter(e=>!e.anchor&&!e.next)){const next=desired.find(a=>!occupied.has(a));if(next){entry.next=next;occupied.add(next);}}
+        const inTransition=active.some(e=>e.anchor!==e.next);
+        if(!inTransition){
+          const next=desired.find(a=>!occupied.has(a)),out=active.filter(e=>!desired.includes(e.anchor)).sort((a,b)=>(ranked.find(r=>r.anchor===a.anchor)?.score||0)-(ranked.find(r=>r.anchor===b.anchor)?.score||0))[0];
+          if(out&&out.next!==(next||null)){out.next=next||null;stats.transitions++;}
+        }
       }
     }
     stats.streetSpots=0;stats.selected=[];
     pool.forEach((entry,i)=>{
       const active=i<profile.street,changing=entry.next!==entry.anchor,target=active&&entry.next&&!changing?1:0;
       entry.gain=THREE.MathUtils.damp(entry.gain,target,12,dt);
-      if(changing&&entry.gain<.035){
+      if(changing&&(still||entry.gain<.035)){
         entry.anchor=entry.next;entry.gain=0;
         if(entry.anchor){const a=entry.anchor;entry.light.position.set(...a.position);entry.light.target.position.set(...(a.target||[a.position[0],Math.max(0,a.position[1]-10),a.position[2]]));entry.light.color.set(a.color||0xffd0a2);entry.light.distance=Math.min(32,a.range||28);entry.light.shadow.camera.far=entry.light.distance;entry.light.angle=a.angle||.90;entry.light.penumbra=a.penumbra??.55;shadowDirty=true;}
       }
+      if(still)entry.gain=active&&entry.anchor?1:0;
       // Keep the shader light/shadow counts stable across district boundaries.
       // Empty slots emit zero and reuse their depth allocation; toggling
       // Object3D.visible used to compile a new city-wide shader combination
@@ -129,9 +143,9 @@ export function createCityPracticalLights(scene,anchors,{surfaceHeight=()=>0}={}
         if(visible&&!entry.emitting){shadowDirty=true;entry.light.shadow.needsUpdate=true;}
         entry.emitting=visible;entry.light.visible=i<profile.heads;if(!visible){entry.light.intensity=0;return;}
         const side=profile.heads===1?0:(i===0?-1:1);
-        position.set(side*.56,-.018,2.327).applyMatrix4(vehicle.matrixWorld);
-        point.set(side*.92,-.50,24).applyMatrix4(vehicle.matrixWorld);
-        entry.light.position.copy(position);entry.light.target.position.copy(point);entry.light.intensity=profile.heads===1?12500:8000;
+        position.set(side*.73,.085,2.14).applyMatrix4(vehicle.matrixWorld);
+        point.set(side*1.63,-.47,24).applyMatrix4(vehicle.matrixWorld);
+        entry.light.position.copy(position);entry.light.target.position.copy(point);entry.light.intensity=profile.heads===1?2120:1280;
         stats.headlightSpots++;
       });
     }else heads.forEach(entry=>{entry.emitting=false;entry.light.intensity=0;entry.light.visible=entry.index<profile.heads;});

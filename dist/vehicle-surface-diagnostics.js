@@ -22,12 +22,18 @@ export function createVehicleSurfaceDiagnostics(scene){
   function restore(){
     for(const {object,material,receiveShadow}of saved){object.material=material;object.receiveShadow=receiveShadow;}saved=[];
     if(environmentIntensity!==null){scene.environmentIntensity=environmentIntensity;environmentIntensity=null;}
+    // Material.copy updates uniforms but cannot invalidate an existing
+    // shader variant. Drop stale clones even outside reflectionless mode,
+    // so removed livery maps do not keep their canvases alive.
+    for(const [source,{copy,version}] of clones)if(source.version!==version){
+      copy.dispose();clones.delete(source);
+    }
   }
   function reflectionless(material){
-    if(!clones.has(material))clones.set(material,material.clone());
+    if(!clones.has(material))clones.set(material,{copy:material.clone(),version:material.version});
     // Glass opacity/cutaway state can change between diagnostic frames. Keep
     // that authored state current while removing only its environment term.
-    const m=clones.get(material);m.copy(material);m.onBeforeCompile=material.onBeforeCompile;m.customProgramCacheKey=material.customProgramCacheKey;
+    const m=clones.get(material).copy;m.copy(material);m.onBeforeCompile=material.onBeforeCompile;m.customProgramCacheKey=material.customProgramCacheKey;
     if('envMapIntensity'in m)m.envMapIntensity=0;return m;
   }
   function apply(models){
@@ -43,5 +49,5 @@ export function createVehicleSurfaceDiagnostics(scene){
     }
   }
   function setMode(value){if(!VEHICLE_SURFACE_MODES.some(m=>m.id===value))throw Error('Unknown surface diagnostic mode');restore();mode=value;}
-  return {setMode,apply,restore,get mode(){return mode;},snapshot(){return {mode,overridesOnly:true,environmentContribution:mode==='no-environment'?'disabled':'authored',receiverShadows:mode==='no-shadow'?'disabled on inspected vehicle only':'authored',normalSpace:mode==='normals'?'view':null,physicsModified:false};},dispose(){restore();[normal,diffuse,wire,...clones.values()].forEach(m=>m.dispose());clones.clear();}};
+  return {setMode,apply,restore,get mode(){return mode;},snapshot(){return {mode,overridesOnly:true,environmentContribution:mode==='no-environment'?'disabled':'authored',receiverShadows:mode==='no-shadow'?'disabled on inspected vehicle only':'authored',normalSpace:mode==='normals'?'view':null,physicsModified:false};},dispose(){restore();[normal,diffuse,wire].forEach(m=>m.dispose());for(const {copy} of clones.values())copy.dispose();clones.clear();}};
 }

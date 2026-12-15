@@ -75,10 +75,10 @@ export class ExperimentReproductionCheck{
     const walk=(a,b,path)=>{
       a=scalar(a);b=scalar(b);
       if(a?.$type==='Undefined')a=undefined;if(b?.$type==='Undefined')b=undefined;
-      if(DISCRETE_NUMBER_PATHS.has(path)&&finite(a)&&finite(b)){controller.comparedDiscrete++;if(a!==b)different(path,Math.abs(a-b),0);return;}
+      if((DISCRETE_NUMBER_PATHS.has(path)||path.endsWith('.strikes'))&&finite(a)&&finite(b)){controller.comparedDiscrete++;if(a!==b)different(path,Math.abs(a-b),0);return;}
       if(finite(a)&&finite(b)){const error=Math.abs(a-b),tolerance=REPRODUCTION_TOLERANCES.controllerAbsolute+REPRODUCTION_TOLERANCES.controllerRelative*Math.max(Math.abs(a),Math.abs(b));controller.comparedScalars++;controller.maxAbsoluteError=Math.max(controller.maxAbsoluteError,error);controller.maxNormalizedError=Math.max(controller.maxNormalizedError,error/tolerance);if(error>tolerance)different(path,error,tolerance);return;}
       if(a&&b&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)){
-        if(a.$type==='Quaternion'&&b.$type==='Quaternion'||plainQuaternionPath(path)){const error=quaternionDistanceDeg(a,b),tolerance=REPRODUCTION_TOLERANCES.attitudeDeg;if(error===null){controller.missingFields.push(path);return;}controller.comparedScalars++;controller.maxAbsoluteError=Math.max(controller.maxAbsoluteError,error);controller.maxNormalizedError=Math.max(controller.maxNormalizedError,error/tolerance);if(error>tolerance)different(path,error,tolerance);return;}
+        if(a.$type==='Quaternion'&&b.$type==='Quaternion'||plainQuaternionPath(path)||/^traffic\.cars\.\d+\.(?:quaternion|previousQuaternion)$/.test(path)){const error=quaternionDistanceDeg(a,b),tolerance=REPRODUCTION_TOLERANCES.attitudeDeg;if(error===null){controller.missingFields.push(path);return;}controller.comparedScalars++;controller.maxAbsoluteError=Math.max(controller.maxAbsoluteError,error);controller.maxNormalizedError=Math.max(controller.maxNormalizedError,error/tolerance);if(error>tolerance)different(path,error,tolerance);return;}
         for(const key of new Set([...Object.keys(a),...Object.keys(b)]))walk(a[key],b[key],path+'.'+key);return;
       }
       controller.comparedDiscrete++;if(a!==b)different(path,null,0);
@@ -91,6 +91,10 @@ export class ExperimentReproductionCheck{
       for(const key of BODY_CONFIGURATION_FIELDS)compareRequired(this.record.finalSnapshot.physical.body,finalPhysical?.body,key,'body.'+key);
       for(const key of WORLD_CONFIGURATION_FIELDS)compareRequired(this.record.finalSnapshot.physical.world,finalPhysical?.world,key,'world.'+key);
       if('frictionGravity' in (this.record.finalSnapshot.physical.world||{})||'frictionGravity' in (finalPhysical?.world||{}))compareRequired(this.record.finalSnapshot.physical.world,finalPhysical?.world,'frictionGravity','world.frictionGravity');
+      // The moving cars participate in collisions. A parked player can have
+      // identical endpoint telemetry while the other vehicles have diverged.
+      if(this.record.finalSnapshot.physical.traffic||finalPhysical?.traffic)
+        compareRequired(this.record.finalSnapshot.physical,finalPhysical,'traffic','traffic');
       const sourceSupport=contactSupportSet(this.record.finalSnapshot.physical.world),actualSupport=contactSupportSet(finalPhysical?.world);if(sourceSupport===null||actualSupport===null)controller.missingFields.push('world.contacts');else{controller.contactSupport={source:sourceSupport,actual:actualSupport,scope:'Canonical local body/shape support set; not transient Cannon equation multipliers or global object IDs.'};walk(sourceSupport,actualSupport,'world.contactSupport');}
     }
     const complete=status==='completed'&&completedSteps===this.record.stepCount;

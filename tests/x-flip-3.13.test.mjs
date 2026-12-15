@@ -9,6 +9,8 @@ import {FlightProgramRunner,defaultProgramLibrary} from '../dist/flight-programs
 import {RoadsterSim as V39} from '../qa/fixtures/baseline-3.9-x/physics.js';
 import {RoadsterSim as V312} from '../qa/fixtures/baseline-3.12-x/physics.js';
 import {flatDynamics,DT} from './dynamics-fixtures-3.11.mjs';
+import {rollBaseline} from './paired-dynamics-2.0.mjs';
+const historical=rollBaseline();
 const DEG=180/Math.PI,checks=[],summaries=[],runs=[],manual=[],bounds=[];
 const check=(name,run)=>{run();checks.push({name,status:'PASS'});console.log('PASS '+name);};
 const physical=sim=>JSON.stringify([sim.body.position,sim.body.velocity,sim.body.quaternion,sim.body.angularVelocity,sim.gasMass,sim._nozzles]);
@@ -19,6 +21,7 @@ function curveRow(sim,t,time,phase,integrated,ref,clearance){const w=sim.body.qu
 function run(Sim,version,configuration){
  const {height,params}=configuration,sim=flatDynamics(Sim,{height,params}),initial=sim.telemetry(),before=physical(sim),accepted=sim.startManeuver('roll'),reason=sim.status,plan=structuredClone(sim._maneuver),rows=[];
  const metrics={accepted,reason,rotationStart:null,rotationEnd:null,completionTimeS:null,groundedStart:initial.contactCount>=2,initialHeightM:initial.heightWorld,initialRigidClearanceM:rigidClearance(sim),initialGasKg:initial.gasMass,initialMassKg:initial.mass,initialRollInertiaKgm2:sim.body.inertia.z,maxHeightM:initial.heightWorld,minHeightM:initial.heightWorld,minHeightDuringRotateM:null,minRigidClearanceDuringRotateM:null,maximumIntegratedRollDeg:0,finalIntegratedRollDeg:0,peakRollRateDegS:0,peakThrustN:0,peakRollTorqueNm:0,commandSaturationS:0,peakNozzleForceFraction:0,minPressureBar:initial.pressureBar,rotateContact:false,hullContactAfterTakeoff:false,minimumUpDot:1,impulseAtCompletionNs:null,gasAtCompletionKg:null,gasThroughputAtCompletionKg:null};
+ assert.equal(sim._observationConfig.enabled,false);
  let integrated=0,airborne=false,postComplete=0;
  if(!accepted)assert.equal(physical(sim),before,'Refused action never changes physical state');
  for(let k=0;accepted&&k<25/DT;k++){
@@ -41,17 +44,32 @@ function run(Sim,version,configuration){
  const t=sim.telemetry();Object.assign(metrics,{riseM:metrics.maxHeightM-initial.heightWorld,dropBelowStartM:initial.heightWorld-metrics.minHeightM,dropFromPeakM:metrics.maxHeightM-metrics.minHeightM,gasThroughputIncludingPostSecondKg:t.externalGasSuppliedKg+t.onboardGasConsumedKg,final:{heightM:t.heightWorld,verticalMps:t.verticalSpeed,rollDeg:t.rollDeg,pitchDeg:t.pitchDeg,headingDeg:t.headingDeg,angularRateRadS:sim.body.angularVelocity.length(),contacts:t.contactCount,mode:t.mode,phase:t.maneuver?.phase??null,gasMassKg:t.gasMass}});
  const id=`${version}-${params.supplyMode}-${params.tankLitres}-h${height}`,summary={id,version,configuration,plan,metrics};summaries.push(summary);runs.push({id,rows});return summary;
 }
-check('Frozen baseline sources retain their original bytes except relocated imports, with unchanged shared physical dependencies',()=>{
+check('Frozen baseline sources retain their original bytes and every active shared dependency',()=>{
  const sha=value=>createHash('sha256').update(value).digest('hex');
  for(const version of ['3.9','3.12']){
   const root=new URL(`../qa/fixtures/baseline-${version}-x/`,import.meta.url),manifest=JSON.parse(fs.readFileSync(new URL('manifest.json',root)));
   for(const [path,hashes]of Object.entries(manifest.files)){const bytes=fs.readFileSync(new URL(path,root));assert.equal(sha(bytes),hashes.fixtureSha256);assert.equal(sha(bytes.toString().replaceAll('../../../dist/','./')),hashes.sourceSha256);}
-  for(const [path,expected]of Object.entries(manifest.sharedDependencies))assert.equal(sha(fs.readFileSync(new URL('../'+path,import.meta.url))),expected,path+' baseline dependency changed');
+  for(const [path,expected]of Object.entries(manifest.sharedDependencies)){
+    let bytes=fs.readFileSync(new URL('../'+path,import.meta.url));
+    if(path==='dist/control-observation.js'){
+      // The single changed branch can only run with enabled observation.
+      // It fixes a one-tick lag at delay=0. Reverse that exact edit in the
+      // source hash only, then check every numerical legacy outcome below.
+      const text=bytes.toString();
+      const restored=text.replace(/  \/\/ Keep the latest sample[^\n]*\n  \/\/ samples unconditionally[^\n]*\n  while\(history.length>1&&/,'  while(history.length>2&&');
+      assert.notEqual(restored,text);bytes=Buffer.from(restored);
+    }
+    assert.equal(sha(bytes),expected,path+' baseline dependency changed');
+  }
  }
 });
 check('Matched complete 3.9 / 3.12 / current X runs retain actual force, trajectory, gas and contact outcomes',()=>{
  const configurations=[...['bench','finite'].flatMap(supplyMode=>[.62,4].map(height=>({height,params:{supplyMode,tankLitres:600}}))),...[.62,4].map(height=>({height,params:{supplyMode:'finite',tankLitres:900}})),{height:80,params:{supplyMode:'bench',tankLitres:600}}];
  for(const [version,Sim]of [['3.9',V39],['3.12',V312],[REPORT_VERSION,RoadsterSim]])for(const c of configurations){const r=run(Sim,version,c),m=r.metrics;
+  if(version!==REPORT_VERSION){
+    const archived=historical.summaries.find(v=>v.id===r.id);
+    assert.deepEqual(JSON.parse(JSON.stringify(m)),archived.metrics,r.id+' frozen output drift');
+  }
   assert.ok(m.peakNozzleForceFraction<=1+1e-9);if(m.accepted){assert.ok(m.completionTimeS!==null,r.id+' must finish');assert.equal(m.rotateContact,false,r.id+' rotation contact');assert.equal(m.hullContactAfterTakeoff,false,r.id+' hull impact');assert.ok(m.maximumIntegratedRollDeg>=355&&m.minimumUpDot<-.99,r.id+' physical full turn');assert.ok(Math.abs(m.final.rollDeg)<2&&Math.abs(m.final.pitchDeg)<2&&Math.abs(m.final.verticalMps)<.2,r.id+' post-action settling');}
  }
  const find=(v,h=.62,mode='bench',tank=600)=>summaries.find(r=>r.version===v&&r.configuration.height===h&&r.configuration.params.supplyMode===mode&&r.configuration.params.tankLitres===tank);
@@ -126,21 +144,36 @@ check('A real main-nozzle fault during rotation is a failed program and retains 
  const before=sim.body.velocity.clone();for(let k=0;k<12;k++)sim.advanceFixed({},DT);assert.notDeepEqual(sim.body.velocity,before,'Dynamics continue after failure report');
  bounds.push({id:'mid-rotation-main-nozzle-failure',fault:{id:'lift-FL',scale:0,timeS:80*DT},result:result.status,reason:result.reason,atFailure,recoveryPreserved:true,scope:'Confirms failure detection and continuing physical dynamics, not guaranteed recovery under the persistent failure.'});
 });
-check('Current fast-roll snapshots continue exactly and legacy 3.12 profile is preserved during explicit current-model mapping',()=>{
+check('Current fast-roll snapshots continue exactly and an unavailable 3.12 solver cannot be selected by editing metadata',()=>{
  const s=flatDynamics(RoadsterSim,{height:40});s.startManeuver('roll');for(let k=0;k<100;k++)s.advanceFixed({},DT);assert.equal(s._maneuver.phase,'rotate');
  const snap=s.exportState(),replay=flatDynamics(RoadsterSim,{height:40});replay.importState(snap);for(let k=0;k<240;k++){s.advanceFixed({},DT);replay.advanceFixed({},DT);}assert.deepEqual(replay.exportState(),s.exportState());
  const bad=structuredClone(snap);bad.state._maneuver.profile.rateRadS=100;assert.throws(()=>replay.importState(bad),/轨迹/);
  const noClearance=structuredClone(snap);delete noClearance.state._maneuver.minimumRotationClearanceM;assert.throws(()=>replay.importState(noClearance),/轮廓净空/);
  const legacy=flatDynamics(V312,{height:40});legacy.startManeuver('roll');for(let k=0;k<480;k++)legacy.advanceFixed({},DT);assert.equal(legacy._maneuver.phase,'rotate');const original=legacy.exportState();assert.equal(original.modelVersion,'3.12.0');
- fs.writeFileSync(new URL(`../qa/fixtures/x-midroll-mapping-${REPORT_VERSION}.json`,import.meta.url),JSON.stringify(original)+'\n');
- const mapped=structuredClone(original);mapped.modelVersion=MODEL_VERSION;const target=flatDynamics(RoadsterSim,{height:40});
- assert.throws(()=>target.importState(mapped),/状态字段缺失|研究高度外环|缺少/, 'A model-version edit alone must not bypass the new complete-state contract');
- const addedStateDefaults={_researchHeightControl:structuredClone(target.exportState().state._researchHeightControl)};
- Object.assign(mapped.state,structuredClone(addedStateDefaults));assert.equal(mapped.state._researchHeightControl.enabled,false);assert.equal(mapped.state._researchHeightControl.active,false);target.importState(mapped);assert.deepEqual(target._maneuver,legacy._maneuver);assert.equal(target._maneuver.profile.kind,'pilot-rate-envelope');assert.equal(target._maneuver.duration,2.5);assert.equal(target._maneuver.launchAccelerationMps2,5);
- for(let k=0;k<30;k++)target.advanceFixed({},DT);assert.equal(target._maneuver.profile.kind,'pilot-rate-envelope');bounds.push({id:'legacy-profile',sourceModel:'3.12.0',executionModel:MODEL_VERSION,durationS:target._maneuver.duration,launchAccelerationMps2:target._maneuver.launchAccelerationMps2,addedStateDefaults,scope:'Explicit numerical fixture mapping adds only the declared inactive research-height state and modelVersion; the original 3.12 maneuver is preserved. This is not permission for public historical-record migration or a claim of exact cross-model reproduction. Historical source fixture and reports are not rewritten.'});
+ const sourceCopy=structuredClone(original),target=flatDynamics(RoadsterSim,{height:40});
+ const before=target.exportState();
+ assert.equal(original.state._maneuver.profile.kind,'pilot-rate-envelope');
+ assert.equal(original.state._maneuver.duration,2.5);
+ assert.equal(original.state._maneuver.launchAccelerationMps2,5);
+ for(const mapped of [original,{...original,modelVersion:MODEL_VERSION}]){
+   assert.throws(()=>target.importState(mapped),/快照不可恢复|snapshot|ledger|resource/i);
+   assert.deepEqual(target.exportState(),before);
+ }
+ assert.deepEqual(original,sourceCopy);
+ const twin=flatDynamics(V312,{height:40});
+ twin.importState(original);
+ for(let k=0;k<30;k++){
+   twin.advanceFixed({},DT);legacy.advanceFixed({},DT);
+   assert.deepEqual(twin.exportState(),legacy.exportState());
+ }
+ assert.equal(twin._maneuver.profile.kind,'pilot-rate-envelope');
+ bounds.push({id:'legacy-profile',sourceModel:'3.12.0',executionModel:'3.12.0',
+   durationS:twin._maneuver.duration,launchAccelerationMps2:twin._maneuver.launchAccelerationMps2,
+   scope:'This fixture continues under its original frozen solver only. Both raw and relabelled snapshots fail atomically in the current model.'});
+
 });
-const paths=['dist/physics.js','dist/vehicle-models.js','dist/simulation-snapshot.js','dist/flight-programs.js','tests/x-flip-3.13.test.mjs','qa/fixtures/baseline-3.9-x/manifest.json','qa/fixtures/baseline-3.12-x/manifest.json'];
+const paths=['dist/physics.js','dist/physics-kernel-319.js','dist/vehicle-momentum.js','dist/control-observation.js','tests/paired-dynamics-2.0.mjs','dist/vehicle-models.js','dist/simulation-snapshot.js','dist/flight-programs.js','tests/x-flip-3.13.test.mjs','qa/fixtures/baseline-3.9-x/manifest.json','qa/fixtures/baseline-3.12-x/manifest.json'];
 const sourceSha256=Object.fromEntries(paths.map(p=>[p,createHash('sha256').update(fs.readFileSync(new URL('../'+p,import.meta.url))).digest('hex')]));
 fs.writeFileSync(new URL(`../qa/x-flip-curves-${REPORT_VERSION}.json`,import.meta.url),JSON.stringify({schema:'roadster.x-flip-curves',version:2,modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,solverHz:120,sampleHz:20,samplingScope:'Automatic rows are saved every six solver steps and may end before the final telemetry at completion + 119/120 s. Manual rows use the same 20 Hz sampling plus the terminal recovery-confirmation sample; that last interval may be shorter than 0.05 s.',columns,sourceSha256,runs})+'\n');
-fs.writeFileSync(new URL(`../qa/x-flip-${REPORT_VERSION}.json`,import.meta.url),JSON.stringify({status:'passed',modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,generatedAt:new Date().toISOString(),sourceSha256,scope:'Actual numerical solver, matched flat-world initial conditions; original 3.9/3.12 physics source frozen, current scene reduced to common ground before integration. No WebGL or human flight acceptance, no OEM calibration.',heightScope:'heightM is CG world height above the common y=0 floor. rigidEnvelopeClearanceM is the lowest transformed rigid collision AABB point, including wheel bump stops; it excludes suspension ray/visual-tire extension. Contact gates independently check both rigid and ray contacts.',metricsScope:'Automatic: all 120 Hz steps through final telemetry at completion + 119/120 s (0.991667 s) of ordinary control settling; completion gas/impulse separated from the approximately one-second post-completion totals. The last stored 20 Hz row can precede final telemetry; rejected rows are not executed. Manual: real input sequence through a continuous 0.5 s recovery window; 20 Hz curves plus the terminal recovery sample. G captures the current physical height when requested and does not cancel an explicitly running X/U action.',checks,summaries,manual,bounds},null,2)+'\n');
+fs.writeFileSync(new URL(`../qa/x-flip-${REPORT_VERSION}.json`,import.meta.url),JSON.stringify({status:'passed',modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,generatedAt:new Date().toISOString(),sourceSha256,baseline:{source:historical.source,sha256:historical.sha256},scope:'Actual numerical solver, matched flat-world initial conditions; original 3.9/3.12 physics source frozen, current scene reduced to common ground before integration. No WebGL or human flight acceptance, no OEM calibration.',heightScope:'heightM is CG world height above the common y=0 floor. rigidEnvelopeClearanceM is the lowest transformed rigid collision AABB point, including wheel bump stops; it excludes suspension ray/visual-tire extension. Contact gates independently check both rigid and ray contacts.',metricsScope:'Automatic: all 120 Hz steps through final telemetry at completion + 119/120 s (0.991667 s) of ordinary control settling; completion gas/impulse separated from the approximately one-second post-completion totals. The last stored 20 Hz row can precede final telemetry; rejected rows are not executed. Manual: real input sequence through a continuous 0.5 s recovery window; 20 Hz curves plus the terminal recovery sample. G captures the current physical height when requested and does not cancel an explicitly running X/U action.',checks,summaries,manual,bounds},null,2)+'\n');
 console.log(JSON.stringify({status:'passed',checks:checks.length,cases:summaries.length,manualCases:manual.length,current:summaries.filter(r=>r.version===REPORT_VERSION).map(r=>({id:r.id,accepted:r.metrics.accepted,rise:r.metrics.riseM,peak:r.metrics.peakRollRateDegS,rotate:r.metrics.rotationEnd?.timeS,complete:r.metrics.completionTimeS,gas:r.metrics.gasThroughputAtCompletionKg})),manual:manual.map(r=>({id:r.id,peak:r.metrics.peakRollRateDegS,complete:r.metrics.confirmedRecoveryS,gas:r.metrics.gasThroughputKg}))}));

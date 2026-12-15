@@ -20,7 +20,8 @@ export const CONTROL_CAPTURE_PROTOCOLS=Object.freeze([
 export const CONTROL_CAPTURE_STARTS=Object.freeze({
   ...Object.fromEntries(['steer-10-gentle','steer-54-gentle','steer-54-tap','steer-90-gentle','steer-90-coast'].map(id=>[id,Object.freeze({id:'capture-'+id,protocolId:id,label:'外圈采集起点 · 静止',labelEn:'Outer-city capture start · At rest',position:Object.freeze([id.includes('-90')?-300:id==='steer-54-tap'?-170:-120,.62,-602]),yaw:Math.PI/2,steerSign:-1,mode:'drive',initialSpeedMps:0})])),
   'steer-54':Object.freeze({id:'capture-steer-54',protocolId:'steer-54',label:'54 km/h 外圈采集起点 · 静止',labelEn:'54 km/h outer-city capture start · At rest',position:Object.freeze([-170,.62,-602]),yaw:Math.PI/2,steerSign:-1,mode:'drive',initialSpeedMps:0}),
-  'steer-90':Object.freeze({id:'capture-steer-90',protocolId:'steer-90',label:'90 km/h 外圈采集起点 · 静止',labelEn:'90 km/h outer-city capture start · At rest',position:Object.freeze([-375,.62,-602]),yaw:Math.PI/2,steerSign:-1,mode:'drive',initialSpeedMps:0}),
+  // Account for the measured stabilization distance before steering. Keep the entire arc clear of the kerb.
+  'steer-90':Object.freeze({id:'capture-steer-90',protocolId:'steer-90',label:'90 km/h 外圈采集起点 · 静止',labelEn:'90 km/h outer-city capture start · At rest',position:Object.freeze([-370,.62,-602]),yaw:Math.PI/2,steerSign:-1,mode:'drive',initialSpeedMps:0}),
 });
 
 const HZ=120,DT=1/HZ,DEG=180/Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),copy=v=>JSON.parse(JSON.stringify(v));

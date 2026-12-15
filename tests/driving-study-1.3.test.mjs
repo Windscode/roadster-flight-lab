@@ -10,8 +10,7 @@ import {buildStudyRequests,studyArchive,importStudy} from '../dist/research-stud
 import {runExperiment} from '../dist/experiment-worker.js';
 import {normalizeResearchRequest} from '../dist/research-protocol.js';
 import {createRouteSurfacePreset} from '../dist/route-surface.js';
-import {attachRoadSurface} from '../dist/road-surface-material.js';
-import {MeshStandardMaterial} from '../dist/vendor/three.module.js';
+import {weaveMarkPlan} from '../dist/route-markings.js';
 
 const sim=new RoadsterSim({regenForce:0});
 for(let i=0;i<240;i++)sim.advanceFixed({});
@@ -36,10 +35,8 @@ for(const centre of [-.49,0,.49]){
   poses.push({centre,left,right});
 }
 
-const material=new MeshStandardMaterial(),surface=attachRoadSurface(material,{});
-surface.setRouteSurfaceDescription(createRouteSurfacePreset('after-rain'));
-assert.deepEqual(surface.uniforms.roadTurn.value.toArray(),[-200,-132.5,1,0]);
-surface.setRouteSurfaceDescription(null);assert.deepEqual(surface.uniforms.roadTurn.value.toArray(),[0,0,0,0]);material.dispose();
+const plan=weaveMarkPlan(createRouteSurfacePreset('after-rain'));
+assert.deepEqual(plan.turn,{x:-200,z:-132.5,dx:1,dz:0});
 
 let maxCandidates=0,hits=0,queries=0,seed=91;
 const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/2**32);

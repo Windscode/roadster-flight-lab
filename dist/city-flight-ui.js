@@ -1,5 +1,7 @@
+import {createFlightReadout} from './flight-director.js';
 import {exportJson,exportFile} from './export-download.js';
-import * as THREE from './vendor/three.module.js';
+import {approachLesson,lessonNotes,lessonResult} from './approach-coach.js';
+import {createTaskMarkers,createReferencePath} from './flight-cues.js';
 import {getLanguage,onLanguageChange} from './i18n.js';
 import {CITY_FLIGHT_ROUTE,CITY_FLIGHT_LIBRARY_KEY,CityFlightChallenge,makeCityFlightTask,cityFlightStartCheck,validateCityFlightResult,loadCityFlightLibrary,saveCityFlightLibrary,parseCityFlightArchive,bestCityFlight} from './city-flight-challenge.js';
 import {PersistenceState} from './research-storage.js';
@@ -9,27 +11,22 @@ import {RoadsterSim} from './physics.js';
 import {matchesRestoredSnapshot} from './experiment-restore.js';
 import {CityFlightReview,createPracticeAttempt,createCityRunId,firstViolationReview,compareCityAttempts,alignedEventSeries,reviewTelemetry} from './city-flight-review.js';
 import {CityBehaviorMonitor} from './city-behavior-monitor.js';
-const L=(zh,en)=>getLanguage()==='en'?en:zh,copy=v=>JSON.parse(JSON.stringify(v)),fmt=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—';
+const L=(zh,en)=>getLanguage()==='en'?en:zh,copy=v=>JSON.parse(JSON.stringify(v)),fmt=(v,n=2)=>Number.isFinite(v)?(Math.abs(v)<.5*10**(-n)?0:v).toFixed(n):'—';
+const bearing=v=>Number.isFinite(v)?fmt((Math.round(v*10)%3600+3600)%3600/10,1):'—';
 const labels={title:['上城驾飞挑战','Upper City drive–flight challenge'],intro:['沿实际道路驾车到起点，轮胎驾驶 → 指定区起飞 → 正向穿门 → 在现有 8 m 台地落稳。全程由你操纵；导航和挑战不会传送或补气。','Drive along real roads to the start, drive on wheels, take off inside the strip, cross the gate forward and settle on the existing 8 m terrace. You remain the pilot; navigation and the task never teleport or refill.'],navigate:['导航到起点','Route to start'],start:['开始 / 重试','Start / retry'],cancel:['取消 / 结束计时并接管','Cancel / end timing and take over'],preview:['显示挑战区域与门','Show task zones and gate'],supply:['本次供气预览（开始时应用，不补气）','Attempt supply preview (applied at start; no refill)'],bench:['恒压外供气 · 单独成绩组','External constant pressure · separate class'],finite:['有限车载气源 · 单独成绩组','Finite onboard gas · separate class'],rules:['固定规则与操作','Frozen rules and controls'],records:['历史与本会话结果','Saved and session results'],export:['导出完整整库 JSON','Export complete library JSON'],one:['导出选中完整结果','Export selected complete result'],protected:['导出受保护旧原文','Export protected original'],import:['合并导入 JSON','Merge JSON archive'],events:['关键事件回看（现场不移动）','Event review (live vehicle unchanged)'],details:['专业指标与证据身份','Metrics and evidence identity'],hide:['隐藏结果提示','Hide result prompt']};
 const reasons={recording_started:['已取消：开始独立现场记录','Cancelled: separate live recording started'],research_control:['已取消：研究控制接管','Cancelled: research control took over'],inspection_open:['已取消：打开车辆检视','Cancelled: vehicle inspection opened'],graphics_context_lost:['已取消：三维图形上下文中断','Cancelled: graphics context lost'],start_failed:['开始条件未满足；原设置已恢复','Start failed; prior settings restored'],drive_to_start:['请先沿道路驶到起点中心 2.5 m 内。','Drive within 2.5 m of the start.'],start_support:['起点须至少三轮接触上城台地。','At least three wheels must contact the Upper City terrace.'],stop_first:['先停车并落稳。','Stop and settle first.'],face_forward:['车头须朝 +Z（地图北向），偏差不超过 20°。','Face +Z (map north), within 20°.'],drive_mode_required:['切回 DRIVE 并保持接地水平。','Select DRIVE and remain level on the road.'],supply_mismatch:['所选供气与当前物理模式不一致。','Selected supply does not match the physical mode.'],city_required:['请先返回城市。','Return to the city first.'],platform_identity_changed:['当前平台碰撞几何与任务不同，拒绝开始。','Platform collision geometry differs; start refused.'],stable_platform_landing:['完成：无违规穿门并在平台落稳','Completed: gate passed and stable platform landing'],missed_takeoff_strip:['失败：驶离指定起飞区而未起飞','Failed: left the takeoff strip without taking off'],takeoff_before_drive_checkpoint:['失败：未完成地面驾驶就起飞','Failed: took off before the drive checkpoint'],left_drive_lane:['失败：地面阶段驶离指定车道','Failed: left the designated drive lane'],invalid_drive_checkpoint:['失败：驾驶检查点缺少连续轮胎行驶','Failed: drive checkpoint lacks wheel driving'],gate_envelope_outside:['失败：穿门时车辆包络超出门框','Failed: physical vehicle envelope missed the gate opening'],reverse_gate_crossing:['失败：反向穿门','Failed: reverse gate crossing'],gate_not_airborne:['失败：未完全离地穿门','Failed: gate crossed without full takeoff'],gate_forward_speed:['失败：未达到正向穿门速度','Failed: insufficient forward gate speed'],contact_before_gate:['失败：穿门前重新接地','Failed: contact before the gate'],landing_outside_platform_zone:['失败：落在指定平台区域外','Failed: landed outside the platform zone'],hard_or_tilted_landing:['失败：硬着陆或触地姿态超限','Failed: hard or tilted landing'],hull_collision:['失败：车体碰撞','Failed: hull collision'],outside_task_bounds:['失败：超出声明任务区域','Failed: outside the task bounds'],conditions_changed:['失败：途中修改了冻结条件','Failed: frozen conditions changed'],reset_attempt:['失败：中途复位；已保留复位前末态','Failed: reset attempted; pre-reset terminal retained'],physical_discontinuity:['失败：物理状态不连续','Failed: physical-state discontinuity'],fixed_step_discontinuity:['失败：物理时间或步号不连续','Failed: physical time/step discontinuity'],fixed_step_protocol:['失败：固定 120 Hz 接线异常','Failed: 120 Hz integration contract violated'],unacknowledged_fixed_step:['失败：上一步尚未确认积分','Failed: preceding fixed step not acknowledged'],non_finite_state:['失败：非有限状态，故障证据已保留','Failed: non-finite state; evidence retained'],solver_fault:['失败：求解器故障，触发态已保留','Failed: solver fault; trigger retained'],task_timeout:['失败：75 s 内未完成','Failed: not completed within 75 s'],pilot_takeover:['已取消，驾驶控制保留','Cancelled; pilot control retained'],pilot_cancel:['已取消，驾驶控制保留','Cancelled; pilot control retained'],context_change:['已取消：切换场景','Cancelled: context changed'],record_terminal_failure:['失败：末态记录不完整','Failed: terminal capture unavailable']};
 const reasonText=reason=>reasons[reason]?.[getLanguage()==='en'?1:0]??reason;
-const phaseText=phase=>({ready:['准备','Ready'],drive:['轮胎驾驶至黄色起飞区','Drive on wheels to the yellow strip'],takeoff:['在黄色区域起飞 · H 后按 E','Take off inside yellow strip · H, then E'],gate:['完全离地，沿 +Z 穿过青色门','Fully airborne, cross cyan gate along +Z'],landing:['在绿色区域减速并落稳 · L 自动着陆','Slow down over green area and settle · L to land'],completed:['完成','Completed'],failed:['失败','Failed'],cancelled:['已取消','Cancelled'],timeout:['超时','Timeout']})[phase]?.[getLanguage()==='en'?1:0]??phase;
+const phaseText=phase=>({ready:['准备','Ready'],drive:['轮胎驾驶至黄色起飞区','Drive on wheels to the yellow strip'],takeoff:['在黄色区域开启辅助飞行','Enable flight assist inside the yellow strip'],gate:['完全离地，沿 +Z 穿过青色门','Fully airborne, cross cyan gate along +Z'],landing:['在绿色区域减速并落稳 · L 自动着陆','Slow down over green area and settle · L to land'],completed:['完成','Completed'],failed:['失败','Failed'],cancelled:['已取消','Cancelled'],timeout:['超时','Timeout']})[phase]?.[getLanguage()==='en'?1:0]??phase;
 
-function createTaskMarkers(scene){
- const root=new THREE.Group();root.name='City flight task / virtual cues, no collision geometry';root.visible=false;scene?.add(root);
- const materials=[],geometries=[];
- function line(points,color){const geometry=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(...p))),material=new THREE.LineBasicMaterial({color,transparent:true,opacity:.9,depthTest:true,depthWrite:false});geometries.push(geometry);materials.push(material);const object=new THREE.Line(geometry,material);root.add(object);return object;}
- function rectangle(bounds,y,color){line([[bounds.minX,y,bounds.minZ],[bounds.maxX,y,bounds.minZ],[bounds.maxX,y,bounds.maxZ],[bounds.minX,y,bounds.maxZ],[bounds.minX,y,bounds.minZ]],color);}
- const start=CITY_FLIGHT_ROUTE.start,landing=CITY_FLIGHT_ROUTE.landing,gate=CITY_FLIGHT_ROUTE.gate;
- for(const [center,radius,color]of [[start.center,start.radiusM,0xdcebc0],[landing.center,landing.radiusM,0xa0edbb]]){const points=[];for(let i=0;i<=72;i++){const a=i/72*Math.PI*2;points.push([center[0]+Math.cos(a)*radius,8.035,center[2]+Math.sin(a)*radius]);}line(points,color);}
- rectangle(CITY_FLIGHT_ROUTE.takeoff,8.035,0xeac481);rectangle(landing.bounds,8.036,0xa0edbb);
- for(const z of [234,242,250])line([[398.8,8.04,z],[400,8.04,z+2],[401.2,8.04,z]],0xe0edcb);
- const gateRoot=new THREE.Group();gateRoot.name='Gate 1 / +Z / exact frozen aperture';root.add(gateRoot);
- function bar(size,position){const geometry=new THREE.BoxGeometry(...size),material=new THREE.MeshBasicMaterial({color:0x8ce9e1,transparent:true,opacity:.82,depthTest:true,depthWrite:false});geometries.push(geometry);materials.push(material);const mesh=new THREE.Mesh(geometry,material);mesh.position.set(...position);gateRoot.add(mesh);}
- const [x,y,z]=gate.center;bar([.08,gate.halfHeightM*2,.08],[x-gate.halfWidthM,y,z]);bar([.08,gate.halfHeightM*2,.08],[x+gate.halfWidthM,y,z]);bar([gate.halfWidthM*2,.08,.08],[x,y-gate.halfHeightM,z]);bar([gate.halfWidthM*2,.08,.08],[x,y+gate.halfHeightM,z]);
- line([[x-1,8.04,z-3],[x,8.04,z-1],[x+1,8.04,z-3]],0x8ce9e1);
- return{root,update(visible,state){root.visible=visible;for(const child of gateRoot.children)child.material.color.setHex(state?.gatePassed?0xa0edbb:0x8ce9e1);},dispose(){scene?.remove(root);geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}};
+function summarizeSupply(result){
+ const s=result?.summary;
+ if(!s||!Number.isFinite(s.gasThroughputKg))return '';
+ const quantity=fmt(s.gasThroughputKg,1)+' kg';
+ if(result.supplyMode==='bench')return L('外供气量 ','External flow ')+quantity;
+ const head=L('累计放气 ','Discharged ')+quantity;
+ return s.gasAboveIsolationKg==null?head:head+L(' · 截止前可用 ',' · Usable to isolation ')+fmt(s.gasAboveIsolationKg,1)+' kg';
 }
+
 export function createCityFlightUI({mount,hudMount,scene,getSim,getContext=()=> 'city',onNavigate=()=>{},onBeforeStart=()=>{},onStart=()=>{},onFinish=()=>{},notify=()=>{},storage,getSceneConfiguration=()=>null,onReview=async request=>request.review.seekStep(request.step),onPractice=()=>{},onReturn=()=>{},getSessionMode=()=> 'live'}={}){
  if(!mount||!getSim)throw Error('City task UI needs mount and getSim');
  const doc=mount.ownerDocument,loaded=loadCityFlightLibrary(storage),persistence=new PersistenceState(loaded.warning??'',loaded.protectedRaw),markers=createTaskMarkers(scene);
@@ -37,10 +34,38 @@ export function createCityFlightUI({mount,hudMount,scene,getSim,getContext=()=> 
  let library=loaded.value,diskRaw=loaded.raw,runner=null,selectedId=library.records.at(-1)?.id??null,message='',showResult=true,disposed=false,taskReturnSettings=null,scopedSim=null,exitContract=null;
  const panel=doc.createElement('section');panel.className='rc-section city-flight-panel';panel.setAttribute('data-no-i18n','');panel.innerHTML='<h3 data-cf-label="title"></h3><p class="field-help" data-cf-label="intro"></p><p data-cf="persistence" role="alert" hidden></p><div class="city-flight-actions"><button type="button" data-cf-action="navigate" data-cf-label="navigate"></button><button type="button" data-cf-action="start" data-cf-label="start"></button><button type="button" data-cf-action="cancel" data-cf-label="cancel"></button></div><label class="rc-field"><span data-cf-label="supply"></span><select data-cf="supply"><option value="bench" data-cf-label="bench"></option><option value="finite" data-cf-label="finite"></option></select></label><label><input type="checkbox" data-cf="preview"> <span data-cf-label="preview"></span></label><p data-cf="state" role="status"></p><p class="field-help" data-cf="eligibility"></p><details><summary data-cf-label="rules"></summary><p class="field-help" data-cf="rules"></p></details><label class="rc-field"><span data-cf-label="records"></span><select data-cf="records"></select></label><p data-cf="verdict"></p><div class="cf-learning"><div class="city-flight-actions"><button type="button" data-cf-action="initial-practice">独立练习起点</button><button type="button" data-cf-action="review">回看关键事件前 3 秒</button><button type="button" data-cf-action="practice">同初态练习一次</button><button type="button" data-cf-action="return-live" hidden>返回原现场</button></div><p class="field-help" data-cf="learning-note"></p><div data-cf="first-violation"></div><label class="rc-field"><span data-cf="compare-label">和哪次尝试比较</span><select data-cf="compare-record"></select></label><button type="button" data-cf-action="compare">按事件对齐比较</button><div data-cf="comparison"></div></div><div class="city-flight-actions"><button type="button" data-cf-action="export" data-cf-label="export"></button><button type="button" data-cf-action="one" data-cf-label="one"></button><button type="button" data-cf-action="protected" data-cf-label="protected" hidden></button><label class="secondary-button"><span data-cf-label="import"></span><input type="file" accept="application/json,.json" data-cf="import"></label></div><details><summary data-cf-label="details"></summary><pre data-cf="metrics"></pre><label class="rc-field"><span data-cf-label="events"></span><select data-cf="events"></select></label><pre data-cf="event"></pre></details>';
  mount.append(panel);const $=key=>panel.querySelector('[data-cf="'+key+'"]');$('supply').value=getSim().params.supplyMode;
- const hud=doc.createElement('aside');hud.className='city-flight-status';hud.setAttribute('data-no-i18n','');hud.setAttribute('aria-live','polite');hud.innerHTML='<strong></strong><p></p><button type="button"></button><button type="button" data-cf-action="review" hidden>查看这次过程</button>';hud.hidden=true;(hudMount??doc.getElementById('app')??mount).append(hud);hud.querySelector('button').onclick=()=>{if(runner&&!runner.finished)cancel('pilot_cancel');else{showResult=false;paintStatus();}};
- const deck=doc.createElement('aside');deck.className='city-review-deck';deck.setAttribute('data-no-i18n','');deck.hidden=true;deck.innerHTML='<header><strong data-review="title"></strong><span data-review="time"></span></header><p data-review="scope" class="field-help"></p><div class="city-flight-actions"><button data-cf-action="review-prev">上一事件</button><button data-cf-action="review-next">下一事件</button><button data-cf-action="review-before">前 3 秒</button><button data-cf-action="review-exact">事件时刻</button></div><select data-review="events" aria-label="关键事件"></select><input data-review="step" type="range" min="0" step="1" aria-label="精确复盘物理步"><canvas data-review="plot" width="640" height="150"></canvas><div data-review="state"></div><details><summary data-review="detail-label">控制目标与喷口</summary><div data-review="controls"></div></details><div class="city-flight-actions"><button data-cf-action="practice">同初态练习一次</button><button data-cf-action="return-live">返回原现场</button></div>';(doc.getElementById('app')??hudMount??mount).append(deck);const $r=key=>deck.querySelector('[data-review="'+key+'"]');
- const prep=doc.createElement('aside');prep.className='city-practice-ready';prep.setAttribute('data-no-i18n','');prep.hidden=true;prep.innerHTML='<strong></strong><p></p><div class="city-flight-actions"><button type="button" data-cf-action="start"></button><button type="button" data-cf-action="return-live"></button></div>';(doc.getElementById('app')??hudMount??mount).append(prep);
- const style=doc.createElement('style');style.textContent='.city-flight-panel{margin-top:22px;padding-top:18px;border-top:1px solid #63797466}.city-flight-panel p{line-height:1.65}.city-flight-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;font-size:11px}.city-flight-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.city-flight-panel [data-cf="persistence"]{color:#f2c48a;border-left:3px solid #caa16b;padding:8px}.city-flight-panel select{max-width:100%}.city-flight-panel input[type=file]{max-width:180px;display:block}.city-flight-status{position:absolute;right:22px;top:104px;max-width:330px;padding:13px 16px;border:1px solid #9ccbbb66;border-radius:8px;background:#102323e8;color:#dfefdf;z-index:24;font-size:12px;pointer-events:auto}.city-flight-status p{margin:6px 0;line-height:1.6}.city-flight-status button{font-size:11px;padding:5px 8px}.city-flight-status[hidden]{display:none}@media(max-width:700px){.city-flight-status{right:10px;top:86px;max-width:230px;padding:9px;font-size:11px}}';style.textContent+='.cf-learning{border-left:2px solid #80b7aa;padding:0 0 0 12px}.cf-learning table,.city-review-deck table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.cf-learning td,.cf-learning th,.city-review-deck td,.city-review-deck th{padding:4px 6px;text-align:left;border-bottom:1px solid #91b4ad22;font-size:11px}.cf-breach{color:#f1b091}.cf-sequence{font-size:11px;color:#aec5bf}.city-review-deck{position:fixed;left:20px;bottom:20px;width:min(420px,calc(100vw - 40px));max-height:67vh;overflow:auto;padding:14px;background:#101f26f5;color:#dfefea;border:1px solid #729eab77;border-radius:10px;z-index:45;pointer-events:auto;font-size:12px;box-shadow:0 18px 45px #0006}.city-review-deck[hidden],.city-practice-ready[hidden]{display:none}.city-practice-ready{position:fixed;left:20px;bottom:20px;width:min(380px,calc(100vw - 40px));background:#12272cf5;border:1px solid #91c6b677;border-radius:10px;padding:14px;color:#e0f0e9;z-index:46;font-size:13px;pointer-events:auto}.city-practice-ready p{line-height:1.5}.city-review-deck header{display:flex;justify-content:space-between;gap:10px}.city-review-deck p{margin:5px 0;line-height:1.45}.city-review-deck select,.city-review-deck input[type=range]{width:100%}.city-review-deck canvas{width:100%;height:auto}.city-review-deck button{padding:6px 8px;font-size:11px}.city-review-deck details{margin:7px 0}.cf-motion{font-variant-numeric:tabular-nums;color:#bde8dc}@media(max-width:700px){.city-review-deck{left:10px;bottom:10px;width:calc(100vw - 20px);max-height:55vh}}';panel.append(style);
+ const hud=doc.createElement('aside');hud.className='city-flight-status';hud.setAttribute('data-no-i18n','');const drawHud=createFlightReadout(hud);hud.hidden=true;(hudMount??doc.getElementById('app')??mount).append(hud);hud.querySelector('button').onclick=()=>{if(runner&&!runner.finished)cancel('pilot_cancel');else{showResult=false;paintStatus();}};
+ const deck=doc.createElement('aside');deck.className='city-review-deck';deck.setAttribute('data-no-i18n','');deck.hidden=true;deck.innerHTML='<header><strong data-review="title"></strong><span data-review="time"></span></header><p data-review="scope" class="field-help"></p><div class="city-flight-actions"><button data-cf-action="review-prev">上一事件</button><button data-cf-action="review-next">下一事件</button><button data-cf-action="review-before">前 3 秒</button><button data-cf-action="review-exact">事件时刻</button></div><div class="city-flight-actions review-player"><button data-cf-action="play-review"></button><select data-review="speed" aria-label="Replay rate"><option value="0.25">¼ ×</option><option value="0.5">½ ×</option><option value="1" selected>1 ×</option></select><span data-review="verdict"></span></div><select data-review="events" aria-label="关键事件"></select><input data-review="step" type="range" min="0" step="1" aria-label="精确复盘物理步"><canvas data-review="plot" width="640" height="150"></canvas><div data-review="state"></div><details><summary data-review="detail-label">控制目标与喷口</summary><div data-review="controls"></div></details><div class="city-flight-actions"><button data-cf-action="practice">同初态练习一次</button><button data-cf-action="return-live">返回原现场</button></div>';(doc.getElementById('app')??hudMount??mount).append(deck);const $r=key=>deck.querySelector('[data-review="'+key+'"]');
+ const prep=doc.createElement('aside');prep.className='city-practice-ready';prep.setAttribute('data-no-i18n','');prep.hidden=true;prep.innerHTML='<strong></strong><p></p><p class="cf-lesson" hidden></p><label><span data-cf-rate-label></span> <select data-cf-rate><option value="0.25">¼ ×</option><option value="0.5">½ ×</option><option value="1" selected>1 ×</option></select></label><div class="city-flight-actions"><button type="button" data-cf-action="start"></button><button type="button" data-cf-action="return-live"></button></div>';(doc.getElementById('app')??hudMount??mount).append(prep);
+ const rates=prep.querySelector('[data-cf-rate]');
+ let lesson=null,reference=null,guide=null,priorUI=null;
+ function restoreGuide(){
+   guide?.dispose();guide=null;
+   if(priorUI){
+     $('preview').checked=priorUI.preview;$('supply').value=priorUI.supply;
+     runner=priorUI.runner;showResult=priorUI.showResult;
+     priorUI=null;
+   }
+   lesson=null;reference=null;
+ }
+ function showGuide(source){
+   guide?.dispose();guide=null;
+   lesson=reference&&source?.id===reference.id?approachLesson(reference):null;
+   if(lesson)guide=createReferencePath(scene,lesson.samples);
+ }
+ function paintReady(){
+   prep.hidden=!preparedPractice;
+   if(!preparedPractice)return;
+   prep.querySelector('strong').textContent=L('练习已准备 · 暂停','Practice ready · paused');
+   prep.querySelector('p').textContent=preparedPractice.record
+     ?L('所选记录的完整初态与规则。练习独立计时，不计正式成绩。','Original state and rules. Practice is timed separately and excluded from scores.')
+     :L('上城任务 · 恒压外供气 · 不计正式成绩。原现场车辆与资源保持。','Upper City task · external supply · practice only. Live resources preserved.');
+   const note=prep.querySelector('.cf-lesson');
+   note.hidden=!lesson;note.textContent=lessonNotes(lesson);
+   prep.querySelector('[data-cf-rate-label]').textContent=L('练习速率','Practice speed');
+   prep.querySelector('[data-cf-action="start"]').textContent=L('开始这次练习','Start this practice');
+   prep.querySelector('[data-cf-action="return-live"]').textContent=fromPlanner?L('返回航线推演','Back to planner'):L('返回原现场','Return to live scene');
+ }
  function selected(){return library.records.find(r=>r.id===selectedId)??null;}
  function download(value,name,raw=false){return raw?exportFile(value,name,'application/json',{doc}):exportJson(()=>value,name,{doc});}
  function save(ids=[]){try{saveCityFlightLibrary(storage,library,{protectedRaw:loaded.protectedRaw,expectedRaw:diskRaw});diskRaw=storage.getItem(CITY_FLIGHT_LIBRARY_KEY);persistence.saved();}catch(error){persistence.failed(error,ids);}paintStatus();}
@@ -71,7 +96,7 @@ export function createCityFlightUI({mount,hudMount,scene,getSim,getContext=()=> 
  const createReviewSim=snapshot=>new RoadsterSim({...snapshot.params},{world:snapshot.worldType});
  async function preparePractice(source=selected()){
   if(runner&&!runner.finished)throw Error(L('请先结束当前挑战。','Finish the current attempt first.'));
-  reviewRequest++;review?.cancel();reviewBusy=false;let prepared;
+  stopReview();reviewRequest++;review?.cancel();reviewBusy=false;let prepared;
   if(source)prepared=createPracticeAttempt(source,{createSim:createReviewSim});
   else{
    const original=getSim(),sim=new RoadsterSim({...original.params,supplyMode:'bench'},{world:'city'});
@@ -79,7 +104,11 @@ export function createCityFlightUI({mount,hudMount,scene,getSim,getContext=()=> 
    const wind=original.getWind?.();if(wind)sim.setWind(copy(wind));if(original._nozzleFault)sim.setNozzleFault(copy(original._nozzleFault));if(original._observationConfig)sim.setObservation(copy(original._observationConfig));
    const initialSnapshot=sim.exportState();prepared={sim,runId:createCityRunId(),parentRunId:null,record:null,task:makeCityFlightTask({supplyMode:'bench'}),attemptClass:'practice',paused:true,initialPreparation:true,initialStateLabel:contentLabel(initialSnapshot),initialSnapshot,sceneConfiguration:null};
   }
-  await onPractice(prepared);preparedPractice=prepared;postWatch=null;reviewState=null;reviewRecord=null;deck.hidden=true;
+  const before=priorUI??{preview:$('preview').checked,supply:$('supply').value,runner,showResult};
+  await onPractice(prepared);
+  priorUI=before;showGuide(source);
+  if(!rates.dataset.chosen)rates.value=lesson?'0.5':'1';
+  preparedPractice=prepared;postWatch=null;reviewState=null;reviewRecord=null;deck.hidden=true;
   message=source?L('已按这次记录的完整初态准备练习：风、气量、参数和规则保持。新尝试单独计数。','Practice prepared from the complete recorded initial state: wind, gas, parameters and rules retained. A separate attempt will be recorded.'):L('独立练习起点已准备：现有上城任务、恒压外供气；不计正式成绩。','Independent practice start prepared: existing Upper City task, external supply, excluded from formal scores.');
   $('supply').value=prepared.task?.supplyMode??source.task.supplyMode;$('preview').checked=true;render();return prepared;
  }
@@ -89,9 +118,49 @@ export function createCityFlightUI({mount,hudMount,scene,getSim,getContext=()=> 
   if(!matchesRestoredSnapshot(sim,prepared.initialSnapshot))throw Error(L('准备后的初态已改变，请重新创建同初态练习。','Prepared initial state changed; prepare the same-start practice again.'));
   const task=prepared.task??prepared.record.task;taskReturnSettings=captureTaskSettings(sim);scopedSim=sim;exitContract=null;
   runner=new CityFlightChallenge(sim,{task,onFinish:accept,getSceneConfiguration,attemptClass:'practice',runId:prepared.runId,parentRunId:prepared.parentRunId});
-  try{runner.start();preparedPractice=null;showResult=true;message='';onStart({attemptClass:'practice',runId:runner.runId});render();return runner;}catch(error){restoreSettings('start_failed');throw error;}
+  try{runner.start();preparedPractice=null;showResult=true;message='';onStart({attemptClass:'practice',runId:runner.runId,practiceRate:Number(rates.value)});render();return runner;}catch(error){restoreSettings('start_failed');throw error;}
+ }
+ let playing=false,carry=0,lastCursor=-Infinity,fromPlanner=false;
+ function stopReview(){playing=false;carry=0;}
+ function playReview(){
+  if(reviewBusy||!reviewState?.exact||reviewState.complete||deck.hidden)return;
+  playing=true;carry=0;lastCursor=-Infinity;renderReview();
+ }
+ function advanceReview(dt,sim){
+  if(!playing||deck.hidden||reviewBusy||!review?.sim||sim!==review.sim)return 0;
+  if(doc.hidden){stopReview();renderReview();return 0;}
+  carry+=Math.min(.08,Math.max(0,dt))*120*Number($r('speed').value);
+  const count=Math.floor(carry);
+  if(!count)return 0;
+  carry-=count;
+  try{
+   const start=reviewState.displayedStep;
+   reviewState=review.advance(count);
+   const step=reviewState.displayedStep;
+   if(reviewState.complete)stopReview();
+   if(!playing||step-lastCursor>=6){
+    lastCursor=step;
+    reviewEventIndex=Math.max(0,reviewRecord.events.findLastIndex(e=>e.step<=step));
+    renderReview();
+   }
+   return (step-start)/120;
+  }catch(error){
+   stopReview();renderReview();
+   $r('verdict').textContent=error.message;
+   return 0;
+  }
+ }
+ async function reviewPlan(source,practice=false){
+  fromPlanner=true;reference=source;
+  try{
+   if(practice)return await preparePractice(source);
+   const state=await reviewAt(0,source,0);
+   if(!state?.exact)throw Error(L('当前模型无法还原这次试飞。','Unable to restore this run on the current model.'));
+   playReview();
+  }catch(error){fromPlanner=false;reference=null;throw error;}
  }
  async function reviewAt(step,source=reviewRecord??selected(),eventIndex=null){
+  stopReview();
   if(!source)return;if(runner&&!runner.finished)throw Error(L('请先结束当前挑战。','Finish the current attempt first.'));
   if(!review||reviewRecord?.id!==source.id){review?.cancel();reviewRecord=source;review=new CityFlightReview(source,{createSim:createReviewSim});}
   const request=++reviewRequest,requestedReview=review;
@@ -109,9 +178,16 @@ export function createCityFlightUI({mount,hudMount,scene,getSim,getContext=()=> 
  async function learningAction(action,source=selected()){
   try{
    const r=source;
+   if(action==='play-review'&&r){
+    if(playing){stopReview();renderReview();return;}
+    if(reviewState?.complete)await reviewAt(0,r,0);
+    playReview();return;
+   }
    if(action==='initial-practice'){await preparePractice(null);return;}
    if(action==='practice'){if(!r)throw Error(L('先完成一次练习或选择记录。','Finish a practice or select a record first.'));await preparePractice(r);return;}
-   if(action==='return-live'){const isolated=getSessionMode()!=='live';cancel('pilot_cancel');reviewRequest++;review?.cancel();reviewBusy=false;await onReturn();preparedPractice=null;reviewRecord=null;reviewState=null;deck.hidden=true;postWatch=null;message=isolated?L('已返回复盘前的原现场，并保持暂停。','Returned to the original scene, paused.'):L('只读样本卡已关闭，原现场状态未改变。','Read-only sample card closed; the live scene state is unchanged.');render();return;}
+   if(action==='return-live'){stopReview();const isolated=getSessionMode()!=='live';cancel('pilot_cancel');reviewRequest++;review?.cancel();reviewBusy=false;await onReturn({fromPlanner});
+    restoreGuide();fromPlanner=false;delete rates.dataset.chosen;
+    preparedPractice=null;reviewRecord=null;reviewState=null;deck.hidden=true;postWatch=null;message=isolated?L('已返回复盘前的原现场，并保持暂停。','Returned to the original scene, paused.'):L('只读样本卡已关闭，原现场状态未改变。','Read-only sample card closed; the live scene state is unchanged.');render();return;}
    if(action==='compare'){const source=library.records.find(record=>record.id===$('compare-record').value);compareResult=compareCityAttempts(source,selected());renderLearning();return;}
    if(!r)throw Error(L('先完成一次尝试，失败和取消也可查看。','Complete an attempt first; failed and cancelled attempts can also be reviewed.'));
    let index=reviewEventIndex;if(!Number.isInteger(index)||index<0)index=r.events.length-1;
@@ -143,10 +219,39 @@ export function createCityFlightUI({mount,hudMount,scene,getSim,getContext=()=> 
   if(!reviewRecord)return;const r=reviewRecord,state=reviewState,s=state?.sample,exact=state?.exact;
   $r('title').textContent=review?.eligibility.exact?L('隔离复盘 · 暂停','Isolated review · paused'):L('历史样本 · 只读','Historical samples · read only');$r('time').textContent=reviewBusy?L('定位中…','Seeking…'):s?fmt(s.timeS,3)+' s · '+(state.displayedStep??s.step)+' / '+r.stepCount:'';
   $r('scope').textContent=reviewBusy?L('按原始120 Hz输入定位，现场车辆保持不变。','Seeking with the original 120 Hz inputs; the live vehicle is unchanged.'):exact?L('同一模型 / 完整初态 / 原输入。曲线白线与三维物理步同步；连线不代表额外样本。','Same model, full initial state, original inputs. The white curve cursor matches the 3D physics step; connected lines are not extra samples.'):L('原模型不可用：只读保留样本，无三维重算、无插值。','Original model unavailable: retained samples only, no 3D recomputation or interpolation.');
-  $r('events').replaceChildren();r.events.forEach((event,i)=>{const option=doc.createElement('option');option.value=String(i);option.textContent=fmt(event.timeS,3)+' s · '+eventName(event.type);$r('events').append(option);});$r('events').value=String(reviewEventIndex);$r('events').disabled=reviewBusy;$r('step').max=String(r.stepCount);$r('step').value=String(state?.requestedStep??0);$r('step').disabled=reviewBusy;
+  if(!reviewBusy){
+    const supply=exact&&s&&r.supplyMode==='finite'&&Number.isFinite(s.usableGasKg)
+      ?L('此刻可用 ','Usable now ')+fmt(s.usableGasKg,1)+' kg · '+fmt(s.pressureBar,1)+' bar'
+      :L('全程记录 · ','Run total · ')+summarizeSupply(r);
+    $r('scope').textContent+=' '+supply;
+  }
+  const events=$r('events'),locale=getLanguage();
+  if(events.dataset.run!==r.id||events.dataset.locale!==locale){
+    events.replaceChildren();
+    r.events.forEach((event,i)=>{
+      const option=doc.createElement('option');option.value=String(i);
+      option.textContent=fmt(event.timeS,3)+' s · '+eventName(event.type);
+      events.append(option);
+    });
+    events.dataset.run=r.id;events.dataset.locale=locale;
+  }
+  events.value=String(reviewEventIndex);events.disabled=reviewBusy;
+  $r('step').max=String(r.stepCount);$r('step').value=String(state?.requestedStep??0);$r('step').disabled=reviewBusy;
   for(const [action,zh,en]of [['review-prev','上一事件','Previous event'],['review-next','下一事件','Next event'],['review-before','前 3 秒','3 s before'],['review-exact','事件时刻','At event'],['practice','同初态练习一次','Practice same start'],['return-live','返回原现场','Return to live scene']]){const button=deck.querySelector('[data-cf-action="'+action+'"]');button.textContent=L(zh,en);button.disabled=reviewBusy||action==='practice'&&!review?.eligibility.exact;}
+  deck.dataset.playing=String(playing);
+  const player=deck.querySelector('[data-cf-action="play-review"]');
+  player.textContent=playing?L('暂停复盘','Pause'):state?.complete?L('重新播放','Play again'):L('连续播放','Play');
+  player.disabled=reviewBusy||!exact;
+  $r('speed').disabled=reviewBusy||!exact;
+  $r('verdict').textContent=!exact?'':state?.complete?
+    state.reproduction?.status==='matched'?L('复现一致','Matched'):L('复现有差异','Review mismatch'):
+    L('原始输入 · 120 Hz','Recorded input · 120 Hz');
+  $r('step').setAttribute('aria-label',L('复盘物理步','Review step'));
+  $r('events').setAttribute('aria-label',L('关键事件','Key events'));
+  if(playing)$r('title').textContent=L('三维复盘','3D replay');
+  if(fromPlanner)deck.querySelector('[data-cf-action="return-live"]').textContent=L('返回航线推演','Back to planner');
   $r('detail-label').textContent=L('控制目标与喷口（同一时刻）','Control targets and nozzles (same instant)');
-  if(s){const heading=s.headingDeg,velocityHeading=s.velocityHeadingDeg??(Math.hypot(s.velocity?.x??0,s.velocity?.z??0)>.05?((Math.atan2(s.velocity.x,s.velocity.z)*180/Math.PI)+360)%360:null);$r('state').innerHTML='<p class="cf-motion">'+L('车头 / 速度方向 ','Nose / velocity heading ')+fmt(heading,1)+'° / '+fmt(velocityHeading,1)+'° · '+L('垂速 ','Vertical speed ')+fmt(s.verticalSpeedMps??s.velocity?.y,2)+' m/s</p><p>'+L('速度 ','Speed ')+fmt(s.speedMps,2)+' m/s · P/R '+fmt(s.pitchDeg,1)+'° / '+fmt(s.rollDeg,1)+'° · '+L('接触轮 ','Contact wheels ')+(s.contactCount??'—')+'</p><p>'+L('轮载 ','Wheel load ')+(s.wheels??[]).map(w=>esc(w.id)+' '+(w.contact?fmt(w.normalLoadN,0)+' N':L('离地','air'))).join(' · ')+'</p>';
+  if(s){const heading=s.headingDeg,velocityHeading=s.velocityHeadingDeg??(Math.hypot(s.velocity?.x??0,s.velocity?.z??0)>.05?((Math.atan2(s.velocity.x,s.velocity.z)*180/Math.PI)+360)%360:null);$r('state').innerHTML='<p class="cf-motion">'+L('车头 / 速度方向 ','Nose / velocity heading ')+bearing(heading)+'° / '+bearing(velocityHeading)+'° · '+L('垂速 ','Vertical speed ')+fmt(s.verticalSpeedMps??s.velocity?.y,2)+' m/s</p><p>'+L('速度 ','Speed ')+fmt(s.speedMps,2)+' m/s · P/R '+fmt(s.pitchDeg,1)+'° / '+fmt(s.rollDeg,1)+'° · '+L('接触轮 ','Contact wheels ')+(s.contactCount??'—')+'</p><p>'+L('轮载 ','Wheel load ')+(s.wheels??[]).map(w=>esc(w.id)+' '+(w.contact?fmt(w.normalLoadN,0)+' N':L('离地','air'))).join(' · ')+'</p>';
    const target=s.positionTarget;$r('controls').innerHTML='<p>'+L('来源 ','Source ')+esc(s.owner??L('历史未保存','not retained'))+' · '+esc(s.positionPolicy??'')+'</p><p>'+L('目标 XYZ ','Target XYZ ')+(target?[target.x,target.y,target.z].map(v=>fmt(v,2)).join(' / '):'—')+' · '+L('高度目标 ','Height target ')+fmt(s.heightTarget,2)+'</p><p>'+L('新命令 / 实际总推力 ','New command / actual thrust ')+fmt(s.commandForceN,1)+' / '+fmt(s.actualForceN,1)+' N'+(s.valveResidualOnly?L('（阀门余流）',' (closing-valve residual)'):'')+'</p><table><thead><tr><th>'+L('喷口','Nozzle')+'</th><th>'+L('命令 N','Command N')+'</th><th>'+L('实际 N','Actual N')+'</th></tr></thead><tbody>'+(s.nozzles??[]).map(n=>'<tr><th>'+esc(n.id)+'</th><td>'+fmt(n.commandN,1)+'</td><td>'+fmt(n.actualN,1)+'</td></tr>').join('')+'</tbody></table>';
   }else{$r('state').textContent='';$r('controls').textContent='';}drawLines($r('plot'),[{label:L('本次轨迹','This attempt'),rows:r.liveExperiment.samples}],s?.timeS??null);
  }
@@ -154,27 +259,48 @@ export function createCityFlightUI({mount,hudMount,scene,getSim,getContext=()=> 
   for(const element of panel.querySelectorAll('[data-cf-label]'))element.textContent=labels[element.dataset.cfLabel]?.[getLanguage()==='en'?1:0]??element.dataset.cfLabel;
   $('rules').textContent=L('起点：(400, 8 m 路面, 230)，朝 +Z；先驾驶至少18 m并越过z252，再在z252–266区内用H/E起飞。青色门位于z280，世界高度9.3–14.7 m、宽11 m，必须正向、完全离地且全车包络在门内。绿色着陆区中心(400,8,305)，半径4.5 m。首次接地垂速≤1.4 m/s、倾角≤8°；至少三轮接触实际台地、水平≤0.4 m/s、垂直≤0.35 m/s、角速度≤0.15 rad/s并保持0.5 s。75 s超时；途中车体碰撞、复位、补气、改风/故障/物理参数判失败。L为既有自动着陆；导航与挑战本身不代驾。有限供气使用当前余气，外供气成绩单独统计。风、喷口故障和其他模型参数继承当前城市并在开始时冻结；供气选择只是预览。结束、取消或失败先保存末态，再恢复开始前的设置；不恢复体态、不补气。','Start: (400, road Y=8 m, 230), facing +Z. Drive at least 18 m past z252, then use H/E to take off inside z252–266. The cyan gate at z280 spans world Y9.3–14.7 m and is 11 m wide: cross forward, fully airborne, with the whole physical envelope inside. Land at (400,8,305), radius 4.5 m. First contact: descent <=1.4 m/s, tilt <=8°. At least three wheels on the real terrace, horizontal <=0.4 m/s, vertical <=0.35 m/s and angular rate <=0.15 rad/s for 0.5 s. Timeout 75 s. Hull collision, reset, refill or altered wind/fault/model settings fail. L uses the existing landing aid; navigation and the task do not drive for you. Finite mode uses current gas; external supply has a separate record class. Wind, nozzle faults and other model settings are inherited from the city and frozen at start. Supply selection is a preview. Completion, cancellation or failure saves the terminal first, then restores pre-task settings without restoring pose or refilling.');
   const oldEvent=$('events').value;$('records').replaceChildren();for(const record of [...library.records].reverse()){const option=doc.createElement('option');option.value=record.id;option.textContent=(record.supplyMode==='bench'?'BENCH':'FINITE')+' · '+phaseText(record.status)+' · '+fmt(record.durationS)+' s · '+record.id;$('records').append(option);}if(selectedId)$('records').value=selectedId;
-  const r=selected();if(r){const best=bestCityFlight(library.records,r.task,r.conditionsLabel);$('verdict').textContent=reasonText(r.reason)+(best?' · '+L('同条件个人最好 ','Same-conditions personal best ')+fmt(best.durationS)+' s':'');$('metrics').textContent=JSON.stringify({identity:r.identity,taskId:r.taskId,conditionsLabel:r.conditionsLabel,collisionIdentity:r.collisionIdentity,supplyMode:r.supplyMode,status:r.status,reason:r.reason,summary:r.summary,liveExperimentId:r.liveExperimentId,sampling:r.sampling,exitContract:r.exitContract??null},null,2);$('events').replaceChildren();r.events.forEach((event,i)=>{const option=doc.createElement('option');option.value=i;option.textContent=fmt(event.timeS,3)+' s · '+event.type;$('events').append(option);});$('events').value=oldEvent!==''&&Number(oldEvent)<r.events.length?oldEvent:String(r.events.length-1);showEvent(Number($('events').value));}else{$('verdict').textContent=L('尚无结果；失败和取消也保留完整记录。','No results yet. Failed and cancelled attempts also retain complete records.');$('metrics').textContent='';$('events').replaceChildren();$('event').textContent='';}
+  const r=selected();if(r){const best=bestCityFlight(library.records,r.task,r.conditionsLabel);$('verdict').textContent=reasonText(r.reason)+(best?' · '+L('同条件个人最好 ','Same-conditions personal best ')+fmt(best.durationS)+' s':'');$('verdict').textContent+=' · '+summarizeSupply(r);$('metrics').textContent=JSON.stringify({identity:r.identity,taskId:r.taskId,conditionsLabel:r.conditionsLabel,collisionIdentity:r.collisionIdentity,supplyMode:r.supplyMode,status:r.status,reason:r.reason,summary:r.summary,liveExperimentId:r.liveExperimentId,sampling:r.sampling,exitContract:r.exitContract??null},null,2);$('events').replaceChildren();r.events.forEach((event,i)=>{const option=doc.createElement('option');option.value=i;option.textContent=fmt(event.timeS,3)+' s · '+event.type;$('events').append(option);});$('events').value=oldEvent!==''&&Number(oldEvent)<r.events.length?oldEvent:String(r.events.length-1);showEvent(Number($('events').value));}else{$('verdict').textContent=L('尚无结果；失败和取消也保留完整记录。','No results yet. Failed and cancelled attempts also retain complete records.');$('metrics').textContent='';$('events').replaceChildren();$('event').textContent='';}
   renderLearning();paintStatus();
  }
  function paintStatus(){
-  if(disposed)return;prep.hidden=!preparedPractice;prep.querySelector('strong').textContent=L('练习已准备 · 暂停','Practice ready · paused');prep.querySelector('p').textContent=preparedPractice?.record?L('完整初态、风、气量与规则均来自所选记录。独立练习不计正式成绩。','Full initial state, wind, gas and rules come from the selected record. Practice is excluded from formal scores.'):L('现有上城任务 · 恒压外供气 · 不计正式成绩。原现场车辆与资源保持。','Existing Upper City task · external supply · practice only. Original vehicle and resources are preserved.');prep.querySelector('[data-cf-action="start"]').textContent=L('开始这次练习','Start this practice');prep.querySelector('[data-cf-action="return-live"]').textContent=L('返回原现场','Return to live scene');const state=runner?.getState(),active=state?.running,city=getContext()==='city',sim=getSim();const persisted=persistence.snapshot();$('persistence').hidden=!persisted.sessionOnly;$('persistence').textContent=persisted.sessionOnly?L('仅本会话 / 未保存：','Session only / unsaved: ')+persisted.message+L(' 当前完整结果与整库仍可导出；旧档未清空。',' Complete results and library remain exportable; old data was not cleared.'):'';
+  if(disposed)return;paintReady();const state=runner?.getState(),active=state?.running,city=getContext()==='city',sim=getSim();const persisted=persistence.snapshot();$('persistence').hidden=!persisted.sessionOnly;$('persistence').textContent=persisted.sessionOnly?L('仅本会话 / 未保存：','Session only / unsaved: ')+persisted.message+L(' 当前完整结果与整库仍可导出；旧档未清空。',' Complete results and library remain exportable; old data was not cleared.'):'';
   panel.querySelector('[data-cf-action="protected"]').hidden=loaded.protectedRaw===null;$('supply').disabled=!!active;panel.querySelector('[data-cf-action="start"]').disabled=!!active||getSessionMode()!=='live'&&!preparedPractice;panel.querySelector('[data-cf-action="start"]').textContent=preparedPractice?L('开始这次练习','Start this practice'):labels.start[getLanguage()==='en'?1:0];panel.querySelector('[data-cf-action="cancel"]').disabled=!active;
   $('state').textContent=active?phaseText(state.phase)+' · '+fmt(state.timeS,1)+' s · '+(state.supplyMode==='bench'?'BENCH':'FINITE')+' · '+L('控制：驾驶者','Control: pilot'):message||L('导航到起点后停车，预览规则再开始。','Route to the start, stop, review the rules, then start.');
   if(preparedPractice){$('eligibility').textContent=L('独立练习已准备并暂停。原现场未改变；按“开始这次练习”继续。','Independent practice is prepared and paused. The original scene is unchanged; choose Start this practice.');}else if(!active&&city){const check=cityFlightStartCheck(sim,{task:makeCityFlightTask({supplyMode:$('supply').value})}),issues=check.issues.filter(reason=>reason!=='supply_mismatch');$('eligibility').textContent=!issues.length?L('起点条件满足；开始会应用所选供气，体态与当前剩气保持。','Start conditions met; selected supply will be applied without moving or refilling.') : issues.map(reasonText).join(' ');}else $('eligibility').textContent=city?'':reasonText('city_required');
-  markers.update(city&&($('preview').checked||active),state);hud.hidden=!city||(!active&&(!showResult||!runner?.result));
-  hud.querySelector('strong').textContent=active?phaseText(state.phase):reasonText(runner?.result?.reason??'');hud.querySelector('p').textContent=active?fmt(state.timeS,1)+' / 75 s · '+(state.supplyMode==='bench'?L('恒压外供气','External supply'):L('有限余气 ','Finite gas ')+fmt(sim.gasMass,0)+' kg')+'\n'+L('控制：驾驶者 · H/E起飞 · W/S移动 · L落地','Pilot controls · H/E lift · W/S move · L land')+'\n'+L('风 / 故障继承城市并冻结','Wind / faults inherited and frozen')+(state.phase==='landing'?'\n'+L('落稳 ','Stable ')+fmt(state.stableSeconds,2)+' / 0.50 s':''):(persisted.sessionOnly?L('仅本会话 / 未保存；请导出。','Session only / unsaved; export available.'):L('完整记录已保存，可在地图回看和导出。','Complete record saved; review and export in the map.')+(exitContract?.restored===false?L('设置恢复失败，请查看详情。','Settings restoration failed; see details.'):exitContract?L('原设置已恢复，实际末态与剩气保留。','Prior settings restored; actual terminal and gas retained.'):''));hud.querySelector('[data-cf-action="review"]').hidden=!!active||!runner?.result;hud.querySelector('[data-cf-action="review"]').textContent=L('查看这次过程','Review this attempt');hud.querySelector('button').textContent=active?labels.cancel[getLanguage()==='en'?1:0]:labels.hide[getLanguage()==='en'?1:0];
-  if(active&&['gate','landing','takeoff'].includes(state.phase)){const velocityHeading=Math.hypot(sim.body.velocity.x,sim.body.velocity.z)>.05?((Math.atan2(sim.body.velocity.x,sim.body.velocity.z)*180/Math.PI)+360)%360:null,telemetry=sim.telemetry();hud.querySelector('p').textContent+='\n'+L('车头 / 速度方向 ','Nose / velocity heading ')+fmt(telemetry.headingDeg,0)+'° / '+fmt(velocityHeading,0)+'°'+'\n'+L('平台横偏 / 剩余纵距 ','Platform lateral offset / forward distance ')+fmt(telemetry.position.x-400,1)+' / '+fmt(305-telemetry.position.z,1)+' m'+'\n'+L('横漂 / 垂速 ','Lateral / vertical speed ')+fmt(telemetry.velocity.x,2)+' / '+fmt(telemetry.velocity.y,2)+' m/s';}
-  if(!active&&runner?.result){const breach=firstViolationReview(runner.result);if(breach?.first){const violated=breach.measurements.filter(m=>m.violated);hud.querySelector('p').textContent=''+L('首违规 ','First breach ')+fmt(breach.first.timeS,3)+' s\n'+violated.map(m=>(getLanguage()==='en'?m.labelEn:m.label)+' '+fmt(m.actual,2)+' '+m.unit+' · '+m.operator+' '+fmt(m.threshold,2)+' '+m.unit).join('\n')+'\n'+L('前序：','Before: ')+breach.precedingEvents.slice(-3).map(e=>eventName(e.type)+' '+fmt(e.timeS,2)+' s').join(' → ');}if(runner.result.attemptClass==='practice')hud.querySelector('p').textContent+='\n'+L('练习记录 · 不计正式成绩','Practice record · excluded from formal scores');}
+  markers.update(city&&($('preview').checked||active||!deck.hidden),state);
+  hud.hidden=!city||!deck.hidden||!!preparedPractice||(!active&&(!showResult||!runner?.result));
+  if(guide)guide.mesh.visible=!!preparedPractice||!!active;
+  if(!hud.hidden){
+    const result=runner.result;
+    let detail='';
+    if(!active&&result){
+      const breach=firstViolationReview(result);
+      if(breach?.first){
+        const measurements=breach.measurements.filter(m=>m.violated);
+        detail=L('首个违规发生在 ','First breach at ')+fmt(breach.first.timeS,3)+' s';
+        for(const m of measurements.slice(0,2))detail+='\n'+(getLanguage()==='en'?m.labelEn:m.label)+' '+fmt(m.actual,2)+' '+m.unit+' · '+m.operator+' '+fmt(m.threshold,2)+' '+m.unit;
+      }else detail=L('可在城市地图中复盘或导出记录。','Review or export this run from the city map.');
+      if(persisted.sessionOnly)detail+='\n'+L('仅本次会话有效，请导出保存。','Session only. Export to retain this run.');
+      if(exitContract?.restored===false)detail+='\n'+L('原设置未能恢复，请查看详情。','Settings could not be restored. See details.');
+      if(result.attemptClass==='practice')detail+='\n'+L('练习成绩不计入排名。','Practice is excluded from scores.');
+    }
+    const delta=lessonResult(lesson,result);
+    if(delta&&!active)detail=delta+(persisted.sessionOnly?'\n'+L('仅保存在当前会话','Session only'):'');
+    drawHud({state,lesson,practice:getSessionMode()==='practice',fromPlanner,telemetry:active?sim.telemetry():null,headline:reasonText(result?.reason??''),detail,gas:summarizeSupply(result)});
+  }
   panel.dataset.cityFlight=JSON.stringify({running:!!active,phase:state?.phase??'ready',recordCount:library.records.length,selectedId,persistence:persisted,taskId:state?.taskId??null});
  }
  panel.addEventListener('click',event=>{const button=event.target.closest('[data-cf-action]');if(!button)return;event.stopPropagation();try{const action=button.dataset.cfAction;if(['initial-practice','review','practice','return-live','compare','review-prev','review-next','review-before','review-exact'].includes(action)){void learningAction(action);return;}if(action==='navigate'){$('preview').checked=true;onNavigate('city-challenge-start');message=L('已规划到真实车行起点；返回驾驶后沿路线前往。','Route planned to the real start; return to driving and follow it.');}else if(action==='start')start();else if(action==='cancel')cancel('pilot_cancel');else if(action==='export')download({...library,records:library.records.slice(),persistence:persistence.snapshot(),protectedRaw:loaded.protectedRaw},'roadster-city-flight-library.json');else if(action==='one'&&selected())download(selected(),selectedId+'.json');else if(action==='protected'&&loaded.protectedRaw!==null)download(loaded.protectedRaw,'roadster-city-flight-protected-raw.json',true);}catch(error){message=error.message;notify(message,'warning');}paintStatus();});
  panel.addEventListener('change',event=>{try{if(event.target===$('supply')){if(runner&&!runner.finished)throw Error('Attempt running');if(getContext()!=='city')throw Error(reasonText('city_required'));message=L('供气选择仅为本次任务预览；开始时应用，结束后恢复原设置。','Supply is a preview for this attempt; applied at start and prior settings restored on exit.');}else if(event.target===$('records')){selectedId=event.target.value;compareResult=null;render();}else if(event.target===$('events'))showEvent(Number(event.target.value));}catch(error){message=error.message;}paintStatus();});
  $('import').addEventListener('change',async event=>{try{const file=event.target.files?.[0];if(!file)return;if(file.size>12*1024*1024)throw Error('Import exceeds 12 MiB');const incoming=parseCityFlightArchive(await file.text()),merged=new Map(library.records.map(r=>[r.id,r]));for(const record of incoming.records){const old=merged.get(record.id);if(old&&contentLabel(old)!==contentLabel(record))throw Error('Record ID conflict; existing record unchanged');merged.set(record.id,record);}library={...library,records:[...merged.values()]};selectedId=incoming.records.at(-1)?.id??selectedId;save(incoming.records.map(r=>r.id));message=L('归档已合并；保存状态独立显示。','Archive merged; storage state is shown separately.');render();}catch(error){message=error.message;paintStatus();}finally{event.target.value='';}});
  prep.addEventListener('click',event=>{const button=event.target.closest('[data-cf-action]');if(!button)return;event.stopPropagation();if(button.dataset.cfAction==='start'){try{start();}catch(error){message=error.message;notify(message,'warning');paintStatus();}}else void learningAction(button.dataset.cfAction);});
+ hud.querySelector('[data-cf-action="return-live"]').onclick=()=>learningAction('return-live');
+ hud.querySelector('[data-cf-action="retry"]').onclick=()=>learningAction('practice',reference??runner?.result);
+ rates.onchange=()=>{rates.dataset.chosen='1';};
  hud.querySelector('[data-cf-action="review"]').onclick=()=>learningAction('review',runner?.result??selected());deck.addEventListener('click',event=>{const button=event.target.closest('[data-cf-action]');if(button){event.stopPropagation();void learningAction(button.dataset.cfAction,reviewRecord??selected());}});
  const seekFromDeck=(step,index=reviewEventIndex)=>reviewAt(step,reviewRecord,index).catch(error=>{message=error.message;notify(message,'warning');paintStatus();});
+ $r('step').addEventListener('input',stopReview);
  $r('events').addEventListener('change',()=>{const index=Number($r('events').value);void seekFromDeck(reviewRecord.events[index]?.step??0,index);});$r('step').addEventListener('change',()=>{void seekFromDeck(Number($r('step').value));});
  const offLanguage=onLanguageChange(()=>{render();if(reviewRecord)renderReview();});render();
- return{panel,hud,deck,prep,start,cancel,prepareInitialPractice:()=>preparePractice(null),preparePractice,reviewAt,getReview:()=>reviewState,beforeStep(input={}){if(runner&&!runner.finished){if(runner.sim!==getSim()||getContext()!=='city'){cancel('context_change');return input;}return runner.beforeStep(input);}return input;},afterStep(t,input,dt){if(runner&&!runner.finished)runner.afterStep(t,input,dt);if(postWatch){if(postWatch.sim!==getSim()||t.simTime>postWatch.until)postWatch=null;else postWatch.monitor.update(t);}},update:paintStatus,needsFixedStep:()=>!!runner&&!runner.finished||!!postWatch,onContextChange(){if(runner&&!runner.finished)cancel('context_change');paintStatus();},getState:()=>({sessionMode:getSessionMode(),practicePrepared:!!preparedPractice,review:reviewState?{mode:reviewState.mode,step:reviewState.displayedStep,busy:reviewBusy,sourceId:reviewRecord?.id}:null,running:!!runner&&!runner.finished,recordCount:library.records.length,selectedId,persistence:persistence.snapshot(),live:runner?.getState()??null,exitContract:copy(exitContract)}),getRecords:()=>copy(library.records),dispose(){if(disposed)return;cancel('pilot_cancel');disposed=true;offLanguage();review?.cancel();markers.dispose();panel.remove();hud.remove();deck.remove();prep.remove();}};
+ return{panel,hud,deck,prep,start,cancel,prepareInitialPractice:()=>preparePractice(null),preparePractice,reviewAt,reviewPlan,advanceReview,isPlaying:()=>playing,getReview:()=>reviewState,beforeStep(input={}){if(runner&&!runner.finished){if(runner.sim!==getSim()||getContext()!=='city'){cancel('context_change');return input;}return runner.beforeStep(input);}return input;},afterStep(t,input,dt){if(runner&&!runner.finished)runner.afterStep(t,input,dt);if(postWatch){if(postWatch.sim!==getSim()||t.simTime>postWatch.until)postWatch=null;else postWatch.monitor.update(t);}},update:paintStatus,needsFixedStep:()=>!!runner&&!runner.finished||!!postWatch,onContextChange(){if(runner&&!runner.finished)cancel('context_change');paintStatus();},getState:()=>({sessionMode:getSessionMode(),practicePrepared:!!preparedPractice,review:reviewState?{mode:reviewState.mode,step:reviewState.displayedStep,busy:reviewBusy,sourceId:reviewRecord?.id,playing,complete:!!reviewState.complete,reproduction:reviewState.reproduction?.status??null}:null,running:!!runner&&!runner.finished,recordCount:library.records.length,selectedId,persistence:persistence.snapshot(),live:runner?.getState()??null,exitContract:copy(exitContract)}),getRecords:()=>copy(library.records),dispose(){if(disposed)return;cancel('pilot_cancel');disposed=true;offLanguage();review?.cancel();guide?.dispose();markers.dispose();panel.remove();hud.remove();deck.remove();prep.remove();}};
 }

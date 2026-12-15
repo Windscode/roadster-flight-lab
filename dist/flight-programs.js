@@ -1,3 +1,4 @@
+import {gasThroughputKg} from './step-resources.js';
 import {FINITE_PROGRAM_RECOVERY,finiteProgramRecoveryDecision,beginFiniteRecovery,observeFiniteRecovery} from './finite-program-recovery.js';
 import {currentExperimentIdentity,captureExperimentSnapshot,attachRuntimeProvenance,failurePhysicalTelemetry,sampleDescription} from './experiment-records.js';
 import {readProtectedArchive,writeArchiveCandidate} from './research-storage.js';
@@ -258,7 +259,7 @@ export class FlightProgramRunner{
     return pilotInput;
   }
   afterFixedStep(t,dt=1/120){
-    const a=this.active;if(!a||!t||t.simTime<=a.fixedStats.lastTime+1e-10)return;const s=a.fixedStats,elapsed=t.simTime-s.lastTime;if(Math.abs(elapsed-1/120)>1e-7)return;s.lastTime=t.simTime;s.count++;const ep=positionError(t.position,a.target?.position),ea=quaternionErrorDeg(t.quaternion,a.target?.quaternion??(a.stage?.type==='rate'?t.manualQuaternionTarget:null));if(ep!==null){s.positionCount++;s.sumPositionSquared+=ep*ep;s.peakPositionErrorM=Math.max(s.peakPositionErrorM??0,ep);}if(ea!==null)s.peakAttitudeErrorDeg=Math.max(s.peakAttitudeErrorDeg??0,ea);if(finite(t.allocationError)){s.allocationCount++;if(t.holdFeasible===false||t.manualPoseFeasible===false||t.allocationError>.2)s.saturatedCount++;}s.gasThroughputKg+=Number.isFinite(t.integration?.gasThroughputKg)&&Math.abs(t.integration.controlDtS-1/120)<1e-10?t.integration.gasThroughputKg:Math.max(0,t.massFlowKgS||0)/120;
+    const a=this.active;if(!a||!t||t.simTime<=a.fixedStats.lastTime+1e-10)return;const s=a.fixedStats,elapsed=t.simTime-s.lastTime;if(Math.abs(elapsed-1/120)>1e-7)return;s.lastTime=t.simTime;s.count++;const ep=positionError(t.position,a.target?.position),ea=quaternionErrorDeg(t.quaternion,a.target?.quaternion??(a.stage?.type==='rate'?t.manualQuaternionTarget:null));if(ep!==null){s.positionCount++;s.sumPositionSquared+=ep*ep;s.peakPositionErrorM=Math.max(s.peakPositionErrorM??0,ep);}if(ea!==null)s.peakAttitudeErrorDeg=Math.max(s.peakAttitudeErrorDeg??0,ea);if(finite(t.allocationError)){s.allocationCount++;if(t.holdFeasible===false||t.manualPoseFeasible===false||t.allocationError>.2)s.saturatedCount++;}s.gasThroughputKg+=gasThroughputKg(t,1/120);
   }
   _sample(t){
     const a=this.active;if(!a)return;

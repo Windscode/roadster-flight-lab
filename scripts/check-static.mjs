@@ -1,4 +1,4 @@
-import {readPlan,hash,identity} from './recovery-publication.mjs';
+import {readPlan,hash,verifyBuild} from './publication.mjs';
 import {MODEL_BUILD_ID,MODEL_SOURCE_HASHES} from '../dist/model-build.js';
 import {MODEL_VERSION} from '../dist/vehicle-models.js';
 import {readFileSync,existsSync,readdirSync,writeFileSync,mkdirSync} from 'node:fs';
@@ -8,18 +8,18 @@ import {execFileSync} from 'node:child_process';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),dist=resolve(root,'dist');
-const {plan,verification}=readPlan();
-const planBytes=JSON.stringify(plan,null,2)+'\n';
-const publication={verification,planSha256:hash(planBytes)};
-const fileIdentity=p=>identity(relative(root,p).split('\\').join('/'));
-const originalValidation=fileIdentity(resolve(dist,'validation.json'));
+verifyBuild();
 const html=readFileSync(resolve(dist,'index.html'),'utf8');
 const main=['main.js','app-shell.js'].map(name=>readFileSync(resolve(dist,name),'utf8')).join('\n');
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(new Set(ids).size,ids.length,'Duplicate HTML element IDs');
 for(const m of main.matchAll(/(?<!\$)\$\('([^']+)'\)/g))assert.ok(ids.includes(m[1]),'Missing fixed UI element '+m[1]);
-const assets=[...html.matchAll(/(?:src|href)="(\.\/[^"#]+)"/g)].map(m=>m[1]);
-for(const p of assets)assert.ok(existsSync(resolve(dist,p.split('?')[0])),'Missing static asset '+p);
+for(const name of readdirSync(dist).filter(s=>s.endsWith('.html'))){
+  const markup=readFileSync(resolve(dist,name),'utf8');
+  for(const [,path] of markup.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)){
+    assert.ok(existsSync(resolve(dist,path.split(/[?#]/)[0])),'Missing '+name+' asset '+path);
+  }
+}
 const imports=new Set();
 function checkModule(file){
   if(imports.has(file))return;imports.add(file);const source=readFileSync(file,'utf8');
@@ -46,7 +46,6 @@ checkModule(resolve(dist,'research-entry.js'));
 const researchHtml=readFileSync(resolve(dist,'research-panel.html'),'utf8'),researchJS=readFileSync(resolve(dist,'research-lab.js'),'utf8');
 const researchIds=[...researchHtml.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(researchIds).size,researchIds.length,'Duplicate research UI IDs');
 for(const m of researchJS.matchAll(/(?<!\$)\$\('([^']+)'\)/g))assert.ok(researchIds.includes(m[1]),'Missing research UI '+m[1]);
-for(const m of researchHtml.matchAll(/(?:src|href)="(\.\/[^"#]+)"/g))assert.ok(existsSync(resolve(dist,m[1].split('?')[0])),'Missing research asset '+m[1]);
 checkModule(resolve(dist,'vendor/addons/exporters/GLTFExporter.js'));
 const {createRoadster}=await import(pathToFileURL(resolve(dist,'vehicle.js')));
 const {RoadsterSim}=await import(pathToFileURL(resolve(dist,'physics.js')));
@@ -56,9 +55,15 @@ let meshCount=0,vertices=0;car.group.traverse(o=>{if(o.geometry){meshCount++;con
 car.group.traverse(o=>{const n=o.geometry?.attributes.normal;if(n)for(let i=0;i<n.count;i++)assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<.0005,'Non-unit surface normal in '+o.name);});
 car.setCutaway(true);car.setCutaway(false);car.setColor('#e9ece3');car.dispose();
 const result={status:'passed',syntaxParser:typeof vm.SourceTextModule==='function'?'Node/V8 SourceTextModule (parse only)':'node --check',researchPanelIds:researchIds.length,samePageLab:true,fixedUiElements:ids.length,modulesChecked:imports.size,meshCount,vertices,externalRuntimeModules:0,carPhysicsIntegrationFrames:120};
-// Publication checks are new evidence, never an overwrite of the old report.
-assert.deepEqual(fileIdentity(resolve(dist,'validation.json')),originalValidation,'Original validation changed during static checks');
-mkdirSync(resolve(root,'.runtime'),{recursive:true});
-writeFileSync(resolve(root,'.runtime/publication-plan.json'),planBytes);
-writeFileSync(resolve(root,'.runtime/publication-check.json'),JSON.stringify({schema:'roadster.publication-static-check',version:1,createdAt:new Date().toISOString(),modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,scope:plan.schema==='roadster.development-publication'?'development-runtime-static-check':'recovered-runtime-static-check',originalValidation,integration:result,publication},null,2)+'\n');
-console.log(JSON.stringify(result));
+// A static-only check remains useful before browser evidence is finalized.
+const forPages=process.argv.includes('--pages');
+if(forPages){
+  const {plan,verification}=readPlan();
+  const publication={verification,planSha256:hash(JSON.stringify(plan,null,2)+'\n')};
+  mkdirSync(resolve(root,'.runtime'),{recursive:true});
+  writeFileSync(resolve(root,'.runtime/publication-check.json'),JSON.stringify({
+    schema:'roadster.publication-static-check',version:2,createdAt:new Date().toISOString(),
+    modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,integration:result,publication
+  },null,2)+'\n');
+}
+console.log(JSON.stringify({...result,forPages}));

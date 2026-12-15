@@ -1,3 +1,4 @@
+import {REPORT_VERSION} from '../scripts/qa-report-version.mjs';
 import assert from 'node:assert/strict';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -37,9 +38,9 @@ function cameraHarness(mode,feedback,sample,{session='live',paused=false,matrixB
   const factory=new Function('THREE','headFeedback','initialMode','sample','options','advanceChasePosition','resolveCameraObstruction','VEHICLE_DRIVER_VIEW',`
     const vec=v=>new THREE.Vector3(v.x,v.y,v.z),camera=new THREE.PerspectiveCamera(48,16/9,.08,2000);camera.position.set(-205,4,-310);camera.lookAt(vec(sample.position));
     const orbitCamera=camera.clone(),car={group:{visible:true},setInteriorView(){}},controls={target:vec(sample.position),update(){}};
-    const shell={studyOpen:false},researchConsole={getState:()=>({open:false})},sim={getWorldGeometry:()=>[]};
+    const shell={studyOpen:false},researchConsole={getState:()=>({open:false})},sim={getWorldGeometry:()=>[],cameraGeometryNear:()=>[]};
     const CITY_CAPTURE_CAMERAS=[{id:'fixture-fixed',position:[-220,12,-290],target:[-200,.7,-300]}];
-    const innerWidth=1280,innerHeight=720,menuOpen=false;
+    const innerWidth=1280,innerHeight=720,menuOpen=false,document={body:{dataset:{}}};
     let cameraMode=initialMode,cameraSolveMode=initialMode,wantedCamera=camera.position.clone(),cameraObstruction=null,lastPosition=vec(sample.position),fixedCameraId='fixture-fixed';
     let programMatrixBusy=options.matrixBusy,paused=options.paused,learningSessionMode=options.session;
     ${cameraSource}
@@ -104,4 +105,4 @@ check('The production main camera updater leaves fixed/orbit/chase/top and revie
 
 const sourceHashes=Object.fromEntries(['dist/driver-feedback.js','dist/audio.js','dist/physics.js','dist/main.js','dist/route-experience.js'].map(path=>[path,createHash('sha256').update(path==='dist/main.js'?source:readFileSync(new URL('../'+path,import.meta.url))).digest('hex')]));
 const report={schema:'roadster-driver-feedback-acceptance',version:1,modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,createdAt:new Date().toISOString(),scope:'Real RoadsterSim numerical integration, production read-only filters, and the actual main camera updater executed against real Three camera math with inert DOM/menu fixtures. Not browser/native-keyboard, GPU or human comfort acceptance.',checks,evidence,sourceHashes};
-mkdirSync(new URL('../qa/',import.meta.url),{recursive:true});writeFileSync(new URL('../qa/driver-feedback-3.19.json',import.meta.url),JSON.stringify(report,null,2)+'\n');
+mkdirSync(new URL('../qa/',import.meta.url),{recursive:true});writeFileSync(new URL('../qa/driver-feedback-'+REPORT_VERSION+'.json',import.meta.url),JSON.stringify(report,null,2)+'\n');

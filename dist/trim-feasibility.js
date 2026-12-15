@@ -1,6 +1,6 @@
 /** Static wrench certificate for the actual symmetric ten-nozzle layout.
  *
- * Four vertical jets have one free diagonal load split after Fy / Tx / Tz
+ * Four mirror-mounted jets have one free diagonal load split after Fy / Tx / Tz
  * have been imposed. Testing the whole feasible interval, rather than its
  * equal-front/rear candidate, retains that freedom when one jet is derated.
  * Side and axial opposing pairs cannot enlarge their signed force bounds.
@@ -9,23 +9,37 @@
  */
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const EPS=1e-7;
-const geometryCache=new WeakMap();
 export const TRIM_TOLERANCES=Object.freeze({forceN:.05,torqueNm:.05,boundN:EPS});
 
 function geometry(nozzles){
-  if(geometryCache.has(nozzles))return geometryCache.get(nozzles);
   if(nozzles.length!==10)return null;
-  const a=Math.abs(nozzles[0].position.x),z=Math.abs(nozzles[0].position.z),h=-nozzles[4].position.y;
+  // The adjustable front/rear lift arms and the fixed yaw arms need not
+  // coincide. Use the installed positions, also after a workshop refit.
+  const a=Math.abs(nozzles[0].position.x),z=Math.abs(nozzles[0].position.z);
+  const sideZ=Math.abs(nozzles[4].position.z),h=-nozzles[4].position.y;
+  const {direction:n0,position:p0}=nozzles[0];
+  const u=-n0.x,c=n0.y,v=n0.z,d=-p0.y;
   const signs=[[-1,1],[1,1],[-1,-1],[1,-1]];
-  if(!(a>0&&z>0&&h>=0))return null;
+  if(!(a>0&&z>0&&sideZ>0&&h>=0))return null;
   const close=(x,y)=>Math.abs(x-y)<1e-9;
+  if(!close(Math.hypot(u,c,v),1)||!(c>0&&z*c+d*v>0&&a*c+(d-h)*u>0))return null;
   for(let i=0;i<4;i++){
     const n=nozzles[i],s=nozzles[i+4],[sx,sz]=signs[i];
-    if(!close(n.position.x,sx*a)||!close(n.position.z,sz*z)||!close(n.direction.x,0)||!close(n.direction.y,1)||!close(n.direction.z,0)||
-      !close(s.position.z,sz*z)||!close(s.position.y,-h)||!close(s.direction.x,-sx)||!close(s.direction.y,0)||!close(s.direction.z,0))return null;
+    if(!close(n.position.x,sx*a)||!close(n.position.z,sz*z)||!close(n.position.y,-d)||
+      !close(n.direction.x,sx*u)||!close(n.direction.y,c)||!close(n.direction.z,sz*v)||
+      !close(s.position.z,sz*sideZ)||!close(s.position.y,-h)||!close(s.direction.x,-sx)||!close(s.direction.y,0)||!close(s.direction.z,0))return null;
   }
   for(let i=8;i<10;i++)if(!close(nozzles[i].position.x,0)||!close(nozzles[i].position.y,0)||!close(nozzles[i].direction.x,0)||!close(nozzles[i].direction.y,0)||!close(nozzles[i].direction.z,i===8?1:-1))return null;
-  const result={a,z,h};geometryCache.set(nozzles,result);return result;
+  return {a,z,sideZ,h,d,u,c,v,k:z*u-a*v,canted:u!==0||v!==0};
+}
+
+// The live allocator may use a feasible combination directly. It still has
+// to pass through the dynamic valves, finite propellant and power limits.
+export function exactWrenchForces(nozzles,maxes,desiredWrench){
+  const g=geometry(nozzles);
+  if(!g)return null;
+  const solution=intervalSolution(g,maxes,desiredWrench);
+  return solution.feasible?solution.forces:null;
 }
 
 export function staticWrenchFeasible(nozzles,maxes,desiredWrench){
@@ -33,9 +47,57 @@ export function staticWrenchFeasible(nozzles,maxes,desiredWrench){
   return intervalSolution(g,maxes,desiredWrench).feasible;
 }
 
-function intervalSolution(g,maxes,w){
+// Use the signed diagonal thrust q = -FR+FL+RR-RL and a nonnegative
+// wrench multiplier lambda. Every capacity is linear in (lambda,q).
+// Intersect the lower/upper lines at lambda=1 for a command and pair
+// them to find the last feasible lambda for the same wrench direction.
+function cantedInterval(g,m,w,findScale=false){
+  const {a,z,sideZ:s,h,d,u,c,v,k}=g;
   const [fx,fy,fz,tx,ty,tz]=w;
-  const frontSide=(fx+ty/g.z)/2,rearSide=(fx-ty/g.z)/2;
+  const lift=fy/c, x=(tz-h*fx)/(a*c+(d-h)*u), front=-tx/(z*c+d*v);
+  const side=fx-u*x, axial=fz-v*front;
+  let lower=-Infinity,upper=Infinity,limit=Infinity,possible=true;
+  const lows=[],highs=[];
+  function bound(alpha,beta,lo,hi){
+    if(Math.abs(beta)<1e-13){
+      possible&&=alpha>=lo-EPS&&alpha<=hi+EPS;
+      if(alpha!==0)limit=Math.min(limit,(alpha>0?hi:lo)/alpha);
+      return;
+    }
+    const l=beta>0?lo:-hi,r=beta>0?hi:-lo;
+    const b=Math.abs(beta),slope=beta>0?-alpha:alpha;
+    lower=Math.max(lower,(l+slope)/b);
+    upper=Math.min(upper,(r+slope)/b);
+    if(findScale){lows.push([l,slope,b]);highs.push([r,slope,b]);}
+  }
+  const base=[lift-x+front,lift+x+front,lift-x-front,lift+x-front].map(f=>f/4);
+  const sign=[-1,1,1,-1];
+  for(let i=0;i<4;i++)bound(base[i],sign[i]/4,0,m[i]);
+  const sf=(side+ty/s)/2,sr=(side-ty/s)/2,j=k/(2*s);
+  bound(sf,-j,-m[5],m[4]);bound(sr,j,-m[7],m[6]);bound(axial,0,-m[9],m[8]);
+  if(findScale){
+    for(const [l,ls,lb] of lows)for(const [r,rs,rb] of highs){
+      const slope=ls*rb-rs*lb;
+      if(slope>Number.EPSILON*8*(Math.abs(ls*rb)+Math.abs(rs*lb)))
+        limit=Math.min(limit,(r*lb-l*rb)/slope);
+    }
+    return Number.isFinite(limit)?Math.max(0,limit):null;
+  }
+  // Total side thrust = max(|side|, |ty - k q| / s). Among minimum
+  // flow allocations, prefer the one nearest equal diagonal loading.
+  const preferred=Math.abs(j)<1e-13?0:Math.sign(ty)*Math.max(0,Math.abs(ty)-Math.abs(side)*s)/k;
+  const q=lower<=upper?clamp(preferred,lower,upper):(lower+upper)/2;
+  const f=sf-j*q,r=sr+j*q;
+  const raw=[...base.map((v,i)=>v+sign[i]*q/4),f,-f,r,-r,axial,-axial];
+  return {feasible:possible&&lower<=upper+EPS,
+    forces:raw.map((v,i)=>clamp(v,0,m[i])),
+    diagonalIntervalN:{minimum:base[1]+lower/4,maximum:base[1]+upper/4}};
+}
+
+function intervalSolution(g,maxes,w){
+  if(g.canted)return cantedInterval(g,maxes,w);
+  const [fx,fy,fz,tx,ty,tz]=w;
+  const frontSide=(fx+ty/g.sideZ)/2,rearSide=(fx-ty/g.sideZ)/2;
   const frontLift=(fy-tx/g.z)/2,rearLift=(fy+tx/g.z)/2;
   const positiveXLift=(fy+(tz-g.h*fx)/g.a)/2;
   // t is front-left (+X) thrust. The other three follow from the wrench.
@@ -47,6 +109,26 @@ function intervalSolution(g,maxes,w){
   const forces=[frontLift-t,t,rearLift-positiveXLift+t,positiveXLift-t,
     Math.max(0,frontSide),Math.max(0,-frontSide),Math.max(0,rearSide),Math.max(0,-rearSide),Math.max(0,fz),Math.max(0,-fz)].map((v,i)=>clamp(v,0,maxes[i]));
   return{feasible,forces,diagonalIntervalN:{minimum:lower,maximum:upper},signedPairs};
+}
+
+// Largest non-negative scale of the entire requested wrench. Every lower
+// bound for t must be <= every upper bound. Pairing the four lower and four
+// upper bounds above gives four non-negativity conditions on group totals
+// plus eight finite limits on scale. The other four pairs are identities.
+// This avoids treating a raw sum of forces as support at zero torque.
+function maximumScale(g,m,w){
+  if(g.canted)return cantedInterval(g,m,w,true);
+  const [fx,fy,fz,tx,ty,tz]=w;
+  const f=(fy-tx/g.z)/2,r=(fy+tx/g.z)/2,p=(fy+(tz-g.h*fx)/g.a)/2,n=fy-p;
+  const sf=(fx+ty/g.sideZ)/2,sr=(fx-ty/g.sideZ)/2;
+  if(Math.min(f,r,p,n)<-1e-10)return 0;
+  const limit=(v,cap)=>v>1e-10?cap/v:Infinity;
+  const scale=Math.min(
+    limit(f,m[0]+m[1]),limit(r,m[2]+m[3]),limit(n,m[0]+m[2]),limit(p,m[1]+m[3]),
+    limit(f-p,m[0]),limit(p-r,m[1]),limit(r-p,m[2]),limit(p-f,m[3]),
+    limit(Math.abs(sf),sf>0?m[4]:m[5]),limit(Math.abs(sr),sr>0?m[6]:m[7]),
+    limit(Math.abs(fz),fz>0?m[8]:m[9]));
+  return Number.isFinite(scale)?scale:null; // Zero wrench has no finite limit.
 }
 
 function wrenchFromColumns(nozzles,forces){
@@ -75,11 +157,14 @@ export function solveStaticWrench(nozzles,maxes,desiredWrench,{includeReserve=fa
   const solution=intervalSolution(g,maxes,desiredWrench),forces=solution.feasible?solution.forces:boundedResidualCandidate(nozzles,maxes,desiredWrench,solution.forces);
   const achieved=wrenchFromColumns(nozzles,forces),residual=desiredWrench.map((v,k)=>v-achieved[k]);
   const staticFeasible=solution.feasible&&residual.slice(0,3).every(v=>Math.abs(v)<=TRIM_TOLERANCES.forceN)&&residual.slice(3).every(v=>Math.abs(v)<=TRIM_TOLERANCES.torqueNm);
-  const result={staticFeasible,method:'bounded-symmetric-wrench-interval-v1',requestedWrench:[...desiredWrench],achievedWrench:achieved,residualWrench:residual,
+  const result={staticFeasible,method:g.canted?'bounded-mirrored-cant-interval-v2':'bounded-symmetric-wrench-interval-v1',requestedWrench:[...desiredWrench],achievedWrench:achieved,residualWrench:residual,
     forceResidualN:Math.hypot(...residual.slice(0,3)),torqueResidualNm:Math.hypot(...residual.slice(3)),tolerances:{...TRIM_TOLERANCES},
     diagonalIntervalN:solution.diagonalIntervalN,nozzles:nozzles.map((n,i)=>({id:n.id,forceN:forces[i],maximumN:maxes[i],remainingIncreaseN:maxes[i]-forces[i],remainingDecreaseN:forces[i],disabled:maxes[i]<=EPS,saturated:maxes[i]>EPS&&forces[i]>=maxes[i]-Math.max(.05,maxes[i]*.001)})),
     saturatedNozzles:nozzles.filter((n,i)=>maxes[i]>EPS&&forces[i]>=maxes[i]-Math.max(.05,maxes[i]*.001)).map(n=>n.id),
     dynamicRecovery:'not-evaluated',reserve:null,scope:'zero velocity, zero angular velocity, gravity wrench only; no aerodynamic, valve-lag or transient recovery certificate'};
+  const scale=maximumScale(g,maxes,desiredWrench);
+  result.maximumScale=scale;
+  result.maximumForcesN=scale>0?intervalSolution(g,maxes,desiredWrench.map(v=>v*scale)).forces:null;
   if(includeReserve&&staticFeasible){
     const axes=['forceX','forceY','forceZ','torqueX','torqueY','torqueZ'];result.reserve={method:'one-axis perturbation, other five wrench components held fixed',units:['N','N','N','N m','N m','N m'],axes:{},simultaneouslyAchievable:false,includesValveLag:false};
     for(let k=0;k<6;k++){

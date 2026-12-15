@@ -1,3 +1,6 @@
+import {usesIsolation} from './tank-state.js';
+import {plotResponse,plotSummary} from './study-plots.js';
+import {createStudyCursor} from './study-trace.js';
 import {exportJson,exportFile} from './export-download.js';
 import {getRuntimeIdentity} from './runtime-identity.js';
 import './research-i18n-3.14.js';
@@ -9,7 +12,7 @@ import {EXPERIMENTS,PROTOCOL_VERSION,RESEARCH_PARAMETERS,normalizeResearchReques
 import {PAIR_KEYS,PAIRS,SWEEP_KEYS,buildStudyRequests,studyArchive,importStudy,researchConditionLabel,largeStudyRequestsSupported} from './research-study.js';
 import {summarizeRobustness,robustnessCaseLabel,normalizeRobustnessCase} from './research-robustness.js';
 import {RECOVERY_GRID_PROTOCOL,RECOVERY_GRID_ROLLS,RECOVERY_GRID_HEIGHTS,buildRecoveryGridJobs,recoveryGridCaseLabel,normalizeRecoveryGridCase,summarizeRecoveryGrid} from './research-recovery-grid.js';
-import {t as translate,onLanguageChange,localizeTree} from './i18n.js';
+import {t as translate,onLanguageChange,localizeTree,getLanguage} from './i18n.js';
 
 let panelSerial=0;
 
@@ -41,9 +44,9 @@ export async function createResearchStudyPanel({mount,getSim=()=>null,onEvent=()
   for(const attribute of ['aria-labelledby','aria-describedby'])for(const element of root.querySelectorAll('['+attribute+']'))element.setAttribute(attribute,element.getAttribute(attribute).split(/\s+/).map(id=>prefix+id).join(' '));
   mount.append(root);let disposed=false;
 
-  const $=id=>root.querySelector(`[data-study-id="${id}"]`),colors=['#c4dfb4','#e9b781','#8bc3d3','#ce9bc2','#a9afe1','#d2ce8c','#80ba9f'];
+  const $=id=>root.querySelector(`[data-study-id="${id}"]`),colors=['#74e1da','#ff9159','#8aaafa','#ce9bc2','#a9afe1','#d2ce8c','#80ba9f'];
   const labels={contact:'触地或刚体接触',completed:'计算完成',stable_stop:'持续停止已确认',stable_landing:'稳定着陆已确认',recovered:'持续回稳已确认',not_recovered_in_window:'窗口内未恢复',held_in_window:'窗口内悬停保持',hover_not_held:'悬停未保持',height_hold_lost:'高度未保持',rejected:'预检拒绝',window_ended_without_stable_landing:'窗口内未稳定着陆',window_ended_without_stop:'窗口内未停止'};
-  const channels={coastDistanceM:['滑行距离 / m','m'],recoveredWh:['累计回充 / Wh','Wh'],frictionHeatWh:['累计摩擦热 / Wh','Wh'],tiltErrorDeg:['车身倾角 / °','°'],angularRateRadS:['角速率模 / rad/s','rad/s'],frontRightLiftForceN:['右前主喷口实际推力 / N','N'],frontRightLiftAvailableN:['右前主喷口可用推力 / N','N'],pitch:['俯仰角 / °','°'],slipFL:['左前滑移率',''],slipFR:['右前滑移率',''],slipRL:['左后滑移率',''],slipRR:['右后滑移率',''],wheelFL:['左前角速度 / rad/s','rad/s'],wheelFR:['右前角速度 / rad/s','rad/s'],wheelRL:['左后角速度 / rad/s','rad/s'],wheelRR:['右后角速度 / rad/s','rad/s'],abs:['最小 ABS 制动比例',''],tcs:['最小 TCS 驱动比例',''],wing:['尾翼展开量',''],wingDrag:['尾翼阻力 / N','N'],wingDownforce:['尾翼下压力 / N','N'],beta:['有效道路侧偏 / °','°'],yaw:['偏航速率 / °/s','°/s'],steer:['实际路轮角 / °','°'],speed:['实际前进速度 / km/h','km/h'],height:['重心高度 / m','m'],targetHeight:['高度参考 / m','m'],heightError:['高度误差 / m','m'],vertical:['垂直速度 / m/s','m/s'],roll:['滚转角 / °','°'],rollTravel:['累计解缠滚转 / °','°'],positionError:['水平位置偏移 / m','m'],grip:['最大轮胎附着利用率',''],gas:['剩余气量 / kg','kg'],flow:['实际质量流率 / kg/s','kg/s'],pressure:['罐压 / bar','bar'],temperature:['罐温 / K','K'],thrustMargin:['额定主推力 / 车重',''],allocationError:['分配残差 / 归一化','']};
+  const channels={coastDistanceM:['滑行距离 / m','m'],recoveredWh:['累计回充 / Wh','Wh'],frictionHeatWh:['累计摩擦热 / Wh','Wh'],tiltErrorDeg:['车身倾角 / °','°'],angularRateRadS:['角速率模 / rad/s','rad/s'],frontRightLiftForceN:['右前主喷口实际推力 / N','N'],frontRightLiftAvailableN:['右前主喷口可用推力 / N','N'],pitch:['俯仰角 / °','°'],slipFL:['左前滑移率',''],slipFR:['右前滑移率',''],slipRL:['左后滑移率',''],slipRR:['右后滑移率',''],wheelFL:['左前角速度 / rad/s','rad/s'],wheelFR:['右前角速度 / rad/s','rad/s'],wheelRL:['左后角速度 / rad/s','rad/s'],wheelRR:['右后角速度 / rad/s','rad/s'],abs:['最小 ABS 制动比例',''],tcs:['最小 TCS 驱动比例',''],wing:['尾翼展开量',''],wingDrag:['尾翼阻力 / N','N'],wingDownforce:['尾翼下压力 / N','N'],beta:['有效道路侧偏 / °','°'],yaw:['偏航速率 / °/s','°/s'],steer:['实际路轮角 / °','°'],speed:['实际前进速度 / km/h','km/h'],height:['重心高度 / m','m'],targetHeight:['高度参考 / m','m'],heightError:['高度误差 / m','m'],vertical:['垂直速度 / m/s','m/s'],roll:['滚转角 / °','°'],rollTravel:['累计解缠滚转 / °','°'],positionError:['水平位置偏移 / m','m'],grip:['最大轮胎附着利用率',''],gas:['罐内总气量 / kg','kg'],gasAboveIsolationKg:['隔离压力以上气量 / kg','kg'],flow:['实际质量流率 / kg/s','kg/s'],pressure:['罐压 / bar','bar'],temperature:['罐温 / K','K'],thrustMargin:['额定主推力 / 车重',''],allocationError:['分配残差 / 归一化','']};
   const channelSets={coast:['speed','coastDistanceM','recoveredWh','frictionHeatWh','wing'],steer:['beta','yaw','steer','speed','grip'],brake:['speed','slipFL','slipFR','slipRL','slipRR','wheelFL','wheelFR','wheelRL','wheelRR','abs','yaw','grip','wing','wingDrag','wingDownforce'],launch:['speed','slipFL','slipFR','slipRL','slipRR','wheelFL','wheelFR','wheelRL','wheelRR','tcs','yaw','grip','wing','wingDrag','wingDownforce'],attitude:['roll','heightError','height','vertical','positionError'],rise:['height','targetHeight','vertical','heightError'],hover:['heightError','height','positionError','vertical'],roll:['height','rollTravel','roll','vertical']};
   let statusIsReady=true;
   let params={...DEFAULT_PARAMS},entries=[],selected=new Set(),activeId=null,worker=null,pendingReject=null,generation=0,imported=[],chartSeries=[],chartRange=null;
@@ -164,27 +167,21 @@ export async function createResearchStudyPanel({mount,getSim=()=>null,onEvent=()
    }
   }
   function summaryValue(r){const m=r.metrics;switch(r.kind){case'coast':return['滑行距离',m.coast?.distanceM,'m'];case'steer':return['最大有效侧偏',m.maxBetaDeg,'°'];case'brake':return['制动距离',m.stop?.distanceM,'m'];case'launch':return['起步行驶距离',m.launchDistanceM,'m'];case'attitude':return['持续回稳时刻',m.recoveredAtSeconds,'s'];case'hover':return['持续高度超限时刻',m.heightHoldLostSeconds,'s'];case'rise':return['最大上升速率',m.maxVerticalMps,'m/s'];case'roll':return['稳定着陆确认',m.stableLanding?.time,'s'];}}
-  function drawTime(canvas,series,key){
-   const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,L=65,R=w-25,T=24,B=h-34;
-   g.clearRect(0,0,w,h);g.font='14px Consolas';const values=series.flatMap(e=>e.report.rows.map(r=>r[key])).filter(v=>typeof v==='number'&&Number.isFinite(v));
-   let lo=values.length?Math.min(0,...values):0,hi=values.length?Math.max(...values):1;if(hi-lo<.01){hi+=.5;lo-=.5;}const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
-   const maxT=Math.max(1,...series.map(e=>e.report.input.duration));
-   for(let i=0;i<5;i++){const y=T+(B-T)*i/4;g.strokeStyle='#304448';g.lineWidth=1;g.beginPath();g.moveTo(L,y);g.lineTo(R,y);g.stroke();g.fillStyle='#96aaa7';g.fillText((hi-(hi-lo)*i/4).toFixed(Math.abs(hi-lo)<5?2:0),4,y+4);}
-   for(let i=0;i<=4;i++){g.fillStyle='#91aaa4';g.fillText((maxT*i/4).toFixed(1)+'s',L+(R-L)*i/4-8,h-8);}
-   if(!values.length){g.fillStyle='#b6c1b4';g.fillText(translate('无有效样本 / 该量在此工况不适用'),L+30,(T+B)/2);}
-   series.forEach((e,j)=>{g.strokeStyle=colors[j%colors.length];g.lineWidth=2.3;g.beginPath();let connected=false;for(const row of e.report.rows){const v=row[key];if(typeof v!=='number'||!Number.isFinite(v)){connected=false;continue;}const x=L+(R-L)*row.time/maxT,y=B-(v-lo)/(hi-lo)*(B-T);if(connected)g.lineTo(x,y);else g.moveTo(x,y);connected=true;}g.stroke();});
-   return{L,R,T,B,maxT,lo,hi};
+  function drawPlots(){
+    if(!chartSeries.length)return;
+    const empty=translate('无有效样本 / 该量在此工况不适用');
+    const name=summaryValue(active().report);
+    $('summary-chart-title').textContent=name[0];
+    $('summary-unit').textContent=name[2];
+    chartRange=plotResponse($('response-chart'),chartSeries,$('chart-channel').value,colors,empty);
+    plotResponse($('budget-chart'),chartSeries,$('budget-channel').value,colors,empty);
+    plotSummary($('summary-chart'),chartSeries.map(e=>summaryValue(e.report)[1]),colors,translate('未发生'));
+    const {L,R,width}=chartRange,bar=$('study-scrub');
+    bar.style.marginLeft=L/width*100+'%';bar.style.width=(R-L)/width*100+'%';
   }
-  function drawSummary(series){
-   const c=$('summary-chart'),g=c.getContext('2d'),w=c.width,h=c.height,L=56,R=w-18,T=24,B=h-45;g.clearRect(0,0,w,h);g.font='13px Consolas';
-   const summary=summaryValue(active().report);$('summary-chart-title').textContent=summary[0];$('summary-unit').textContent=summary[2];
-   const vals=series.map(e=>summaryValue(e.report)[1]),hi=Math.max(1,...vals.filter(v=>typeof v==='number'))*1.15,span=(R-L)/Math.max(1,series.length);
-   for(let i=0;i<4;i++){const y=B-(B-T)*i/3;g.strokeStyle='#304448';g.beginPath();g.moveTo(L,y);g.lineTo(R,y);g.stroke();g.fillStyle='#8ca49e';g.fillText((hi*i/3).toFixed(1),5,y+4);}
-   series.forEach((e,i)=>{const value=vals[i],x=L+i*span+span*.23;g.fillStyle=colors[i%colors.length];if(typeof value==='number'){const bh=value/hi*(B-T);g.fillRect(x,B-bh,span*.54,Math.max(1,bh));g.fillText(fmt(value),x,Math.max(T,B-bh-8));}else{g.fillText(translate('未发生'),x,B-15);}g.fillStyle='#a7bbb5';g.fillText(String(i+1),x+span*.15,h-18);});
-  }
-  function resetChartReadout(){const key=$('chart-channel').value;$('chart-readout').textContent=chartSeries.length?`${channels[key]?.[0]||'时间响应'} · ${chartSeries.length} 条当前系列；移动指针读取最近样本。`:'没有当前曲线。';}
+  function resetChartReadout(){cursor.reset();const key=$('chart-channel').value;$('chart-readout').textContent=chartSeries.length?`${channels[key]?.[0]||'时间响应'} · ${chartSeries.length} 条当前系列；移动指针读取最近样本。`:'没有当前曲线。';}
   function clearCharts(){chartSeries=[];chartRange=null;for(const id of ['response-chart','budget-chart','summary-chart']){const c=$(id);c.getContext('2d')?.clearRect(0,0,c.width,c.height);}$('response-legend').replaceChildren();$('summary-unit').textContent='';$('summary-chart-title').textContent='参数响应';$('metric-cards').replaceChildren();$('report-details').replaceChildren();$('analysis-content').dataset.result='';resetChartReadout();}
-  function renderCharts(){const a=active();if(!a){clearCharts();return;}chartSeries=compatible();if(!chartSeries.length)chartSeries=[a];chartRange=drawTime($('response-chart'),chartSeries,$('chart-channel').value);drawTime($('budget-chart'),chartSeries,$('budget-channel').value);drawSummary(chartSeries);$('response-legend').replaceChildren(...chartSeries.map((e,i)=>{const span=document.createElement('span'),mark=document.createElement('i');mark.style.background=colors[i%colors.length];span.append(mark,document.createTextNode(`${i+1}. ${e.label}`));return span;}));resetChartReadout();}
+  function renderCharts(){const a=active();if(!a){clearCharts();return;}chartSeries=compatible();if(!chartSeries.length)chartSeries=[a];drawPlots();$('response-legend').replaceChildren(...chartSeries.map((e,i)=>{const span=document.createElement('span'),mark=document.createElement('i');mark.style.background=colors[i%colors.length];span.append(mark,document.createTextNode(`${i+1}. ${e.label}`));return span;}));resetChartReadout();}
   function renderDetails(r){const node=$('report-details');node.replaceChildren();for(const [title,value]of [['实验判据',r.definitions],['事件时序',r.events],['强制协议覆盖',r.overrides],['模型假设',r.assumptions],['参数快照',r.appliedParams],['初态与终态',{initial:r.initialState,final:r.finalState}],...(r.recoveryGridDefinition?[['G恢复网格判据',r.recoveryGridDefinition]]:[])]){const h=document.createElement('h4');h.textContent=title;const pre=document.createElement('pre');pre.dataset.noI18n='';pre.textContent=JSON.stringify(value,null,2);node.append(h,pre);}}
   function robustnessBatch(){const a=active();return a?.report.request.robustness?entries.filter(e=>e.batchId===a.batchId&&e.report.request.robustness&&matchingModel(e,a)):[];}
   function robustSummary(){const batch=robustnessBatch(),attempt=attempts.find(a=>a.id===active()?.batchId);return summarizeRobustness(batch,{expectedCases:attempt?.jobs?.length??batch.length,executionStatus:attempt?.status??'unknown'});}
@@ -251,10 +248,16 @@ export async function createResearchStudyPanel({mount,getSim=()=>null,onEvent=()
    renderCharts();renderRobustness();renderRecoveryGrid();
   }
   function render(){
-   const a=active();$('lab-empty').hidden=!!a;$('analysis-content').hidden=!a;for(const id of ['export-study','export-rows'])$(id).disabled=!entries.length;$('export-library').disabled=!entries.length&&!attempts.length;$('record-count').textContent=entries.length+' 项';paintPersistence();
+   const a=active();
+   const english=getLanguage()==='en';
+   const count=compatible().length||(a?1:0);
+   for(const id of ['export-study','export-rows'])$(id).dataset.noI18n='';
+   $('export-study').textContent=(english?'Selected JSON':'对照组 JSON')+(count?' · '+count:'');
+   $('export-rows').textContent=(english?'Current run CSV':'当前记录 CSV')+(a?' · '+a.report.rows.length:'');
+   $('lab-empty').hidden=!!a;$('analysis-content').hidden=!a;for(const id of ['export-study','export-rows'])$(id).disabled=!entries.length;$('export-library').disabled=!entries.length&&!attempts.length;$('record-count').textContent=entries.length+' 项';paintPersistence();
    $('record-table').replaceChildren(...[...entries].reverse().map(e=>{const tr=document.createElement('tr');tr.classList.toggle('active',a?.id===e.id);tr.classList.toggle('historical',!currentRecord(e));const td=document.createElement('td'),check=document.createElement('input');check.type='checkbox';check.checked=selected.has(e.id)&&(!a||matchingModel(e,a));check.disabled=!!a&&!matchingModel(e,a);check.setAttribute('aria-label','叠加 '+e.label);check.title=check.disabled?'只叠加同模型、同构建与同协议的同类试验':'';check.onchange=()=>{if(check.checked)selected.add(e.id);else selected.delete(e.id);saveView();renderComparison();};td.append(check);tr.append(td);const name=document.createElement('td'),button=document.createElement('button'),small=document.createElement('small');button.textContent=translate(EXPERIMENTS[e.report.kind].title)+' · '+translate(e.label)+(researchConditionLabel(e.report.request)&&!e.label.includes(researchConditionLabel(e.report.request))?' · '+translate(researchConditionLabel(e.report.request)):'');small.textContent=(currentRecord(e)?'当前':'历史')+'模型 '+e.report.modelVersion+' · '+e.report.modelBuildId.slice(0,10)+' · '+e.report.runId+' / '+e.report.appliedParams.supplyMode;button.onclick=()=>{activeId=e.id;selected=new Set(entries.filter(other=>selected.has(other.id)&&matchingModel(other,e)).map(other=>other.id));selected.add(e.id);saveView();render();};name.append(button,small);tr.append(name);for(const value of [labels[e.report.outcome]||e.report.outcome,fmt(summaryValue(e.report)[1])+' '+summaryValue(e.report)[2],fmt(e.report.metrics.gasUsedKg)]){const cell=document.createElement('td');cell.textContent=value;tr.append(cell);}return tr;}));
    if(!a){clearCharts();renderRobustness();renderRecoveryGrid();localizeTree(root);return;}const r=a.report;$('selected-result-context').textContent=translate((persistenceWarning?'当前查看的结果（请导出备份）：':'当前查看的是已保存结果：')+EXPERIMENTS[r.kind].title+' · '+researchConditionLabel(r.request)+'。左侧配置用于下一次运行；查看或切换结果不会替换它。');$('active-protocol').textContent=(currentRecord(a)?'当前模型结果':'历史结果')+' · '+r.runId+' · '+r.protocolVersion+' · 模型 '+r.modelVersion+' · '+r.modelBuildId.slice(0,10);$('active-title').textContent=translate(EXPERIMENTS[r.kind].title)+' / '+translate(a.label);$('active-outcome').textContent=labels[r.outcome]||r.outcome;$('active-outcome').classList.toggle('caution',!currentRecord(a)||r.warnings.length>0||['rejected','hover_not_held','not_recovered_in_window','contact'].includes(r.outcome));
-   const messages=[...r.warnings,...r.overrides];if(!currentRecord(a))messages.unshift('历史结果：基于模型 '+r.modelVersion+' / '+r.modelBuildId.slice(0,10)+'。此处回看原响应，不代表当前模型；可按当前模型重算方案。');if(r.appliedParams.supplyMode==='bench')messages.push('恒压试验台：车载气量不变，实际通过气量来自外部气源。');$('result-warnings').classList.toggle('notice',!r.warnings.length&&currentRecord(a));$('result-warnings').hidden=!messages.length;$('result-warnings').textContent=messages.join('\n');
+   const messages=[...r.warnings,...r.overrides];if(!currentRecord(a))messages.unshift('历史结果：基于模型 '+r.modelVersion+' / '+r.modelBuildId.slice(0,10)+'。此处回看原响应，不代表当前模型；可按当前模型重算方案。');if(r.appliedParams.supplyMode==='bench')messages.push('外部恒压供气不消耗车载储气，实际流量记入外供气。');else if(usesIsolation(r.appliedParams.gasModel))messages.push('干空气工况采用绝热刚性罐，50 bar 停止供气，隔离余气仍计入车重。');$('result-warnings').classList.toggle('notice',!r.warnings.length&&currentRecord(a));$('result-warnings').hidden=!messages.length;$('result-warnings').textContent=messages.join('\n');
    const old=$('chart-channel').value,options=r.request.recoveryGrid?['tiltErrorDeg','roll','pitch','angularRateRadS','height','heightError','vertical','positionError','frontRightLiftForceN','frontRightLiftAvailableN']:channelSets[r.kind];$('chart-channel').replaceChildren(...options.map(k=>option(k,channels[k][0])));$('chart-channel').value=options.includes(old)?old:options[0];renderDetails(r);renderComparison();localizeTree(root);
 
   }
@@ -271,9 +274,9 @@ export async function createResearchStudyPanel({mount,getSim=()=>null,onEvent=()
   function download(text,name,type){return exportFile(text,name,type,{doc:root.ownerDocument});}
   $('protocol-form').onsubmit=run;$('lab-cancel').onclick=cancel;$('lab-kind').onchange=()=>{resetChartReadout();imported=[];if($('lab-mode').value==='imported')$('lab-mode').value='single';updateForm(true);};for(const id of ['lab-mode','lab-pair','lab-steering-protocol'])$(id).onchange=()=>updateForm();$('sweep-key').onchange=updateSweep;
   $('lab-defaults').onclick=()=>{params={...DEFAULT_PARAMS};$('lab-roll-window').value=String(EXPERIMENTS.roll.duration);$('lab-initial-soc').value='80';draftSource=null;renderParameterFields();updateSweep();syncPending();setStatus('已恢复默认研究参数。');};
-  for(const b of root.querySelectorAll('[data-preset]'))b.onclick=()=>{cancel();const kind=b.dataset.preset;$('lab-kind').value=kind;$('lab-mode').value=b.dataset.mode||'pair';updateForm(true);$('lab-pair').value=kind==='coast'?'liftOffBraking':kind==='brake'?'absEnabled':kind==='launch'?'tractionAssist':kind==='attitude'?'stabilization':'supplyMode';updateForm();draftSource=null;syncPending();setReadyStatus();};
+  for(const b of root.querySelectorAll('[data-preset]'))b.onclick=()=>{cancel();for(const choice of root.querySelectorAll('[data-preset]'))choice.setAttribute('aria-pressed',String(choice===b));const kind=b.dataset.preset;$('lab-kind').value=kind;$('lab-mode').value=b.dataset.mode||'pair';updateForm(true);$('lab-pair').value=kind==='coast'?'liftOffBraking':kind==='brake'?'absEnabled':kind==='launch'?'tractionAssist':kind==='attitude'?'stabilization':'supplyMode';updateForm();draftSource=null;syncPending();setReadyStatus();};
   $('chart-channel').onchange=renderCharts;$('budget-channel').onchange=renderCharts;
-  $('response-chart').onpointermove=e=>{if(!chartRange||!chartSeries.length)return;const c=e.currentTarget,rect=c.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*c.width,time=clamp((x-chartRange.L)/(chartRange.R-chartRange.L),0,1)*chartRange.maxT,key=$('chart-channel').value;const values=chartSeries.map((s,i)=>{const row=s.report.rows.reduce((a,b)=>Math.abs(b.time-time)<Math.abs(a.time-time)?b:a,s.report.rows[0]);return`${i+1}: ${row?fmt(row[key]):'—'} ${channels[key]?.[1]||''}`;});$('chart-readout').textContent=`t ≈ ${fmt(time)} s　`+values.join('　|　');};
+  const cursor=createStudyCursor({$,getRange:()=>chartRange,getSeries:()=>chartSeries,units:channels,colors});
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   $('export-study').onclick=()=>{const chosen=compatible().length?compatible():active()?[active()]:[];if(chosen.length>20||chosen.length>12&&!largeStudyRequestsSupported(chosen.map(e=>e.report.request))){setStatus('普通研究包最多12条、鲁棒对照最多20条、G恢复网格最多16条。也可导出全部记录作完整归档。',true);return;}exportJson(()=>studyArchive(chosen,$('study-note').value),'roadster-research-study.json',{doc:root.ownerDocument});};
   $('export-robustness').onclick=()=>{const batch=robustnessBatch();if(!batch.length)return;const archive=studyArchive(batch,$('study-note').value);archive.robustnessSummary=robustSummary();exportJson(()=>archive,'roadster-robustness-study.json',{doc:root.ownerDocument});};
@@ -287,6 +290,12 @@ export async function createResearchStudyPanel({mount,getSim=()=>null,onEvent=()
   $('clear-library').onclick=()=>{if(worker){setStatus('请先停止运行，再清空记录。',true);return;}const saved=save({replace:true,candidate:[]});if(saved){selected.clear();activeId=null;saveView();render();syncPending({saveDraft:false});}setStatus(saved?'本机实验记录已清空。':'清空未保存；原记录与当前选择保持不变。',!saved);};
   $('lab-kind').replaceChildren(...Object.entries(EXPERIMENTS).map(([k,v])=>option(k,v.domain+' / '+v.title)));$('model-version').textContent=MODEL_VERSION+' / '+PROTOCOL_VERSION;
   try{const current=getSim?.();if(current?.params){params=normalizeResearchRequest({params:{...current.params}}).params;$('handoff-note').hidden=false;$('handoff-note').textContent='已读取当前车辆参数；后台标准试验使用自己的初态，现场车辆状态保持。';}}catch{}
+  const resizePlots=window.ResizeObserver?new window.ResizeObserver(()=>{
+    if(disposed||!chartSeries.length||root.hidden||!$('response-chart').clientWidth)return;
+    drawPlots();
+    if($('sample-marks').childElementCount)cursor.seek($('study-scrub').valueAsNumber);
+  }):null;
+  for(const id of ['response-chart','budget-chart','summary-chart'])resizePlots?.observe($(id));
   renderParameterFields();updateForm(true);restoreDraft();syncPending({saveDraft:false});
   try{const stored=localStorage?.getItem(attemptKey)??null,raw=stored||'[]';loadedAttemptRaw=stored;preservedAttemptRaw=raw;if(raw.length>1_000_000)throw Error('旧执行记录过大');attempts=JSON.parse(raw);if(!Array.isArray(attempts)||attempts.length>64||attempts.some(a=>!a||typeof a.id!=='string'||!Array.isArray(a.jobs)||!['running','completed','failed','cancelled','interrupted'].includes(a.status)))throw Error('旧执行记录格式错误');for(const a of attempts)if(a.status==='running'){a.status='interrupted';a.reason='页面上次离开时尚未收到完成结果；只保留已经返回的记录';}preservedAttemptRaw=null;}catch{attempts=[];attemptProtected=true;}saveAttempts();
   try{loadedRawArchive=localStorage?.getItem(storeKey)||'[]';entries=readArchive(loadedRawArchive);if(entries.length){activeId=entries.at(-1).id;selected.add(activeId);restoreView();}}catch(error){storageReadProtected=true;preservedRawArchive=loadedRawArchive;persistenceWarning=error.message+'。可以导出原有存档；运行新的试验不会覆盖它。';}render();syncPending({saveDraft:false});
@@ -301,6 +310,6 @@ export async function createResearchStudyPanel({mount,getSim=()=>null,onEvent=()
   const draftChange=()=>syncPending({edited:true});$('protocol-form').addEventListener('input',draftChange);$('protocol-form').addEventListener('change',draftChange);const stopLanguage=onLanguageChange(()=>{updateForm();render();syncPending({saveDraft:false});});$('lab-current').onclick=loadCurrentParameters;$('study-close').onclick=close;
   return {root,open,close,cancel,loadCurrentParameters,
     getState:()=>({open:!root.hidden,running:!!worker,records:entries.length,activeId,pendingRequest:JSON.parse($('pending-config').dataset.pending||'null')?.request??null,pendingExecution:JSON.parse($('pending-config').dataset.pending||'null')?.execution??null,pendingValid:$('pending-config').dataset.valid==='true',draftSource,attempts:attempts.length,lastAttempt:attempts.at(-1)?{id:attempts.at(-1).id,status:attempts.at(-1).status}:null,persistence:{records:!persistenceWarning,attempts:!attemptWarning,draft:!draftWarning}}),
-    dispose(){if(disposed)return;disposed=true;stopLanguage();$('protocol-form').removeEventListener('input',draftChange);$('protocol-form').removeEventListener('change',draftChange);finishAttempt('cancelled','研究面板被关闭 / 卸载');generation++;worker?.terminate();worker=null;pendingReject?.(Error('研究面板已关闭'));pendingReject=null;root.removeEventListener('keydown',keydown);root.removeEventListener('keyup',keyup);root.remove();},
+    dispose(){if(disposed)return;disposed=true;resizePlots?.disconnect();stopLanguage();$('protocol-form').removeEventListener('input',draftChange);$('protocol-form').removeEventListener('change',draftChange);finishAttempt('cancelled','研究面板被关闭 / 卸载');generation++;worker?.terminate();worker=null;pendingReject?.(Error('研究面板已关闭'));pendingReject=null;root.removeEventListener('keydown',keydown);root.removeEventListener('keyup',keyup);root.remove();},
   };
 }

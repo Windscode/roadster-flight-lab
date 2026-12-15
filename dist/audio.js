@@ -1,3 +1,4 @@
+import {soundscape,createCityAudio} from './city-audio.js';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,Number(v)||0));
 
 // All sounds are synthesised feedback, not an OEM recording or a damage sensor.
@@ -42,28 +43,36 @@ export function createVehicleAudio({volume=.25}={}){
   limiter.ratio.value=4;limiter.attack.value=.008;limiter.release.value=.18;
   master.connect(limiter);limiter.connect(context.destination);
   const gains=[];
-  function tone(hz){const o=context.createOscillator(),gain=context.createGain();o.type='sine';o.frequency.value=hz;gain.gain.value=0;o.connect(gain);gain.connect(master);o.start();gains.push(gain);return{o,gain};}
+  function tone(hz,destination=master){const o=context.createOscillator(),gain=context.createGain();o.type='sine';o.frequency.value=hz;gain.gain.value=0;o.connect(gain);gain.connect(destination);o.start();gains.push(gain);return{o,gain};}
   // Deterministic, low-level pink-ish texture, with a separate band per source.
   const buffer=context.createBuffer(1,context.sampleRate*8,context.sampleRate),a=buffer.getChannelData(0);
   let state=48271,low=0;for(let i=0;i<a.length;i++){state=(state*16807)%2147483647;low=low*.88+(state/2147483647*2-1)*.12;a[i]=low*2.0;}
-  function noise(cutoff,type='lowpass'){
+  function noise(cutoff,type='lowpass',destination=master,offset=0){
     const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain();source.buffer=buffer;source.loop=true;
     filter.type=type;filter.frequency.value=cutoff;filter.Q.value=.5;gain.gain.value=0;
-    source.connect(filter);filter.connect(gain);gain.connect(master);source.start();gains.push(gain);return{filter,gain};
+    source.connect(filter);filter.connect(gain);gain.connect(destination);source.start(0,offset);gains.push(gain);return{filter,gain};
   }
   const motor=tone(78),harmonic=tone(156),road=noise(650),slip=noise(1400,'bandpass'),abs=noise(230,'bandpass'),jet=noise(2600,'bandpass'),fan=noise(320);
   const impactTone=tone(90),impactNoise=noise(480),impactGate=createContactSoundGate();
   const target=(param,value,tau=.10)=>param.setTargetAtTime(value,context.currentTime,tau);
+  const ambience=createCityAudio({context,master,noise,tone,target,gains});
+  let silent=true;
   const strike=(gain,peak,decay)=>{const now=context.currentTime;gain.cancelScheduledValues(now);gain.setValueAtTime(0,now);gain.linearRampToValueAtTime(peak,now+.008);gain.exponentialRampToValueAtTime(.00001,now+decay);};
   return {enabled:true,context,volume:clamp(volume),lastFeedback:null,
     setVolume(value){this.volume=clamp(value);target(master.gain,this.volume);},
-    update(t){if(!this.enabled){this.silence();return;}const s=soundState(t);this.lastFeedback=s;
+    update(t,scene){
+      if(!this.enabled){this.silence();return;}
+      silent=false;
+      const s=soundState(t);
+      this.lastFeedback=s;
+      this.lastScene=soundscape(t,scene);
+      ambience(this.lastScene);
       target(motor.o.frequency,s.motorHz,.13);target(harmonic.o.frequency,s.motorHz*2,.13);
       target(motor.gain.gain,s.motorGain);target(harmonic.gain.gain,s.harmonicGain);
       target(road.gain.gain,s.roadGain,.22);target(road.filter.frequency,s.roadCutoff,.2);
       target(slip.gain.gain,s.slipGain,.05);target(slip.filter.frequency,s.slipCutoff,.08);target(abs.gain.gain,s.absGain,.016);
       target(jet.gain.gain,s.jetGain,.045);target(fan.gain.gain,s.fanGain,.2);
       const impact=impactGate.consume(t);if(impact){target(impactTone.o.frequency,impact.hz,.01);strike(impactTone.gain.gain,impact.gain,.28);strike(impactNoise.gain.gain,impact.gain*.8,.16);}
-    },silence(){for(const gain of gains){gain.gain.cancelScheduledValues(context.currentTime);target(gain.gain,0,.03);}},
+    },silence(){if(silent)return;silent=true;this.lastScene=null;for(const gain of gains){gain.gain.cancelScheduledValues(context.currentTime);target(gain.gain,0,.03);}},
     async dispose(){this.silence();await context.close();}};
 }

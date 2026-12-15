@@ -1,0 +1,29 @@
+/* One out-of-flow receipt for all workspaces, including modal exports. */
+.export-job-card{
+  position:fixed;z-index:110;display:block;pointer-events:auto;
+  box-sizing:border-box;right:24px;bottom:24px;width:min(360px,calc(100vw - 48px));
+  max-height:calc(100dvh - 48px);overflow:auto;overscroll-behavior:contain;
+  margin:0;padding:15px 17px;background:#11212dfa;
+  border:1px solid #668391;border-radius:9px;box-shadow:0 12px 50px #0007;
+  color:#e2f1ee;font:12px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;
+}
+.export-job-card[hidden],.export-job-card [hidden]{display:none!important}
+.export-job-card header{display:flex;justify-content:space-between;align-items:center;gap:6px;height:auto;min-height:0;padding:0}
+.export-job-card p{margin:9px 0 3px;color:#b9e2d1}
+.export-job-card small{display:block;color:#a8bec7;white-space:pre-line;overflow-wrap:anywhere;font-size:11px}
+.export-job-card button{color:#dceceb;background:#223945;border:1px solid #67828c;border-radius:4px;padding:5px 10px;cursor:pointer;margin-top:9px}
+.export-job-card header button{margin:0;min-width:32px;min-height:32px;line-height:1.1}
+.export-job-card [data-export=close]{border:0;font-size:23px;padding:0 4px;background:transparent}
+.export-job-card button:is(:focus-visible,:hover){background:#33515f;outline:1px solid #99ded0}
+.export-job-card[data-export-status=failed] p{color:#f1b7a0}
+.export-job-card[data-export-status=cancelled] p{color:#d9c7a5}
+body[data-export-corner=left] .export-job-card:not([data-folded]){top:min(86px,12dvh);bottom:auto;left:22px;right:auto;max-height:calc(88dvh - 20px)}
+.export-job-card[data-folded=true]{top:76px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);padding:3px 6px;width:max-content;max-width:calc(100vw - 24px)}
+.export-job-card[data-folded=true] :is(strong,p,small,div){display:none!important}
+.export-job-card[data-folded=true] [data-export=expand]{padding:7px 12px;font-size:12px;font-weight:600;color:#9fe8dc}
+@media(min-width:1080px){
+  body[data-export-corner=range] .export-job-card[data-folded=true]{top:8px}
+}
+@media(max-width:800px),(max-height:510px){
+  .export-job-card[data-folded=true]{top:auto;bottom:max(8px,env(safe-area-inset-bottom))}
+}

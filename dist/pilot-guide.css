@@ -1,0 +1,33 @@
+#app #help-modal{padding:0 max(22px,2vw) 20px;width:min(910px,calc(100vw - 28px));max-height:min(92vh,940px);border-radius:11px;scrollbar-width:thin;scrollbar-color:#5b7584 #182531;background:#101c2b;color:#f5f9fc}
+#help-modal>header{position:sticky;top:0;background:#101c2b;z-index:2;padding:22px 0 16px;border-bottom:1px solid #bcdeff26}
+#help-modal .eyebrow{letter-spacing:.14em;font:600 12px Barlow,sans-serif;color:var(--cool)}
+#app #help-modal h2{margin:8px 0 0;font-size:clamp(19px,2vw,26px);font-weight:600}
+#help-modal .briefing-actions{display:flex;gap:10px;align-items:center;margin:17px 0 20px;flex-wrap:wrap}
+#help-modal .briefing-actions button{margin:0;padding:9px 16px;border-radius:6px;line-height:1.45;font-size:14px;min-height:44px}
+#help-modal .input-config-open{background:#1e3144;color:#eff7ff;border:1px solid var(--hair)}
+#help-modal .help-grid{grid-template-columns:1fr 1fr;gap:13px;align-items:start}
+#help-modal .help-grid>section{border-radius:8px;background:#172636;padding:16px;border:1px solid #b7d1ef16;min-width:0}
+#help-modal .help-grid h3{font-size:17px;font-weight:500;color:white;margin:0 0 12px}
+#help-modal .help-grid>section>div{display:flex;align-items:center;justify-content:space-between;line-height:1.5;gap:12px;font-size:14px;min-height:33px;padding:4px 0;border-top:1px solid #bdd8ec13}
+#help-modal .help-grid kbd{font:600 12px/1.3 Consolas,"Segoe UI",sans-serif;min-width:34px;max-width:47%;padding:3px 8px;text-align:center;border:1px solid #b7dfff29;border-radius:4px;background:#263849;color:#eaf7ff;overflow-wrap:anywhere}
+#app #help-modal .help-grid p{font-size:13px;color:#adc6d3;line-height:1.65;margin:14px 0 0}
+#app #help-done{font-size:14px;min-height:43px;min-width:116px;background:var(--ember);color:#09111d;justify-content:center}
+#input-settings .input-binding>*,#input-settings .input-axis>*{min-width:0}
+#input-settings :is(button,input,select){font-size:13px;min-height:35px}
+#input-settings header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#input-settings [data-i=status]{position:sticky;top:-8px;background:#102125;z-index:1;padding:5px 0}
+@media(max-width:700px){
+ #app #help-modal{padding:0 15px 18px}
+ #help-modal>header{padding-block:14px}
+ #help-modal .help-grid{grid-template-columns:minmax(0,1fr)}
+ #help-modal .help-grid>section{padding:14px}
+ #help-modal .briefing-actions button{font-size:13px;padding:8px;width:100%;justify-content:center}
+ #help-modal .briefing-actions{margin:13px 0}
+ #input-settings#input-settings{padding:14px;width:calc(100% - 20px)}
+ #input-settings#input-settings .input-binding{grid-template-columns:repeat(2,minmax(0,1fr));padding-block:8px}
+ #input-settings .input-binding span{grid-column:1/-1}
+ #input-settings#input-settings .input-axis{grid-template-columns:3em 1fr 1fr}
+ #input-settings :is(button,input,select){min-height:40px}
+}
+#help-modal .briefing-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;font-size:14px;padding:8px 12px;color:#b8def4}
+@media(max-width:540px){#help-modal .briefing-actions a{width:100%;font-size:13px}}

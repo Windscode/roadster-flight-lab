@@ -1,115 +1,80 @@
-# Development and evidence
+# 开发指南
 
-## Current 1.4 workflow
+工作目录是仓库根。运行时源码在 `dist/`，普通 HTTP 服务器就能运行。Node.js 22 或更新版本用于开发服务、离线研究和验证。不要先清空 `dist/`。版本与部署分别看 [package.json](../package.json)、[模型元数据](../dist/vehicle-models.js) 和 [线上身份](https://windscode.github.io/roadster-flight-lab/deployment.json)。
 
-The standard experiment opens directly at `?view=study`. For an eight-second lift-off comparison, run `npm run research -- --preset coast --out .runtime/coast.json`. [The reference runs](../qa/release-1.4/coast-study.json) cover three entry speeds, a full battery and pedal regeneration. For a reproducible regeneration pair, run `npm run research -- --preset brake-regen --out .runtime/brake-regen.json`. The command exports both reports with the protocol and model identity. The three-surface comparison is in [the release measurements](../qa/release-1.4/driving-study.json).
+## 本地开始
 
-The current source is the Git working tree. `dist/` contains editable source, including the retained 3.19 physics kernel and the new 3.21 resource/input adapters. Start with `npm start`; `ROADSTER_PORT` selects a different port. Production dependencies and current assets are present in the checkout. Edited development assets are preserved and reported, never restored over.
-
-Use `npm run model:build` and `npm run test:release` for the current bounded gate. Install the pinned test dependency with `npm ci --prefix tests/dom --ignore-scripts`, then set `JSDOM_MODULE_PATH` to the absolute `tests/dom/node_modules/jsdom/lib/api.js` path to include application DOM flows; its explicit graphics facade does not establish WebGL pixels. The release report is `qa/release-1.4/validation.json`, also copied to `dist/release-validation.json`. Earlier reports retain their historical identities. Keep `.gitattributes`: exact committed bytes, including existing LF/CRLF conventions, are required by historical hashes and publication identity.
-
-Publication uses the existing Pages workflow: the current release gate including DOM, static/source checks, committed-file checks, then deployment. A successor development plan captures the current complete runtime tree and current evidence without rewriting `publication/recovery-plan.json`. Git history must advance normally. See [current release scope](release-1.4.md) and [development order](development-plan.md).
-
-The sections below document inherited architecture and historical release procedures. The original comprehensive `validate.mjs` includes older archive fixtures; it is separate from the current release gate and unavailable historical evidence must not be counted as passed.
-
-
-The [project introduction](../README.md) is for playing and understanding the project. This page covers implementation, validation and the existing GitHub Pages delivery path.
-
-## Local development
-
-Use Node.js 22 or newer. `npm start` serves `dist/` on port 8080; edit the source modules there and refresh. Dependencies such as Three.js and cannon-es are vendored. Do not run the application as a `file://` URL: ES modules and research workers need HTTP. No package installation or bundler is needed.
-
-Large reviewed binary assets and complete curve evidence are stored as lossless gzip segments in [`repository-payloads/`](../repository-payloads/README.md). Local serving, validation and Pages preparation restore the original paths and verify their content hashes. Runtime rendering uses the same original bytes. Restoration preserves local edits; publication rejects a mismatch until the edited payload has been reviewed and repacked.
-
-## Shared simulation and data contracts
-
-| Area | Main source |
-|---|---|
-| Rigid body, contact, force application, modes | `dist/physics.js` |
-| Independent wheels, slip and wheel-work accounting | `dist/tire-dynamics.js` |
-| Shared physical assumptions and steering reference | `dist/vehicle-models.js` |
-| Snapshot schema and strict continuation state | `dist/simulation-snapshot.js` |
-| Observations, seeded noise and delay | `dist/control-observation.js` |
-| Input journal, original replay, explicit recompute and A/B | `dist/experiment-records.js` |
-| Reproduction tolerances and first-divergence verdict | `dist/experiment-reproduction.js` |
-| Standard protocol, executor and historical reports | `dist/research-protocol.js`, `dist/experiment-worker.js`, `dist/research-study.js` |
-| Application shell, live renderer and shared scene switching | `dist/app-shell.js`, `dist/main.js` |
-| Canonical city roads, solids and corridor plan | `dist/city-plan.js`, `dist/city-corridor-plan.js` |
-| Vehicle geometry and studio | `dist/vehicle.js`, `dist/vehicle-inspection.js` |
-| Render presets and measured performance | `dist/render-profiles.js`, `dist/performance-meter.js` |
-| Display-only Chinese / English copy | `dist/i18n.js`, `dist/i18n-*-en.js` |
-
-The fixed physics loop is independent of rAF display frequency. Snapshot replay feeds recorded effective driver inputs and public commands back to the declared solver; actuator decisions are recalculated. Controller A/B fixes the initial conditions and input journal while changing declared gains, so it is not an exact-output reproduction test.
-
-Locale must never rewrite raw state, protocol fields, stored user names or identities. DOM translation tracks source copy for reversible switching. Canvas labels use the same presentation catalog. `data-no-i18n` marks raw records and user-supplied content. The vertical-speed preference affects a new session; loading an experimental snapshot retains the speed parameter recorded in that snapshot. A live slider edit goes through the public `setParam` API and is journaled.
-
-## Validation is separated by what it can establish
-
-- `npm run validate` runs numerical, geometric, budget and integration gates and writes a source-identified report to `dist/validation.json`.
-- `tests/physics-controls-3.9.test.mjs` compares the unchanged 3.8 torque-budget fixture, handling/recovery and 3.9 commands. Historical 0.9 g / 1.5 m/s tests explicitly retain their old input references; their numerical thresholds were not broadened for the new defaults.
-- Optional DOM checks under `qa/` require an existing JSDOM installation. `qa/same-page-ui-check.mjs` uses actual application and physical modules with declared graphics facades; `--graphics-unavailable` covers initialization failure. These are not browser, pixel or FPS tests.
-- Offline GLSL checks require an existing `glslangValidator`. They establish syntax/interface compatibility only, not driver behavior, framebuffer correctness or visual quality.
-- `qa/` retains earlier release reports. Legacy test filenames name the feature's introduction; `scripts/qa-report-version.mjs` sends each new run to the current model's report filename, preserving the earlier bytes. A report whose source hashes do not match this build must never be cited as current release acceptance.
-
-The 3.11 dynamics gate compares the retained 3.10 source against the current solver with 30 stated road protocols and 14 flight cases. It records 120 Hz extrema and 20 Hz curves, with actual speed, wheel load, tire slip, force usage, quaternion, angular speed and delivered nozzle force. These deterministic cases do not establish human steering feel. `npm test` and `npm run validate` now run the same complete numerical/integration gate.
-
-To include the optional interface and compiler checks in that run, supply paths to tools that are already installed:
-
-```sh
-JSDOM_MODULE_PATH=/absolute/path/to/jsdom/lib/api.js \
-GLSLANG_VALIDATOR=/absolute/path/to/glslangValidator \
-npm run validate
+```powershell
+npm run serve
 ```
 
-The compiler reports exact passes separately from the documented temporary-input normalization of the stock Three `average` identifier. Production vendor code is unchanged. Raw 3.11 curve JSON and its plotting script are retained; `python scripts/plot-dynamics-3.11.py` regenerates the numerical figures when matplotlib is available.
+默认打开 [127.0.0.1 的 8080 端口](http://127.0.0.1:8080/)。PowerShell 中可提前设置 `$env:ROADSTER_PORT='8210'`。端口设为 `0` 时由系统分配并在终端显示。Windows 下 `npm start` 或双击 `启动试验场.cmd` 可同时打开浏览器。前台运行按 Ctrl+C 停止。另一终端运行 `npm run stop` 时会先检查脚本路径、进程和实例标识。
 
-The 3.12 gates add matched service-braking ablations, a continuous pedal handoff and passive wheel-work ledger, camera transport, moving-source reflection invalidation, and sixteen ordinary-G recovery samples. Grid results preserve failed/missing cells and never interpolate a safe minimum height.
+直接打开 HTML 文件会影响模块、Worker 和资源读取。静态站点可放在子目录。运行所需的脚本、车身和场景生成器、字体、音乐及许可均随项目提供。浏览器使用 WebGL 2。无法获得图形上下文时保留数值工具、已有记录和导出。
 
-For exact commands and measured outcomes, see [3.12 release evidence](release-3.12.md), [corner braking](braking-controls-3.12.md), [reflection stability](reflection-stability-3.12.md), [chase-camera kinematics](chase-camera-3.12.md), [3.11 release evidence](release-3.11.md), [matched driving and flight comparisons](vehicle-dynamics-3.11.md), [seeded controller protocol](research-robustness-3.11.md), [continuous capture protocols](control-capture-3.11.md), [physical assumptions and results](../dist/physics-3.9-notes.md), and the release-specific JSON reports under `qa/`.
+## 从用户动作找代码
 
-## Actual graphics acceptance
+| 入口 | 状态与数据流 | 主要验证 |
+| --- | --- | --- |
+| [app.js](../dist/app.js)、[应用外壳](../dist/app-shell.js) | 先启动语言、物理、记录与研究，再异步载入 [实时视图](../dist/main.js)。场景切换保留各自车辆与相机。界面层处理暂停、焦点、渲染资源和异步任务 | 启动、返回、图形丢失、无显卡、语言切换 |
+| [输入映射](../dist/semantic-input.js)、[浏览器输入](../dist/browser-input.js) | 键盘、触屏和手柄映射到控制意图。物理按固定步读取，焦点变化或接管时释放按键状态 | 重绑定、组合按键、暂停与恢复、同一输入重放 |
+| [物理入口](../dist/physics.js)、[内核](../dist/physics-kernel-319.js) | 入口完成参数、装配、能源与重置。内核负责固定步、控制器、受力和刚体推进。历史文件名中的 319 不是模型版本 | [模型说明](physics.md)、碰撞反例、守恒、控制交接 |
+| [车辆](../dist/vehicle.js)、[街区](../dist/harbor/scene.js)、[风场](../dist/wind-room.js) | 各自创建场景资源，车辆消费遥测。碰撞布局、着色器细节、可见状态与灯光分开维护 | [车辆](vehicle-art.md)、[城市](city-art.md)、真实浏览器实驾 |
+| [设计](../dist/design-study.js)、[包装体积](../dist/packaging-envelope.js) | 草稿先验证并推导干质量，装配只在初始化时提交。预览、配平、试验、工坊和驾驶共用 [安装定义](../dist/assembly.js) | 控件步距、反例、气源、方向、截面、GLB 和快照 |
+| [上城推演](../dist/flight-planner.js)、[挑战](../dist/city-flight-challenge.js) | 在独立初态运行真实任务判据，练习复用普通输入。关闭练习恢复进入前状态 | 失败结局、触地速度、停车误差、余气、回放与恢复 |
+| [研究面板](../dist/research-lab.js)、[执行器](../dist/experiment-worker.js)、[控制程序](../dist/flight-programs.js) | 从标准试验或操纵序列生成独立工况，批量执行放到 Worker。新增研究避免在渲染循环中长时间运算 | CLI 与浏览器结果一致，取消时丢弃迟到响应 |
+| [高度控制图](../dist/bounded-height-controller.js)、[着陆任务](../dist/landing-challenge.js)、[系统辨识](../dist/identification.js) | 控制图只替换高度外环，受变量、运算和输出限幅约束。辨识把采集、拟合与留出验证分开 | 基准算法、扰动种子、退化工况、未见数据 |
+| [实验记录](../dist/experiment-records.js)、[快照](../dist/simulation-snapshot.js)、[复现判定](../dist/experiment-reproduction.js) | 记录初态、参数、实际输入、事件、环境和版本。仅同模型、同构建、同几何的合格记录可做复现判定 | 完整性、损坏输入、过期结果、历史显式重算 |
 
-The graphics panel supports fixed route cameras and a ZIP containing an original rendered PNG with conditions captured synchronously from that frame. Test clear day and wet night at the same model state, camera, focal length, device, browser, resolution, quality and exposure settings. For 3.16, the inherited baseline is commit `9f6c8f47a2678beee3915a0320ac2bf93312e96b` (3.15). The vehicle studio now defaults to that frozen 3.15 model under the same technical cameras and lighting; older 3.13, 3.9 and 3.8 references remain available. Its capture ZIP preserves original rendered PNGs, separately annotated comparisons and their same-frame conditions. Standalone conditions exports are explicitly unbound to a frame.
+### 机架、试飞与复盘
 
-Capture five active seconds of warm-up followed by 30 seconds or the 150-second route. Export rAF p50/p95/p99, long frames, CPU stages and GPU timings where supported. Retain resolution-governor changes and separate menu/pause/loading from steady driving. A reduced draw-call count, a DOM canvas facade or offline shader compilation cannot substitute for these observations.
+| 流程 | 源码与边界 | 重点复查 |
+| --- | --- | --- |
+| [机架试验台](../dist/frame-studio.js) | [质量与惯量](../dist/airframe-mass.js)、[控制分配](../dist/airframe-allocation.js)、[自由飞行](../dist/airframe-lab.js) 与 [观测器](../dist/airframe-observer.js) 共用 [装配](../dist/airframe-design.js)。台架没有地面 | [质心与配平](airframe.md)、[传感延迟](estimation.md)、[几何与喷流方向](frame-art.md) |
+| [港区试飞场](../dist/flight-range.js) | 以上述装配加四脚起落架。[飞行](../dist/range-flight.js)、[支柱耦合](../dist/range-coupling.js) 与 [初次触地](../dist/range-arrival.js) 共用载荷。批量 [工况网格](../dist/range-grid.js) 调用同一求解路径 | [操纵与重演](flight-range.md)、着陆前速度、同刻多脚触地、步长加密、损坏文件 |
+| [逐步复盘](../dist/review-panel.js) | [复算](../dist/review-solver.js) 恢复原始初态并重放输入。[时间轴](../dist/review-tape.js)、[实景](../dist/review-city.js) 与 [动效导出](../dist/review-motion.js) 只读复算结果 | [事件与采样](replay-studio.md)、复位、末态命令、曲线缺值、下载及 Blender 回读 |
 
-The user's computer supplied actual 3.15 city, vehicle and research evidence. In this round, local Chrome/WebGL2 also produced actual vehicle and city after-images using ANGLE SwiftShader. Those software-rendered pixels are valid image evidence under their recorded conditions; they do not establish hardware-GPU performance or the user's driving feel. Preserve each capture's actual build and use the [3.16 capture record](candidate-capture-3.16.md), [vehicle study](vehicle-finish-3.16.md) and [city report](city-quality-3.16.md) for its exact scope. A source/dataflow inheritance review must not relabel an old PNG as a new-build capture. Keep paused preview, loading, warmup and steady driving separate.
+### 修改物理模型
 
-## Existing Pages delivery
+1. 写出能失败的短工况，声明 SI 单位、符号、质量口径、初始条件、适用域和预期量。车辆为右手坐标，X 向左，Y 向上，Z 向前。UI 标明角度、压力与车速采用的显示单位。
+2. 通过实际轮端、接触面、气动力、风扇或喷口施加作用量。整车状态只在初始化或显式恢复时可替换。控制器、场景动画和摄像机不能为车辆供应未记账的力或位移。
+3. 固定步 120 Hz。影响碰撞的子步要按时间积分，不用最后一个微步代表整步。[资源增量](../dist/step-resources.js)给驾驶、任务、留存记录和图表提供同一口径。把传感器观测和仿真真值分开。
+4. 同步检查 [参数边界](../dist/assembly.js)、材料或设备质量、初态、执行器列、能量、遥测、记录恢复和文档。新增状态需要明确历史来源。无法推断的初态应拒绝重算并说明缺口。
+5. 从解析值、独立积分或独立求解器建立交叉检查。重复运行同段代码只能测可重复性。对碰撞等敏感问题同时给出失败样本、输入扰动和步长趋势。
 
-The repository uses its GitHub Actions Pages workflow. Prepare the static artifact with `node scripts/prepare-pages.mjs`, using a fresh staging directory. Preparation is a local copy operation and does not perform a GitHub upload or grant publication authorization. Finish the release tests and commit their intended source/evidence before creating the final candidate so its recorded commit/tree describes the delivery.
+### 修改界面、城市或车型
 
-The 44-entry immutable payload manifest is retained: seven runtime binary assets and 37 historical QA payloads. Separately, [`scripts/pages-evidence-files-3.16.json`](../scripts/pages-evidence-files-3.16.json) lists ordinary tracked QA, raw traces, original PNGs, documentation, READMEs and selected source references by explicit path. Its initial 336 paths came from the reviewed `910f27c` checkpoint and the report paths in `validation.json`; the proposal digest is retained in the list's `origin`. The subsequent local-link review adds the 43 existing repository targets explicitly identified in already-selected documentation: inherited release explanations, original QA, test/script references, historical notes and the payload README. It does not recursively copy every linked historical document or fetch missing reference photographs. Final native reports and frames are appended explicitly after review. No directory wildcard or content-based hidden omission is used during preparation.
+- 先确定入口、空状态、失败后的返回路径、键盘焦点和触屏手势。关闭、切换场景、取消任务、窗口失焦后不能保留控制输出。移动端检查竖屏与横屏。图形不可用时只禁用有真实图形依赖的操作。
+- 保持中文和英文。固定文案可在 [本版词典](../dist/i18n-release-200-en.js) 登记，动态组件可显式读取 `getLanguage()`。原始数据、协议键、记录名和哈希不经过翻译。
+- 批处理重复构件，把每帧动作限制在必要的部件。驱动视野、灯光、相机遮挡和碰撞几何分别检查。视觉天气与轮胎附着独立，改变二者的任务要显式列出两项配置。
+- 新的资产要有来源、单位、授权与复现方式，更新 [许可表](../THIRD-PARTY-NOTICES.md)。保留生成脚本和需要在线读取的紧凑文件。离线 Cycles 场景、导出中间件、录屏放 `.runtime/` 或正式发布附件。不要把真实截图和离线渲染混标。
+- 性能应同时看首启、长时间运动中的帧间隔、GPU 开销、渲染像素与内存。装载时的编译尖峰单列。固定画面截图不能证明持续驾驶流畅。
 
-Three explicit `dist/` entries preserve repository-relative source links: `dist/physics-3.9-notes.md`, `dist/wet-road-reflection.js` and `dist/vendor/three.module.js`. These are source-browsing copies at their original repository paths. The application still loads the existing copies at the site root, with no changed import paths or extra runtime execution. Each evidence record names its site-root counterpart; preparation checks that both copies contain the same bytes. The local fixture and link-review records are retained in [the packaging link review](../qa/pages-evidence-3.16/link-closure/README.md), independently of the application test count and the final prepared-candidate receipt.
+## 离线实验
 
-Ordinary report contents may change when tests regenerate `createdAt`; they are not added to the immutable payload hashes. Preparation verifies Git tracking, ordinary-file status, safe paths and `validation.json` file-reference coverage, then copies each file's original bytes. It refuses missing/untracked entries and reports source-code locations such as `qa/render-budget-check.mjs:95` separately from URLs. The generated `evidence-manifest.json` records every copied path, byte count, SHA256 and origin, along with the current build/commit/tree and the unchanged immutable manifest identity. Its digest is also written into `deployment.json`. This receipt describes this preparation and does not replace publication approval.
+```powershell
+npm run research -- --preset coast --out .runtime/coast.json
+npm run research -- --preset dry-air --out .runtime/gas.json
+npm run research -- --plan .runtime/gas.json --out .runtime/recomputed.json
+```
 
-Keep the final Git bundle, runnable Pages ZIP and complete evidence ZIP as separate deliverables. A Git bundle includes committed history; staged/untracked files are not included. The legacy `package-source.py` excludes QA PNGs and `.log`/`.zip` files, so it is not a full visual-evidence archive. The site's source-download button points to public GitHub `main`, which must not be described as an unpublished local candidate.
+`brake` 扫描抓地参数。`brake-regen`、`coast`、`attitude`、`hover` 分别做回收、松油制动、姿态稳定和供给方式对照。`dry-air` 比较同为 50 bar 截止的理想气体与 HEOS。`tank-systems` 同时改变热交换和截止策略，不能把差异全归为状态方程。详见 [热力学](thermodynamics.md)。`--plan` 接受标准研究包，现场轨迹、装配方案、辨识档案各有独立的导入入口。
 
-Before publication, update the model version, regenerate `dist/model-build.js`, complete required checks and inspect the diff. Commit to this repository through a non-forced update based on the verified current `main`. After publication verify:
+## 检查与交付
 
-1. The remote source commit and tree are the intended ones.
-2. The build and deploy jobs completed successfully.
-3. The live `deployment.json` names that source commit and tree.
-4. Critical published application modules match the committed bytes.
-5. The actual hosted page reports the new model identity and usable entries.
+```powershell
+npm run model:build
+npm test
+npm run test:static
+npm ci --prefix tests/dom --ignore-scripts --no-audit --no-fund
+npm ci --prefix tests/browser --ignore-scripts --no-audit --no-fund
+npm run test:release
+```
 
-Do not use a previous release’s successful deployment as evidence for a new one. The dated release notes and validation hashes document what was and was not accepted.
+构建脚本更新 [运行时代码指纹](../dist/model-build.js) 与 [本地资产清单](../dist/asset-manifest.json)。源码校验使用原始字节。重建后需重启本地服务以刷新 `/health` 和开发预览标识。发布前运行扩展验证、真机浏览器和已提交文件核对，完整流程见 [验收与证据](validation.md)。
 
-## Historical development notes
-
-[3.8 notes](../3.8-UPDATE-NOTES.md), [3.7 notes](../3.7-UPDATE-NOTES.md), [3.6 notes](../3.6-UPDATE-NOTES.md), [3.5 notes](../3.5-UPDATE-NOTES.md), and the [archived 3.8 README](history/README-3.8.md) preserve earlier architecture, tuning and release context. The archived instructions describe their own release.
-
-### 验证输出与当前环境
-
-3.11 完整整合命令的实际退出码、模型构建身份、先前失败与最终运行证据保存在 `qa/validation-final-run-3.11.json`；3.12 的独立最终运行记录使用 `qa/validation-final-run-3.12.json`。本次开发环境的 Node 管道捕获曾返回 `EPERM` 且丢失子进程输出，导致明细汇总低计数；`scripts/validate.mjs` 改用临时常规文件描述符保存 stdout/stderr，任何执行错误或非零退出仍使门禁失败。成功和退出码 7 的独立探针见 `qa/validation-subprocess-output-diagnostic-3.11.json`。该修正仅涉及报告收集，物理判据与实际调用的子测试保持原样。
-
-
-## 3.13 release gates
-
-The original plan continues in `AUDIT-AND-CHANGES.md`. This release adds offline active sampler-array reflection against a 16-unit fragment budget, frozen 3.12 overflow reproduction, byte-identical night-field atlas sampling, actual-device program/draw capture, frozen 3.9/3.12 versus current X curves, manual input and fault boundaries, 3.12 complete-state compatibility, and shared car/quay geometry checks. These are distinct from current-device WebGL pixel and route frame-time acceptance.
-
-`node scripts/validate.mjs` includes the new gates and preserves all inherited braking, camera, continuous-input, history, G-grid and budget checks. Reports use the current release suffix; 3.12 historical reports remain unchanged. `GLSLANG_VALIDATOR` enables offline final-source checks including `--compareBaseline`. `JSDOM_MODULE_PATH` enables DOM/event contracts with explicitly declared non-GPU facades. Diagnostic frames and their following interval are excluded from timing populations.
-
-The user supplied real 3.12 high/balanced/high PNGs and console identifying a sampler-limit material failure. They also supplied seven real 3.11 isolations confirming the receiver-plane stripe correction at one camera. See [3.13 graphics evidence and device steps](visual-3.13.md), [sampler budget](sampler-budget-3.13.md), [X actual-solver comparisons](x-flip-3.13.md) and [car/quay changes](visual-quality-3.13.md). The development cloud browser's Disabled WebGL is not evidence about the user's GPU. No current 3.13 GPU acceptance is inferred from offline or DOM results.
+- `scripts/` 包含静态服务、研究 CLI、构建、验证、离线资产和发布工具。
+- `tests/` 按功能保留回归。旧编号说明反例的引入时间，实际运行版本由报告声明。DOM 测试默认查找 `tests/dom/node_modules/jsdom/lib/api.js`，也可用绝对路径环境变量 `JSDOM_MODULE_PATH`。
+- `qa/fixtures/`、`tests/fixtures/` 和 `publication/` 是受控输入。`qa/browser-2.0/` 为审核后的浏览器报告及抽样证据。`qa/science-2.0/` 留存匹配构建的独立实验结果与来源散列。临时输出由 `.gitignore` 隔离。历史比较需要完整 Git 历史，浅克隆可用 `git fetch --unshallow --tags`。
+- `art/` 中有手册取景、训练场画面和离线制作脚本。静态资产和动效分别用 [车型检查](../scripts/verify-roadster-glb.py) 和 [逐帧回读](../scripts/verify-motion-glb.py) 验证，详见 [制作流程](vehicle-art.md)。
+- `.runtime/` 为本地可再生输出。`.pages-site/` 为从提交生成的站点，开发无需改它。已存在的站点目录会被保留，需移至明确的备份位置后再生成。

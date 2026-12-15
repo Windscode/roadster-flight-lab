@@ -15,7 +15,7 @@ if(!Number.isInteger(port)||port<0||port>65535)throw Error('ROADSTER_PORT must b
 let url=`http://${host}:${port}/`;
 const runtime=fileURLToPath(new URL('../.runtime/',import.meta.url));
 const script=fileURLToPath(import.meta.url),instanceId=randomUUID();
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.md':'text/plain; charset=utf-8','.hdr':'application/octet-stream','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.glb':'model/gltf-binary','.zip':'application/zip','.mp3':'audio/mpeg','.m4a':'audio/mp4','.ogg':'audio/ogg','.wav':'audio/wav','.bin':'application/octet-stream'};
+const mime={'.woff2':'font/woff2','.webp':'image/webp','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.md':'text/plain; charset=utf-8','.hdr':'application/octet-stream','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.glb':'model/gltf-binary','.zip':'application/zip','.mp3':'audio/mpeg','.m4a':'audio/mp4','.ogg':'audio/ogg','.wav':'audio/wav','.bin':'application/octet-stream'};
 function openBrowser(){if(process.platform==='win32')spawn('cmd.exe',['/c','start','',url],{windowsHide:true,stdio:'ignore'});}
 const server=http.createServer((req,res)=>{
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{'Allow':'GET, HEAD'});res.end();return;}
@@ -24,6 +24,11 @@ const server=http.createServer((req,res)=>{
     res.end(req.method==='HEAD'?undefined:JSON.stringify({application,version:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,pid:process.pid,instanceId}));return;
   }
   let pathname;try{pathname=decodeURIComponent(new URL(req.url,url).pathname);}catch{res.writeHead(400);res.end('Bad path');return;}
+  // A local tree has no published commit identity, even on a clean checkout.
+  if(pathname==='/deployment.json'){
+    res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+    res.end(req.method==='HEAD'?undefined:JSON.stringify({application:'roadster-flight-lab',preview:true,modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,sourceCommit:null,sourceTree:null}));return;
+  }
   const target=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname)),relative=path.relative(root,target);
   if(relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative)){res.writeHead(403);res.end('Forbidden');return;}
   fs.stat(target,(err,stat)=>{

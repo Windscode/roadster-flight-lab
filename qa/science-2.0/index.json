@@ -1,0 +1,383 @@
+{
+  "schema": "roadster.experiments.v1",
+  "status": "passed",
+  "modelVersion": "2.0.0",
+  "modelBuildId": "ad3254aac688cd010f8f9d5d2a0d9e32782d4e7ae4f83bd4597635362c4590ce",
+  "assetManifestSha256": "3c503363770a915719c8a6820f7afbb9f880dcf56736c76505634374a9848013",
+  "collector": {
+    "path": "scripts/record-science.mjs",
+    "bytes": 3534,
+    "sha256": "3e86efe6cc1699e20a8de191bdc941fbf7a5a7e02922f5f09bbbd67b42562d08"
+  },
+  "node": "v22.22.2",
+  "scope": "Reproducible calculations for this model. A successful check may include unsuccessful flights. The Python solvers use the same test inputs, with independently computed reference solutions.",
+  "jobs": [
+    {
+      "driver": {
+        "path": "tests/dynamics-2.0.test.mjs",
+        "bytes": 32020,
+        "sha256": "5a86554dc78f4a56123cb4ba9184d79bb1db5a0fbe62748a6747337bcd82ae44"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/dynamics.json",
+          "bytes": 102932,
+          "sha256": "99d7df6cfb3f710d847b4bce9a15ed62eb0b70a10f95ae94cb542183d919a7b1"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/contact-energy-2.0.test.mjs",
+        "bytes": 26449,
+        "sha256": "eaaca071cc2418ff9be4edbae5a31376e014b8a1c836856cc8019106265aff4d"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/contact-energy.json",
+          "bytes": 19038,
+          "sha256": "e460f5cbd6f27bf59b7f616369e03798a0aa3c4ed5054b7c8f8429da43448756"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/contact-time-2.0.test.mjs",
+        "bytes": 9904,
+        "sha256": "d2fdd055e8c88b0080f349155aea50a675a2c2d46b33c3d5afc43c4c28adca3b"
+      },
+      "args": [
+        "--sweep"
+      ],
+      "files": [
+        {
+          "path": "qa/science-2.0/contact-time-sweep.json",
+          "bytes": 39714,
+          "sha256": "a33fdd3a391ba9741e3918755ac87a7d9f4afb0ca8e26681e1a6d012fc6eb197"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/wheel-coupling-2.0.test.mjs",
+        "bytes": 20420,
+        "sha256": "7716d62e50ad4c57caf8629b1fcdf7ca1768194ebe3b9607204b9368517693bc"
+      },
+      "args": [
+        "--sweep"
+      ],
+      "files": [
+        {
+          "path": "qa/science-2.0/wheel-coupling-sweep.json",
+          "bytes": 32159,
+          "sha256": "b82bd65a24c9f97ff4ff5d144bfecb386fc36d8913833eca70992422c46981ee"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/wheel-stop-impact-2.0.test.mjs",
+        "bytes": 8410,
+        "sha256": "8eb3510d77c61b3d58fbda2b1b00e72a362576410aefd24e26674cbd007891a7"
+      },
+      "args": [
+        "--sweep"
+      ],
+      "files": [
+        {
+          "path": "qa/science-2.0/wheel-impacts-sweep.json",
+          "bytes": 172315,
+          "sha256": "632b5a4f3e4f70f0ff4ddaebd46a3ee17a9fe963612efc1f6c8e9c76ea9242b0"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/aerodynamics-2.0.test.mjs",
+        "bytes": 19338,
+        "sha256": "59183a1a8338ecf84d668b91a8b2642c823cafa97fb857fa49777e93184f6ef1"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/aerodynamics.json",
+          "bytes": 19058,
+          "sha256": "b4464e5bf98ec72f7c2b741fd7d8c063f1e531e0a101ee5aa83aa8e4cea99817"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/coast-1.4.test.mjs",
+        "bytes": 4608,
+        "sha256": "1b75b280c867dc4ae9290560f5d3dc3ae83b00c7f046e1131cb7ca164946c29c"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/coast-study.json",
+          "bytes": 2936,
+          "sha256": "0210b9756602b82096cbce1764ed94b9c792bec3ce5785fc9ab577a30ba01d0c"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/design-2.0.test.mjs",
+        "bytes": 6216,
+        "sha256": "67cfbd58740095b0203940c75c7a71067c23861add1da6a9dd93d7e980adcab5"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/design.json",
+          "bytes": 2503,
+          "sha256": "cc572f8833a002d5a5b4c19f5b55ac13e0735c1ec0ae5bf759e732263e8516f4"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/harbor-city.test.mjs",
+        "bytes": 50825,
+        "sha256": "e709c6c116605ec151bc4ddd7ef5eff674f930427d2a799233d75c8198b650e9"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/harbor-city.json",
+          "bytes": 18028,
+          "sha256": "088df18f76069552fbacb7d25e8cb6c1c84f88b5afedc0e52fac538c24503fd4"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/identification.test.mjs",
+        "bytes": 9648,
+        "sha256": "329f4e9b8f01ebf53c391ec1b6aaf14ee1322d906ec69ce528654f7c1216f97a"
+      },
+      "args": [
+        "--sweep"
+      ],
+      "files": [
+        {
+          "path": "qa/science-2.0/identification.json",
+          "bytes": 45121,
+          "sha256": "17628b1f8dedfb1dad0261dedee9ce95277f55d162ca12762e8f4150549b819b"
+        },
+        {
+          "path": "qa/science-2.0/identification-summary.json",
+          "bytes": 17238,
+          "sha256": "53fb11c9935692ccb708b0c7205de6b0595fdf428ecc178f8fed2b3ea565ffd1"
+        },
+        {
+          "path": "qa/science-2.0/identification-sweep.json",
+          "bytes": 87064,
+          "sha256": "f6c7f5a9a70373f9b04b432cb2e66730f6a4832cf88b53399705ef4a011cbb9e"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/airframe.test.mjs",
+        "bytes": 18946,
+        "sha256": "c1f93e641c3ff6f316126e115d6df64b4475149fc93d714113eb32a1d766d013"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/airframe.json",
+          "bytes": 9614,
+          "sha256": "49293569e66ee65102cd29a7902d1746b0185c61cfecbcf2f4c3298d3ae86585"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/frame-sensing.test.mjs",
+        "bytes": 18698,
+        "sha256": "f70c33a468c3a1c7ed67d5ae045c8949c0931ccef550e2b84c3e2034defe5383"
+      },
+      "args": [
+        "--sweep"
+      ],
+      "files": [
+        {
+          "path": "qa/science-2.0/frame-sensing.json",
+          "bytes": 5791,
+          "sha256": "8fe6eb4c398bf1651d708d62c24f381c35b2ebae39c3bf6d5f88e7b30119439c"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/range-pilot.test.mjs",
+        "bytes": 3766,
+        "sha256": "d8ae892068732ae2e73b8d2620d56e9d56ba60e1bfa90b8fe120d9e5f2d135bf"
+      },
+      "args": [
+        "--sweep"
+      ],
+      "files": [
+        {
+          "path": "qa/science-2.0/range-pilot.json",
+          "bytes": 10383,
+          "sha256": "fb702f4a9da4530391fd85effe8d8536c80034faac9bd1f4df4d962c7610c6a8"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "tests/long-flight.test.mjs",
+        "bytes": 3313,
+        "sha256": "04c9a7aa67810db20f2a52c7df4ca3ff060e6f9b1e28e5b91388d874bcebb10e"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/long-flight.json",
+          "bytes": 6519,
+          "sha256": "4c6d099561fb5996bcf9d28a38491729534da4e8654e40973d3d77d150a9f757"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "scripts/verify-hover.py",
+        "bytes": 5033,
+        "sha256": "86c1c75143ddb35fbf52a856ed81dab2cded72c36e37a001ee7c7ef53a55946d"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/hover.json",
+          "bytes": 389,
+          "sha256": "ca718517dac1e8f171d5d88473aebf6e7410976983e33c5ce7c2c73261211978"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "scripts/verify-allocation.py",
+        "bytes": 3106,
+        "sha256": "acd55c5a506f14b48e4ad3f97f71e8f2e172088bcdd08c83de677fe6a2e998d9"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/allocation.json",
+          "bytes": 603,
+          "sha256": "2781a3e2017019d37745e45848de7667c7bb7a8c07a00dbd3b210dc1f4615ef2"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "scripts/verify-arrivals.mjs",
+        "bytes": 3011,
+        "sha256": "3426bf6b84dfce52af83e905ca219776482c5ee88d8ebb40f2f3071c2345248e"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/arrivals.json",
+          "bytes": 27306,
+          "sha256": "81f77461cd8aa20d217218ec2d14c9820d59aba3464b2f731f339e8625f07a81"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "scripts/verify-air-network.mjs",
+        "bytes": 4226,
+        "sha256": "d4849411ceb8a9fea265fbff48c616aad2d6f1502280d32876c287e346fcc6a0"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/air-network.json",
+          "bytes": 393449,
+          "sha256": "cfaca65f2b5a251fecd0c41dd41cc764b8789c50bb17eee833446ee723af9524"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "scripts/verify-control-delays.mjs",
+        "bytes": 3191,
+        "sha256": "b7b1b2d3ef60f4d26eddc39ba49cfab24d1594e6c0b49ac916172521b06881c4"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/control-delays.json",
+          "bytes": 96755,
+          "sha256": "27f916daf849d0d547c6ed213f4ab932ee025ae8b6bd3ba1d30c91330fbd318c"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "scripts/verify-jump.mjs",
+        "bytes": 4303,
+        "sha256": "c517b5889737b7e2ffbad83dda35cbe6c3f4fc5629c653ab68088b0b4ea1d3ed"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/jump-grid.json",
+          "bytes": 140030,
+          "sha256": "09cddad0021c8bebb894f40d7b841acb7b484c5d1976aec84e834ead060ff485"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "scripts/verify-range.mjs",
+        "bytes": 5732,
+        "sha256": "c512797b851b28e796bd4f80e13a7751e036e36c60481c55823cf2ef69ff38d8"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/range-matrix.json",
+          "bytes": 349030,
+          "sha256": "c6b44f589f71b833382c156669564fa9d5c7bd10a7866e9abd2720b9fdb05606"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "scripts/verify-short-hops.mjs",
+        "bytes": 3945,
+        "sha256": "a53fbf2850335392735a6f0c88db14895d7a3665acce09a626ca5bbd7e0668b7"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/short-hops.json",
+          "bytes": 382493,
+          "sha256": "a19d57169314a29a192f26b67a38192c6549daf3d7e74dd93901d66ffe9a6615"
+        }
+      ]
+    },
+    {
+      "driver": {
+        "path": "scripts/verify-tower-network.mjs",
+        "bytes": 4398,
+        "sha256": "992120f69afd4ae280885729c93e84ee65e4ae24aeb3956686d3e66461caddff"
+      },
+      "args": [],
+      "files": [
+        {
+          "path": "qa/science-2.0/tower-network.json",
+          "bytes": 127948,
+          "sha256": "a1b56f3a33c327521a1412100c15a3a65182d74facdf5f9799a5decbaa7e2ff9"
+        }
+      ]
+    }
+  ]
+}

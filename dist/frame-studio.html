@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10161f">
+  <title>机架试验台 · Roadster Flight Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 40'%3E%3Cpath fill='%23ff6933' d='M3 34 20 6h29L36 25h-8l9 9H25L15 22h16l6-9H24L12 34Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./frame-studio.css">
+  <link rel="stylesheet" href="./export-download.css">
+</head>
+<body data-export-corner="left" data-workspace="build" data-panel="details">
+  <header class="worktop">
+    <a class="brand" href="./">
+      <svg viewBox="0 0 56 40" aria-hidden="true"><path d="M3 34 20 6h29L36 25h-8l9 9H25L15 22h16l6-9H24L12 34Z"/></svg>
+      <span>FLIGHT LAB</span><b data-en="Airframe studio">机架试验台</b>
+    </a>
+    <nav class="work-modes">
+      <button data-mode="build" aria-pressed="true"><small>01</small><span data-en="Build">装配</span></button>
+      <button data-mode="fly" aria-pressed="false"><small>02</small><span data-en="Fly">试飞</span></button>
+      <button data-mode="review" aria-pressed="false"><small>03</small><span data-en="Compare">对照</span></button>
+      <a id="to-range" href="./flight-range.html" target="_blank" rel="noopener"><span data-en="Range">试飞场</span> ↗</a>
+    </nav>
+    <div class="file-tools">
+      <button id="how" data-en="Guide">指南</button>
+      <button id="read" data-en="Import">导入</button>
+      <button id="save" data-en="Export">导出</button>
+      <select id="language" aria-label="语言 / Language"><option value="zh">中文</option><option value="en">EN</option></select>
+      <input id="open-file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <main class="work">
+    <aside class="list panel">
+      <section data-page="build" class="part-list">
+        <div class="pane-heading">
+          <div class="line"><h2 data-en="Assembly">机架构型</h2><span class="spacer"></span>
+            <button class="icon" id="undo" aria-label="撤销 / Undo" disabled>
+              <svg viewBox="0 0 24 24"><path d="m10 4-6 6 6 6M4 10h10a6 6 0 0 1 0 12"/></svg></button>
+            <button class="icon" id="redo" aria-label="重做 / Redo" disabled>
+              <svg viewBox="0 0 24 24"><path d="m14 4 6 6-6 6m6-6H10a6 6 0 0 0 0 12"/></svg></button>
+          </div>
+          <label class="sr" for="layouts" data-en="Starting layout">从预设开始</label>
+          <select id="layouts">
+            <option hidden value="custom" data-en="Modified layout">自定义构型</option>
+            <option value="balanced" data-en="Quad  /  Balanced">四点升力 · 对称</option>
+            <option value="offset" data-en="Quad  /  Offset load">四点升力 · 偏载</option>
+            <option value="overload" data-en="Quad  /  Out of trim">四点升力 · 重心越界</option>
+            <option value="hex" data-en="Hex  /  Redundant lift">六点升力 · 冗余</option>
+          </select>
+        </div>
+        <div id="tree" class="scroll"></div>
+        <div id="append-part">
+          <button data-add="payload"><i>＋</i><span data-en="Load">载荷</span></button>
+          <button data-add="lift"><i>＋</i><span data-en="Lift jet">升力喷口</span></button>
+          <button data-add="trim"><i>＋</i><span data-en="Trim jet">姿控喷口</span></button>
+        </div>
+      </section>
+      <section data-page="fly" hidden class="flight-setup">
+        <div class="pane-heading">
+          <h2 data-en="Test setup">试验条件</h2>
+          <p data-en="Free flight from rest. No ground contact.">从静止开始，自由空间无地面接触。</p>
+        </div>
+        <form id="flight-fields" class="scroll"></form>
+      </section>
+      <section data-page="review" hidden class="review-list">
+        <div class="pane-heading">
+          <h2 data-en="Flight records">试飞记录</h2>
+          <p id="history-note"></p>
+        </div>
+        <div id="history" class="scroll"></div>
+      </section>
+    </aside>
+    <section class="center">
+      <div id="stage" data-dragging="false">
+        <canvas id="model" tabindex="0" aria-label="三维装配视图 / 3D assembly"></canvas>
+        <canvas id="mass-view" hidden aria-hidden="true"></canvas>
+        <svg data-handles aria-hidden="true"></svg>
+        <div data-center hidden><span>CG</span></div>
+        <div data-probe hidden aria-hidden="true"><span>IMU</span></div>
+        <div class="stage-bar">
+          <nav class="tools">
+            <button data-view="orbit" aria-pressed="true">3D</button>
+            <button data-view="top" data-en="Top">俯视</button>
+            <button data-view="side" data-en="Side">侧视</button>
+            <button data-view="rear" data-en="Rear">后视</button>
+            <button id="fit" class="icon" aria-label="恢复机位 / Fit view">
+              <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5M9 12h6m-3-3v6"/></svg>
+            </button>
+          </nav>
+          <nav class="tools">
+            <button data-flag="mass" aria-pressed="false" data-en="Mass">质量图</button>
+            <button data-flag="axes" aria-pressed="false" data-en="Jets">推力轴</button>
+            <button data-flag="center" aria-pressed="true" data-en="CG">重心</button>
+            <button data-flag="follow" aria-pressed="true" data-en="Follow" hidden>跟随</button>
+          </nav>
+        </div>
+        <div class="stage-meta">
+          <div data-page="build" id="drag-hint"><span data-en="Select a part and drag its axis. Drag empty space to orbit.">选中部件后拖动坐标轴，拖动空白处环视。</span></div>
+          <label data-page="build" class="snap"><span data-en="Snap">步距</span>
+            <select id="snap"><option value=".05">50 mm</option><option value=".01">10 mm</option><option value=".005">5 mm</option></select>
+          </label>
+          <div id="capture-hud" hidden><i></i><b id="phase">T + 0.00 s</b><span id="stage-state"></span></div>
+          <button id="rate" hidden>1×</button>
+        </div>
+        <div id="no-model" hidden></div>
+      </div>
+      <section id="meters" data-page="build"></section>
+      <section id="running" data-page="fly" hidden></section>
+      <section id="timeline" data-page="review" hidden>
+        <div class="track-row">
+          <button id="scrub-play" data-en="Play">播放</button>
+          <output id="time-now" for="seek"></output>
+          <input type="range" id="seek" step="1" value="0" min="0" max="1" aria-label="回放进度 / Timeline">
+          <select id="metric" aria-label="曲线 / Metric">
+            <option value="positionErrorM" data-en="Position error · m">位置误差 · m</option>
+            <option value="attitudeErrorDeg" data-en="Attitude error · °">姿态误差 · °</option>
+            <option value="altitude" data-en="Altitude · m">高度 · m</option>
+            <option value="pressureBar" data-en="Pressure · bar">罐压 · bar</option>
+            <option value="consumption" data-en="Air used · kg">耗气 · kg</option>
+            <option value="energyWh" data-en="Battery · Wh">余电 · Wh</option>
+            <option value="torqueResidualNm" data-en="Torque residual · Nm">力矩残差 · Nm</option>
+            <option data-sensing hidden disabled value="sense-position" data-en="B · Pos. m">B · 测位误差 m</option>
+            <option data-sensing hidden disabled value="sense-angle" data-en="B · Angle °">B · 测姿误差 °</option>
+            <option data-sensing hidden disabled value="sense-velocity" data-en="B · Δv m/s">B · 测速误差 m/s</option>
+            <option data-sensing hidden disabled value="sense-y" data-en="B · Y m">B · 高度观测 m</option>
+            <option data-sensing hidden disabled value="sense-age" data-en="B · Age ms">B · 光学时龄 ms</option>
+          </select>
+        </div>
+        <svg id="chart" aria-label="记录对照 / Flight comparison"></svg>
+      </section>
+      <div class="mobile-switch">
+        <button data-choose="list"></button><button data-choose="details"></button>
+      </div>
+    </section>
+    <aside class="details panel">
+      <div class="scroll" id="inspector"></div>
+      <footer class="next-actions" id="next-actions"></footer>
+    </aside>
+  </main>
+  <footer class="instrument">
+    <span id="project-state" role="status"></span>
+    <span class="spacer"></span>
+    <span data-en="X left  /  Y up  /  Z forward">X 左　 Y 上　 Z 前</span>
+    <span>SI &nbsp; / &nbsp; 120 Hz</span>
+    <a href="./" data-en="Return to city">返回城市</a>
+  </footer>
+  <dialog id="guide">
+    <form method="dialog"><button class="dismiss" aria-label="关闭 / Close">×</button></form>
+    <small>ROADSTER &nbsp; / &nbsp; AIRFRAME LAB</small>
+    <h1 data-en="First experiment">第一次装配试验</h1>
+    <ol>
+      <li data-en="Start with the balanced quad and run a 6 s bench hover. The thin grid is a scale reference. It cannot support the craft.">选择四点对称构型，用外接气源悬停 6 秒。网格仅作尺度参考，不会接住机架。</li>
+      <li data-en="In Build, choose the offset preset or drag both cargo blocks to the same side. Green indicates the static balance condition is feasible. Check roll margin and centre of mass.">回到装配页，选择偏载构型，或把两个载荷移到同一侧。绿色表示静态配平有解。观察重心和滚转余量。</li>
+      <li data-en="Repeat the test. Compare attitude and position error on the same time axis. Change nozzle health or switch to a finite tank to explore limits.">按相同条件再试飞，在同一时间轴上对照姿态和位置误差。随后可降低喷口效能或改用有限储气。</li>
+    </ol>
+    <h2 data-en="Sensing and estimation">传感与估计</h2>
+    <p data-en="Open Sensor studies in Fly or Compare to run three preset pairs. The IMU marker follows the selected part. A 20 Hz optical pose can arrive late or go missing. Fusion corrects the estimate at exposure time, then propagates the intervening inertial samples at 120 Hz.">从试飞页或对照页进入「传感示范」，任选一组独立试验。IMU 标记跟随所选部件。每秒 20 次的光学位姿观测可延迟到达或中断。融合器在曝光时刻修正估计，再按 120 Hz 重放其间的惯性采样。</p>
+    <p data-en="Compare held optical feedback with fusion under the same commands. The B curves compare both estimators against truth on that flight. Sensors are virtual. Drift and aliasing can break the estimate.">用相同指令对照光学保持和融合反馈。带 B 标记的观测曲线只比较该次飞行中两种估计相对真值的误差。测点没有附加质量。长时间失联会积累漂移，快速旋转可能产生混叠。</p>
+    <h2 data-en="Reference frame and limits">坐标与适用范围</h2>
+    <p data-en="Blue-green arrows point along the force on the frame. The gas exits the other way. The centre pod is the assembly origin. CG is the calculated centre of mass. The silver lines are visual supports.">青色箭头沿机架受力方向，排气方向与它相反。以中心舱为安装原点，CG 表示计算重心。支架仅作示意。</p>
+    <p data-en="Mass projects the boxes and cylinders used for inertia. Grid spacing is 0.25 m. Red outlines mark overlapping bounding boxes. Arrows show the force direction. This view also works without WebGL.">「质量图」投影出惯量计算使用的长方体和圆柱。每小格 0.25 m，包围盒相交标红。箭头沿受力方向。此视图无需 WebGL。</p>
+    <p data-en="Independent test frame, separate from the road car. No drag, wheel or collision model. Box overlaps are advisory. No structural, stress or thermal certification.">独立机架与城市车辆分别保存。试验不含阻力、轮胎或碰撞。包围盒相交仅作提醒，未校核结构、强度或热安全。</p>
+    <p data-en="The trial ends at the requested duration, beyond 60 m displacement, or above 150 rad/s. Samples are retained at 20 Hz and at the endpoint. An imported run is solved again in the current model.">试验在设定时刻、位移超过 60 m 或角速度超过 150 rad/s 时结束。每秒保留 20 个样本和终点。导入试验时会用当前模型重新计算。</p>
+    <p data-en="Undo and redo with Ctrl+Z and Ctrl+Y. Use Alt for 5 mm dragging. Space pauses or resumes a trial. Escape cancels a drag.">Ctrl+Z 撤销，Ctrl+Y 重做，按住 Alt 以 5 mm 步距拖动，空格暂停或继续试飞，Esc 取消拖动。</p>
+  </dialog>
+  <dialog id="sense-studies" aria-labelledby="sense-study-title">
+    <form method="dialog"><button class="dismiss" aria-label="关闭 / Close">×</button></form>
+    <h2 id="sense-study-title" data-en="Sensor studies">传感示范</h2>
+    <p data-en="Pick one pair. Two 6 s bench flights use the balanced quad. Results go to local history. Your draft stays unchanged.">任选一组。每组用四点对称机架、外接恒压，独立试飞两次，每次 6 秒。结果写入本地记录，保留当前草稿。</p>
+    <button data-study="feedback">
+      <b data-en="Delayed feedback">延迟反馈</b>
+      <span data-en="Move and roll with 75 ms delay and a 0.8 s gap. A holds the optical pose. B fuses it with the IMU.">平移并滚转，光学延迟 75 ms，中断 0.8 秒。A 用光学保持反馈，B 用惯性融合反馈。</span>
+    </button>
+    <button data-study="arm">
+      <b data-en="Mount calibration">测点标定</b>
+      <span data-en="Roll 10° with a 1.55 m lever. A subtracts the initial offset. B rotates the lever with the frame.">偏置测点 1.55 m，滚转 10°。A 仅扣初始偏移，B 按姿态补偿力臂。</span>
+    </button>
+    <button data-study="drift">
+      <b data-en="Drift without fixes">断讯与漂移</b>
+      <span data-en="Same truth-controlled hover, high noise. A has continuous optics. B loses fixes after 2 s. Compare both estimates on B.">真值闭环悬停，强噪声。A 连续观测，B 从第 2 秒起中断光学采样。两条轨迹相同，可在 B 上看估计漂移。</span>
+    </button>
+  </dialog>
+  <dialog id="exports">
+    <form method="dialog"><button class="dismiss" aria-label="关闭 / Close">×</button></form>
+    <h2 data-en="Export project">导出项目</h2>
+    <div class="export-list">
+      <button data-export-frame="design" data-en="Airframe and test setup · JSON">构型与试验条件 · JSON</button>
+      <button data-export-frame="model" data-en="Assembled frame · GLB">机架三维模型 · GLB</button>
+      <button data-export-frame="trial" data-en="Selected flight record · JSON">选中试飞记录 · JSON</button>
+      <button data-export-frame="samples" data-en="Selected telemetry · CSV">选中记录遥测 · CSV</button>
+      <button data-export-frame="sensors" hidden data-en="Sensor packets · 120 Hz CSV">传感器原始观测 · 120 Hz CSV</button>
+    </div>
+  </dialog>
+  <div id="alert" hidden role="status"></div>
+  <script type="module" src="./frame-studio.js"></script>
+</body>
+</html>

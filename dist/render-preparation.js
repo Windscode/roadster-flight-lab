@@ -27,11 +27,21 @@ export function createRenderPreparation(prepare,{onBusy=()=>{},onComplete=()=>{}
  * promise alone does not cover every submitted program. Drain the whole known
  * program set before resuming driving. No forced GPU finish or visual downgrade.
  * isReady is the same nonblocking KHR check used by this pinned Three renderer. */
-export async function compileScenePrograms(renderer,scene,camera,{yieldFrame=()=>new Promise(resolve=>setTimeout(resolve,10)),timeoutMs=60000,now=()=>performance.now()}={}){
+export async function compileScenePrograms(renderer,scene,camera,{target=null,yieldFrame=()=>new Promise(resolve=>setTimeout(resolve,10)),timeoutMs=60000,now=()=>performance.now()}={}){
   const began=now();
   // Initiate through compile(), then own the bounded readiness polling. This
   // avoids compileAsync's uncancellable, last-program-per-material poller.
-  renderer.compile(scene,camera);
+  // Three keys programs by the bound target's color space and tone mapping.
+  // The city, local reflection and main scene use linear offscreen targets.
+  // Use the actual compositor target for compilation, then restore immediately
+  // so the event loop never observes the temporary binding while polling.
+  if(target){
+    const old=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel();
+    try{
+      renderer.setRenderTarget(target);
+      renderer.compile(scene,camera);
+    }finally{renderer.setRenderTarget(old,face,level);}
+  }else renderer.compile(scene,camera);
   const programs=[...(renderer.info?.programs||[])].filter(program=>typeof program.isReady==='function');
   let pending=programs;
   while(pending.length){

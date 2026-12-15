@@ -1,34 +1,330 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Roadster · 50 mm 曲面检视</title><link rel="stylesheet" href="./vehicle-inspection.css"></head>
-<body>
-<main id="inspection-stage" aria-label="Roadster 三维车辆检视"><div id="inspection-failure" role="alert" hidden></div></main>
-<aside class="inspection-panel">
-  <a class="back" href="./">← 返回城市与实验室</a><label class="inspection-language">语言 / Language<select data-language-select aria-label="界面语言"><option value="zh">中文</option><option value="en">English</option></select></label><p class="eyebrow">ROADSTER / SURFACE STUDY</p>
-  <h1>曲面与比例检视</h1><p>固定技术机位与估计摄影机位分开；同光棚对照当前模型与冻结的 3.15 / 3.13 / 3.9 / 3.8。拖动可环视，原始帧与同次条件可导出。</p>
-  <fieldset><legend>模型对照</legend><label for="reference-version">对照版本<select id="reference-version"><option value="3.15" selected>3.15 · 9f6c8f4</option><option value="3.13">3.13 · 1dde9a3</option><option value="3.9">3.9 · 6083bbf</option><option value="3.8">3.8 · a25b228</option></select></label><div class="two"><button id="model-current" class="selected">当前模型外观</button><button id="model-baseline">3.15 外观基线</button></div><small id="baseline-note">旧模型仅按需载入此检视页；不影响驾驶与物理。</small></fieldset>
-  <fieldset><legend>展示身份 · 与驾驶分离</legend><label for="display-configuration">展示配置<select id="display-configuration"><option value="experimental" selected>实验改装 · 单座</option><option value="official-study">原车外观 · 双座展示</option></select></label><p class="identity-warning" id="display-identity-note">仅检视展示：不会重建质量、惯量或碰撞，不改变驾驶状态与历史记录。实验单座、气瓶、四点带和隐藏气路均为工程设定。</p><label for="lamp-mode">前灯状态<select id="lamp-mode"><option value="off">熄灯</option><option value="drl">日行灯</option><option value="low-beam" selected>近灯</option></select></label><small>灯窝、透明罩和内部投影件保留。上缘发光图案参考官方正前图；内部光学为推测，不以 bloom 代替图案。</small></fieldset>
-  <fieldset><legend>固定技术机位</legend><div id="inspection-cameras" class="camera-grid"></div><div class="two"><button id="under">底盘 / 运动包络</button><button id="cutaway">剖视关闭</button></div></fieldset>
-  <details id="photo-reference-panel"><summary>官方照片匹配 · 非 CAD 标定</summary><div id="photo-cameras" class="camera-grid"></div><a id="photo-source" target="_blank" rel="noopener">打开当前官方原图 ↗</a><img id="photo-original" alt="当前 Tesla Roadster 官方摄影参考" hidden><p class="muted">摄影内参未知。三张外观图采用假定 50 mm 镜头及拟合机位；座舱采用假定 18 mm。地标按原图对角线归一，含手工取点、透视和几何误差，不是毫米级复原。技术机位仍独立保留。</p><pre id="photo-landmark-status">选择官方机位后显示地标对照。</pre></details>
-  <fieldset><legend>表面光照</legend><div class="two"><button id="studio-light" class="selected">车库条灯</button><button id="day-light">宽面自然光</button></div><p class="muted">检查条带高光是否连续、接缝是否平齐。参考图未公布摄影焦距，50 mm 是本项目的固定检视条件。</p></fieldset>
-  <fieldset><legend>条纹与曲面隔离</legend>
-    <label for="surface-mode">显示内容<select id="surface-mode"><option value="surface">完整材质与阴影</option><option value="no-shadow">关闭车身接收阴影</option><option value="no-environment">关闭环境反射</option><option value="diffuse">纯漫反射灰模</option><option value="normals">表面法线</option><option value="wireframe">三角网格</option></select></label>
-    <label for="shadow-correction">PCF 接收平面深度校正<input id="shadow-correction" type="checkbox" checked></label>
-    <button id="capture-diagnostics">导出同机位七项隔离 ZIP</button>
-    <p class="muted">保持机位与光照，逐项隔离阴影、反射和几何。默认保留完整材质、真实阴影与反射；隔离状态写入同次导出条件。关闭校正可复核旧的阴影比较方式。</p>
-  </fieldset>
-  <fieldset><legend>运动与细节</legend>
-    <label for="inspection-quality">渲染预算<select id="inspection-quality"><option value="high">驾驶细节</option><option value="ultra" selected>近距离检视</option><option value="balanced">流畅预算</option></select></label>
-    <label for="suspension">悬架长度 <output id="length">0.287 m</output></label><input id="suspension" type="range" min=".24" max=".41" step=".001" value=".287">
-    <label for="steer">前轮转角（左 / 右） <output id="angle">0°</output></label><input id="steer" type="range" min="-.49" max=".49" step=".01" value="0">
-    <label for="wing-deployment">物理尾翼指令 <output id="wing-value">0%</output></label><input id="wing-deployment" type="range" min="0" max="1" step=".01" value="0">
-    <div class="two"><button id="seal">展开近地密封裙</button><button id="sweep">扫查转向与悬架</button></div>
-  </fieldset>
-  <fieldset><legend>固定条件采集</legend><button id="capture-study">六机位 · 棚光 / 自然光 · 3.15 对照 ZIP</button><button id="capture-orbit">12 秒慢转录像 + 状态 ZIP</button><button id="capture-stop" hidden>取消当前采集</button><small>六机位对照固定实验版、近灯、同曝光与同姿态；原车双座保留独立展示身份，另用当前帧和慢转采集。城市湿夜须在主城同条件采集，光棚不冒充城市照明。</small><button id="capture-bundle">对照原始帧 + 同次条件 ZIP</button><button id="capture-pair">导出同机位模型对照 PNG</button><div class="two"><button id="capture-frame">导出当前 PNG</button><button id="capture-meta">导出当前状态 JSON（独立）</button></div><small>ZIP 包含两张未经缩放的真实 WebGL 原始帧、另附标注的对照图，以及由同一 captureId 关联的同次条件。采集时冻结相机与物理状态；独立 JSON 仅记录点击时的当前状态，不关联之前导出的图片。</small></fieldset>
-  <details><summary>渲染完整性诊断</summary><button id="inspection-program-audit">检视材质切换与绘制诊断 ZIP</button><p class="muted">检查本机真实材质链接、纹理资源与绘制。切换矩阵会暂时冻结物理并恢复原设置；诊断帧不计入性能统计。</p></details>
-  <details><summary>Tesla 官方参考与工程假设</summary><div id="reference-links"></div><p>轮距、轴距、隐藏机构和材料参数是独立重建。本站没有原厂 CAD 或尾翼标定。3.15、3.13、3.9 与 3.8 基线保留各自原始几何和材质代码，使用当前同一光棚与物理尾翼状态；这是外观对比，不是旧渲染流水线。玻璃透射和座舱是简化视觉近似；喷口、密封裙、气路与隐藏机构是实验改装假设，不是原车 CAD。</p></details>
-  <p id="ready" role="status">正在载入车辆与光棚…</p><pre id="inspection-status"></pre>
-</aside>
-<div class="inspection-caption"><span id="view-caption">正前 / 50 mm</span><span id="identity-caption">EXPERIMENTAL · DISPLAY ONLY</span><span id="model-caption">CURRENT</span></div>
-<script type="module" src="./vehicle-inspection.js"></script>
-</body></html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10161f">
+  <title>车辆工坊 · Roadster Flight Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%2310161f'/%3E%3Cpath d='M3 34 20 6h29L36 25h-8l9 9H25L15 22h16l6-9H24L12 34Z' fill='%23ff7541' transform='translate(5 11)'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./vehicle-inspection.css">
+  <link rel="stylesheet" href="./export-download.css">
+</head>
+<body data-export-corner="left">
+  <main class="workshop">
+    <section id="inspection-stage" aria-label="车辆三维视图" data-graphics="loading">
+      <header class="hud top">
+        <a href="./" class="back" aria-label="返回主菜单">
+          <svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+          <span>返回主菜单</span>
+        </a>
+        <div class="tools">
+          <button id="reset-view" aria-label="恢复机位" title="恢复机位">
+            <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 6M4 5v5h5"/></svg>
+          </button>
+          <button id="orbit" aria-pressed="false" aria-label="自动环视" title="自动环视">
+            <svg viewBox="0 0 24 24"><path d="M5 8c-1.6.8-3 1.9-3 4 0 3 4.3 5 10 5s10-2 10-5-4.3-5-10-5H9m3-3L9 7l3 3"/><circle cx="12" cy="12" r="1"/></svg>
+          </button>
+          <button id="capture-frame" aria-label="拍照并保存 PNG" title="拍照并保存 PNG">
+            <svg viewBox="0 0 24 24"><path d="M2.5 7H7l2-3h6l2 3h4.5v12.5h-19z"/><circle cx="12" cy="13" r="4"/></svg>
+          </button>
+          <button id="expand" aria-label="切换专注视图" title="切换专注视图" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg>
+          </button>
+        </div>
+      </header>
+      <div id="loading" role="status"><i></i><span>正在装配车辆…</span></div>
+      <div id="inspection-failure" role="alert" hidden></div>
+      <div class="hud bottom">
+        <div class="readout">
+          <span id="view-caption"></span>
+          <span class="guide"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>拖动环视 · 滚轮缩放</span>
+        </div>
+        <nav id="inspection-cameras" aria-label="选择机位"></nav>
+      </div>
+      <div id="notice" role="status" hidden></div>
+      <div id="space-labels" aria-hidden="true" hidden></div>
+      <div id="mount-points" aria-hidden="true" hidden></div>
+      <div id="motion-hud" hidden data-no-i18n aria-hidden="true">
+        <svg viewBox="-132 -250 264 500" id="motion-map"></svg>
+        <div>
+          <span id="motion-corner"></span>
+          <strong id="motion-gap"></strong>
+          <b><span id="motion-a"></span> / <span id="motion-b"></span></b>
+          <span id="motion-pose"></span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <header class="heading">
+        <div class="overline">
+          <span><svg viewBox="0 0 56 40" aria-hidden="true"><path d="M3 34 20 6h29L36 25h-8l9 9H25L15 22h16l6-9H24L12 34Z"/></svg>车辆工坊</span>
+          <select data-language-select aria-label="选择语言"><option value="zh">中文</option><option value="en">English</option></select>
+        </div>
+        <h1>ROADSTER<span>02</span></h1>
+        <p>电动跑车 · 冷气推进</p>
+      </header>
+      <div class="tabs" role="tablist" aria-label="工坊工具">
+        <button id="appearance-tab" role="tab" aria-controls="appearance" aria-selected="true">外观</button>
+        <button id="hardware-tab" role="tab" aria-controls="hardware" aria-selected="false" tabindex="-1">机构</button>
+        <button id="space-tab" role="tab" aria-controls="space" aria-selected="false" tabindex="-1">空间</button>
+        <button id="capture-tab" role="tab" aria-controls="capture" aria-selected="false" tabindex="-1">导出</button>
+      </div>
+      <div id="sheets">
+        <section id="appearance" role="tabpanel" aria-labelledby="appearance-tab">
+          <div class="field finish">
+            <h2><span>车身涂装</span><button id="save-paint" class="text">应用到驾驶</button></h2>
+            <div id="liveries" role="group" aria-label="涂装方案">
+              <button data-scheme="factory" aria-pressed="true">
+                <svg viewBox="0 0 100 48" aria-hidden="true"><path fill="var(--paint)" d="M0 0H100V48H0Z"/><path fill="#fff3" d="M0 27Q37 4 100 5V9Q37 9 0 39Z"/></svg>
+                <span>原厂</span>
+              </button>
+              <button data-scheme="datum" aria-pressed="false">
+                <svg viewBox="0 0 100 48" aria-hidden="true"><path fill="#e3e6e1" d="M0 0H100V48H0Z"/><path fill="var(--paint)" d="M62 0H100V48H32Z"/><path fill="#101723" d="M76 0H100V48H46Z"/><circle cx="28" cy="21" r="12" fill="none" stroke="#101723" stroke-width="2"/><path fill="#101723" d="M28 21H38A10 10 0 0 0 28 11ZM28 21H18A10 10 0 0 0 28 31Z"/></svg>
+                <span>标定</span>
+              </button>
+              <button data-scheme="tide" aria-pressed="false">
+                <svg viewBox="0 0 100 48" aria-hidden="true"><path fill="#141e42" d="M0 0H100V48H0Z"/><path fill="#04b9ca" d="M0 46Q48 47 64 15Q77 -2 100 8V48H0Z"/><path fill="#8effe4" d="M0 41C64 41 44 -3 100 4Q76 5 63 15Q46 45 0 41"/><path fill="var(--paint)" d="M38 48Q69 42 83 22Q93 13 100 15V48Z"/></svg>
+                <span>潮汐</span>
+              </button>
+              <button data-scheme="apex" aria-pressed="false">
+                <svg viewBox="0 0 100 48" aria-hidden="true"><path fill="var(--paint)" d="M0 0H100V48H0Z"/><path fill="#101723" stroke="#e7bd72" stroke-width="3" d="M-5 19Q27 40 105 2V21Q30 47 -5 28Z"/><circle cx="43" cy="24" r="17" fill="#101723" stroke="#e7bd72" stroke-width="2"/><circle cx="43" cy="24" r="13" fill="#f7edda"/></svg>
+                <span>弧锋</span>
+              </button>
+            </div>
+            <h2><span id="paint-role" data-no-i18n>主色</span><output id="paint-name"></output></h2>
+            <div id="paints" role="group" aria-label="车漆颜色"></div>
+            <div class="trim">
+              <label for="wheel-finish">轮饰</label>
+              <select id="wheel-finish">
+                <option value="alloy">亮银</option><option value="bronze">缎光铜</option>
+                <option value="graphite">石墨黑</option><option value="ring">同色轮缘</option>
+              </select>
+              <label for="car-number">车号</label>
+              <input type="text" id="car-number" autocomplete="off" inputmode="numeric" maxlength="2" placeholder="—" title="00–99，留空隐藏" disabled>
+            </div>
+          </div>
+          <div class="field">
+            <h2>摄影灯光</h2>
+            <div class="options lighting" role="group" aria-label="选择摄影灯光">
+              <button id="studio-light" data-light="studio" aria-pressed="true"><i></i>影棚</button>
+              <button id="day-light" data-light="daylight" aria-pressed="false"><i></i>日光</button>
+              <button id="night-light" data-light="night" aria-pressed="false"><i></i>霓虹</button>
+            </div>
+          </div>
+          <div class="field paired">
+            <label for="lamp-mode">前灯</label>
+            <select id="lamp-mode">
+              <option value="off">熄灯</option><option value="drl">日行灯</option><option value="low-beam" selected>近灯</option>
+            </select>
+            <label for="display-configuration">座舱</label>
+            <select id="display-configuration">
+              <option value="experimental">实验单座</option><option value="two-seat">双座展示</option>
+            </select>
+          </div>
+          <p class="hint">座舱布局和灯光只用于展示。更改推进系统与载荷，请进入车辆改装。</p>
+        </section>
+
+        <section id="hardware" role="tabpanel" aria-labelledby="hardware-tab" hidden>
+          <div class="field">
+            <div class="options">
+              <button id="cutaway" aria-pressed="false">拆除外壳</button>
+              <button id="sweep" aria-pressed="false">自动扫查</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="suspension">悬架长度<output id="length">287 mm</output></label>
+            <input id="suspension" type="range" min=".24" max=".41" value=".287" step=".001">
+            <label for="steer">前轮中心转角<output id="angle">0°</output></label>
+            <input id="steer" type="range" min="-.49" max=".49" value="0" step=".005">
+            <p id="axis-alert" class="hint" role="status" hidden></p>
+            <label for="wing-deployment">尾翼展开<output id="wing-value">0%</output></label>
+            <input id="wing-deployment" type="range" min="0" max="1" value="0" step=".01">
+            <div class="options">
+              <button id="seal" aria-pressed="false">密封裙与风扇</button>
+              <button id="reset-pose">恢复初始姿态</button>
+            </div>
+          </div>
+          <div class="options">
+            <button id="linkage">悬架特写</button>
+            <button id="hardware-mounts">查看挂点</button>
+          </div>
+          <div class="mechanism">
+            <table>
+              <thead><tr><th>前轴机构</th><th>左前</th><th>右前</th></tr></thead>
+              <tbody>
+                <tr><th>车轮转角</th><td id="angle-FL"></td><td id="angle-FR"></td></tr>
+                <tr><th>弹簧座间距</th><td id="length-FL"></td><td id="length-FR"></td></tr>
+                <tr><th>摇臂转角</th><td id="crank-FL"></td><td id="crank-FR"></td></tr>
+              </tbody>
+            </table>
+            <p class="hint">轮角使用驾驶转向模型。摇臂与弹簧座间距为几何演示，不参与受力计算。</p>
+          </div>
+        </section>
+
+        <section id="space" role="tabpanel" aria-labelledby="space-tab" hidden>
+          <div class="field">
+            <div class="options">
+              <button id="stock" aria-pressed="true">标准车</button>
+              <button id="design" aria-pressed="false">设计草稿</button>
+            </div>
+            <div id="motion-trial" data-no-i18n hidden>
+              <span id="motion-source"></span><button class="text" id="motion-restore"></button>
+            </div>
+            <button class="wide" id="motion-open" aria-controls="motion-study" aria-expanded="false" data-no-i18n>
+              <svg viewBox="0 0 24 24"><path d="M3 4v16m18 0V4M8 8l-4 4 4 4m8 0 4-4-4-4M4 12h16"/></svg>
+              <span id="motion-title"></span>
+            </button>
+            <div id="motion-study" hidden data-no-i18n>
+              <details id="motion-fit">
+                <summary id="motion-fit-title"></summary>
+                <div id="motion-inputs"></div>
+                <p id="motion-local" class="hint"></p>
+                <div class="options">
+                  <button id="motion-example"></button>
+                  <button id="motion-apply"></button>
+                </div>
+                <p id="motion-example-hint" class="hint"></p>
+              </details>
+              <h2><span id="motion-summary" role="status"></span><button class="text" id="motion-retry"></button></h2>
+              <progress id="motion-progress" max="1" value="0"></progress>
+              <div id="motion-results" hidden>
+                <div id="motion-wheels"></div>
+                <div id="motion-controls">
+                  <button class="text" id="motion-all" aria-expanded="false" aria-controls="motion-list"></button>
+                  <button class="text" id="motion-solo" aria-pressed="false"></button>
+                </div>
+                <div id="motion-list"></div>
+                <p id="motion-comparison" class="hint" hidden></p>
+                <div id="motion-matrix">
+                  <h2><span id="motion-heading"></span><output id="motion-current"></output></h2>
+                  <div class="options">
+                    <button id="motion-reference"></button>
+                    <button id="motion-minimum"></button>
+                  </div>
+                  <div id="motion-spectrum">
+                    <span id="motion-min-angle"></span><span id="motion-centre"></span><span id="motion-max-angle"></span>
+                  </div>
+                  <div id="motion-plot">
+                    <div><span>240</span><span>mm</span><span>410</span></div>
+                    <canvas tabindex="0" id="motion-grid" width="540" height="288"></canvas>
+                  </div>
+                  <div id="motion-scale"><i></i><span id="motion-negative"></span><i></i><span id="motion-positive"></span></div>
+                  <div id="motion-intervals" hidden>
+                    <span id="motion-axis"></span>
+                    <div id="motion-bands"></div>
+                  </div>
+
+                </div>
+                <p id="motion-near" class="hint" hidden></p>
+                <p id="motion-detail" class="hint"></p>
+                <details>
+                  <summary id="motion-assumptions"></summary>
+                  <p id="motion-configuration" class="hint"></p>
+                  <p id="motion-protocol" class="hint"></p>
+                  <p id="motion-limitations" class="hint"></p>
+                </details>
+              </div>
+            </div>
+            <div class="bay-study">
+            <div id="axis-field" hidden>
+              <h2><span>合成倾角</span><output id="axis-angle"></output></h2>
+              <dl>
+                <div><dt>横向投影</dt><dd id="axis-x"></dd></div>
+                <div><dt>纵向投影</dt><dd id="axis-z"></dd></div>
+                <div><dt>向上分量</dt><dd id="axis-up"></dd></div>
+              </dl>
+              <p id="axis-legend" class="hint"></p>
+              <p id="axis-contact" role="status"></p>
+              <p class="hint">仅提示当前姿态的轮组与底板。检查其他姿态，请选「扫查运动间隙」。</p>
+            </div>
+            <h2><span>储气容积 / 毛空间</span><output id="space-fraction"></output></h2>
+            <strong id="space-size"></strong>
+            <div class="capacity-track"><div id="space-meter"></div></div>
+            <p id="space-range" class="hint"></p>
+            <p id="space-outcome" role="status"></p>
+            <p id="space-warning" role="status" hidden></p>
+            <div class="bounds">
+              <select id="space-bound" aria-label="空间假设">
+                <option value="outer">宽松估计</option><option value="inner">紧凑估计</option>
+              </select>
+              <select id="space-seat" aria-label="乘员预留">
+                <option value="experimental">实验单座</option><option value="two-seat">双座展示</option>
+              </select>
+            </div>
+            <p class="hint">色块仅比体积。未扣除壳厚、管线和安装间隙，未校核强度。</p>
+            <details>
+              <summary>舱段尺寸与预留</summary>
+              <p class="hint">宽 × 高 × 长，单位 mm。体积已扣除升力喷口的重叠区。</p>
+              <table><tbody id="space-dimensions"></tbody></table>
+              <p class="hint">估计时避开乘员、轮组运动区、车轴和底部电池。载荷按质点处理，未扣体积。</p>
+            </details>
+            </div>
+          </div>
+          <div class="field bay-study">
+            <h2 id="space-gas"></h2>
+            <dl>
+              <div><dt>初始全重</dt><dd id="space-wet"></dd></div>
+              <div><dt>干重</dt><dd id="space-dry"></dd></div>
+              <div><dt>储气质量</dt><dd id="space-charge"></dd></div>
+            </dl>
+            <p id="space-supply" class="hint"></p>
+          </div>
+          <div class="field">
+            <h2><span>推进器布局</span><button id="locate" class="text">查看挂点</button><button id="axes" class="text">查看推力轴</button></h2>
+            <dl>
+              <div><dt>升力横臂</dt><dd id="arm-x">0.59 m</dd></div>
+              <div><dt>升力纵臂</dt><dd id="arm-z">1.42 m</dd></div>
+              <div><dt>对称载荷</dt><dd id="cargo">0 kg</dd></div>
+            </dl>
+            <p id="design-hint" class="hint">挂点机位用青色标出升力喷口，橙色标出载荷质点。</p>
+          </div>
+        </section>
+
+        <section id="capture" role="tabpanel" aria-labelledby="capture-tab" hidden>
+          <div class="field">
+            <h2>
+              <span>当前机位</span>
+              <button class="text" id="finish-link" aria-controls="finish-share" aria-expanded="false">外观链接</button>
+            </h2>
+            <div id="finish-share" hidden>
+              <input type="url" id="finish-url" aria-label="外观预览链接" spellcheck="false" readonly>
+              <button class="text" id="finish-copy">复制</button>
+              <p>链接只含涂装、车漆、车号和轮饰。打开时仅预览。</p>
+            </div>
+            <button id="capture-bundle" class="primary">保存原图与条件 · ZIP</button>
+            <div class="options">
+              <button id="capture-meta">状态 JSON</button>
+              <button id="capture-glb">三维模型 GLB</button>
+            </div>
+            <p class="hint">ZIP 包含同一帧的 PNG 与相机、灯光和姿态。GLB 导出可见部件、原始材质及当前姿态。</p>
+            <p id="export-overlay" class="hint" hidden>空间色块仅进入图片和视频。GLB 通过附加数据记录舱段尺寸。</p>
+            <p id="export-clearance" class="hint" hidden data-no-i18n></p>
+            <p id="export-axes" class="hint" hidden>箭头仅进入图片和视频。GLB 保留喷口实际朝向，附带推力单位向量。</p>
+          </div>
+          <div class="field">
+            <h2>环绕拍摄</h2>
+            <button id="capture-orbit" class="wide">录制 12 秒环视 · ZIP</button>
+            <button id="capture-stop" class="wide" hidden>停止录制</button>
+            <p class="hint">锁定当前机构，录制一周 WebM 和逐帧拍摄条件。</p>
+          </div>
+          <div class="field paired">
+            <label for="inspection-quality">网格细节</label>
+            <select id="inspection-quality"><option value="ultra" selected>近景</option><option value="high">标准</option><option value="balanced">流畅</option></select>
+            <label for="surface-mode">表面诊断</label>
+            <select id="surface-mode">
+              <option value="surface">完整材质</option><option value="diffuse">漫反射</option><option value="normals">表面法线</option><option value="wireframe">三角网格</option>
+              <option value="no-shadow">关闭接收阴影</option><option value="no-environment">关闭环境反射</option>
+            </select>
+          </div>
+          <p id="inspection-status" class="hint"></p>
+        </section>
+      </div>
+      <footer>
+        <a href="./?view=design" id="open-design">车辆改装<svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      </footer>
+    </aside>
+  </main>
+  <script type="module" src="./vehicle-inspection.js"></script>
+</body>
+</html>

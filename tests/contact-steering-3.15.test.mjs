@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {RoadsterSim,DEFAULT_PARAMS} from '../dist/physics.js';
 import {RoadsterSim as BeforeSim} from './fixtures/pilot-input-3.14-before/physics.js';
+import {matchedRatings, pilotBaseline, supportAtRest} from './paired-dynamics-2.0.mjs';
 import {Quaternion} from '../dist/vendor/cannon-es.js';
 import {MODEL_VERSION} from '../dist/vehicle-models.js';
 import {MODEL_BUILD_ID} from '../dist/model-build.js';
@@ -28,11 +29,12 @@ function colliderErrorDegrees(sim){
 }
 function mechanicalEnergy(sim){
  const body=sim.body,omega=body.quaternion.conjugate().vmult(body.angularVelocity);
- return{translationJ:.5*body.mass*body.velocity.lengthSquared(),rotationJ:.5*(body.inertia.x*omega.x**2+body.inertia.y*omega.y**2+body.inertia.z*omega.z**2),gravityJ:body.mass*sim.params.gravity*body.position.y,
+ const couplingJ=sim instanceof RoadsterSim?sim.wheelStates.reduce((sum,w)=>sum+sim.params.wheelInertia*w.angularVelocityRadS*(Math.cos(w.steer)*omega.x-Math.sin(w.steer)*omega.z),0):0;
+ return{couplingJ,translationJ:.5*body.mass*body.velocity.lengthSquared(),rotationJ:.5*(body.inertia.x*omega.x**2+body.inertia.y*omega.y**2+body.inertia.z*omega.z**2),gravityJ:body.mass*sim.params.gravity*body.position.y,
   wheelRotationJ:sim.wheelStates.reduce((sum,w)=>sum+.5*sim.params.wheelInertia*w.angularVelocityRadS**2,0),springJ:sim.wheelStates.reduce((sum,w)=>sum+.5*sim.params.springRate*Math.max(0,sim.params.suspensionRest-w.suspensionLength)**2,0)};
 }
 function rollingInitialState(sim,speedKmh,{y=.62,z=-12,settle=true}={}){
- sim.body.position.set(0,y,z);if(settle)for(let i=0;i<180;i++)sim._advance(DT,{brake:1});
+ sim.body.position.set(0,y,z);if(settle)supportAtRest(sim);
  sim.body.velocity.set(0,0,speedKmh/3.6);sim.wheelStates.forEach(w=>w.angularVelocityRadS=speedKmh/3.6/sim.params.wheelRadius);
 }
 function run(id,variant,sim,steps,inputAt=()=>({}),extra={}){
@@ -97,19 +99,19 @@ for(const config of [{id:'full-width-10cm-90',speed:90,height:.1,single:false,re
  // resolution. The old exact trajectory assertion would freeze that defect.
  // Keep both trajectories; the independent multi-rate SAT/energy test owns
  // contact convergence rather than replacing it with this 120 Hz comparison.
- check(config.id+' retains identical declared geometry, initial rolling speed and physical ratings for the changed contact method',get(config.id).fixtureGeometryHash===get(config.id,'before').fixtureGeometryHash&&get(config.id).initialSpeedKmh===get(config.id,'before').initialSpeedKmh&&JSON.stringify(get(config.id).parameters)===JSON.stringify(get(config.id,'before').parameters));
+ check(config.id+' retains identical declared geometry, initial rolling speed and physical ratings for the changed contact method',get(config.id).fixtureGeometryHash===get(config.id,'before').fixtureGeometryHash&&get(config.id).initialSpeedKmh===get(config.id,'before').initialSpeedKmh&&matchedRatings(get(config.id,'before').parameters,get(config.id).parameters));
 }
 check('The severe asymmetric 120 Hz strike remains recorded as an adverse outcome',get('single-wheel-10cm-90').physicalOutcome==='vehicle-upset'&&!get('single-wheel-10cm-90').solverFault,{fullWidth120HzOutcome:get('full-width-10cm-90').physicalOutcome,convergenceEvidence:`contact-convergence-${REPORT_VERSION}.json`,scope:'No full-width contact convergence conclusion is drawn from this single caller interval.'});
 check('Default lift-off regen remains 2600 N and its slower curb impact is distinguished from initial speed',DEFAULT_PARAMS.regenForce===2600&&get('default-regen-2cm-initial20').firstFixtureContact.preIntegrationSpeedKmh<10&&get('passive-2cm-initial20').firstFixtureContact.preIntegrationSpeedKmh>19,{defaultPreImpactKmh:get('default-regen-2cm-initial20').firstFixtureContact.preIntegrationSpeedKmh,passivePreImpactKmh:get('passive-2cm-initial20').firstFixtureContact.preIntegrationSpeedKmh});
 check('All cases retain the original grip and suspension bounds and finite integration',cases.every(c=>!c.solverFault&&c.maxGripUse<=1+1e-8&&c.minSuspensionM.every(x=>x>=c.parameters.suspensionMin-1e-9)&&c.maxSuspensionM.every(x=>x<=c.parameters.suspensionRest+c.parameters.suspensionDroop+1e-9)));
 
 const traceName=`contact-steering-${REPORT_VERSION}.ndjson.gz`,trace=gzipSync(Buffer.from(rows.join('\n')+'\n'),{level:9});writeFileSync(new URL('../qa/'+traceName,import.meta.url),trace);
-const sourcePaths=['dist/physics.js','dist/vehicle-models.js','dist/tire-dynamics.js','dist/simulation-safety.js'];
+const sourcePaths=['tests/paired-dynamics-2.0.mjs','dist/physics.js','dist/physics-kernel-319.js','dist/resource-wheels.js','dist/vehicle-momentum.js','dist/vehicle-models.js','dist/tire-dynamics.js','dist/simulation-safety.js'];
 const report={schema:'roadster-wheel-collider-steering-regression',version:1,createdAt:new Date().toISOString(),modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,status:checks.every(c=>c.passed)?'passed-with-retained-adverse-outcomes':'failed',physicsHz:HZ,
- baseline:JSON.parse(readFileSync(new URL('./fixtures/pilot-input-3.14-before/provenance.json',import.meta.url),'utf8')),scope:'Physical wheel-orientation synchronization and reset regression, with 3.16 finite-radius support and contact refinement active. Before/after use the same current helper dependencies and declared fixture geometry. No target-GPU, real keyboard, city-route or general curb-recovery claim.',
+ baseline:pilotBaseline(),scope:'Physical wheel-orientation synchronization and reset regression, with 3.16 finite-radius support and contact refinement active. Before/after use the same current helper dependencies and declared fixture geometry. No target-GPU, real keyboard, city-route or general curb-recovery claim.',
  sourceHashes:Object.fromEntries(sourcePaths.map(p=>[p,sha(readFileSync(new URL('../'+p,import.meta.url)))])),checks,cases,resets,trace:{file:traceName,frequencyHz:HZ,samples:rows.length,sha256:sha(trace),compressedBytes:trace.length},
  retainedAdverseOutcomes:cases.filter(c=>c.variant==='after'&&c.physicalOutcome==='vehicle-upset').map(c=>({id:c.id,outcome:c.physicalOutcome,maxTiltDeg:c.maxTiltDeg,maxPenetrationM:c.maxPenetrationM,trajectoryUnchanged:c.trajectorySha256===get(c.id,'before').trajectorySha256})),
- limits:['This regression does not accept 90 km/h curb recoverability. The full-width 120 Hz result changes, but finer 480/960/1920 Hz references contradict a converged trajectory; see contact-convergence report.','The 20 km/h wheel/rail fixture demonstrates correct contact geometry, not a general handling or safety improvement.','The default-regen approach starts at 20 km/h but reaches the curb more slowly. The passive regen=0 fixture is declared test setup only; production default is unchanged.','Energy channels omit tyre deformation and exact discontinuous contact-spring work. They are diagnostics, not a complete vehicle impact model.']};
+ limits:['This regression does not accept 90 km/h curb recoverability. The full-width 120 Hz result changes, but finer 480/960/1920 Hz references contradict a converged trajectory; see contact-convergence report.','The 20 km/h wheel/rail fixture demonstrates correct contact geometry, not a general handling or safety improvement.','The energy split includes the wheel-body cross term only for the coupled 2.0 solver. The legacy implementation integrates independent rotation.','The default-regen approach starts at 20 km/h but reaches the curb more slowly. The passive regen=0 fixture is declared test setup only; production default is unchanged.','Energy channels omit tyre deformation and exact discontinuous contact-spring work. They are diagnostics, not a complete vehicle impact model.']};
 writeFileSync(new URL(`../qa/contact-steering-${REPORT_VERSION}.json`,import.meta.url),JSON.stringify(report,null,2)+'\n');
 assert.ok(checks.every(c=>c.passed),checks.filter(c=>!c.passed).map(c=>c.name).join('\n'));
 console.log(JSON.stringify({checks:checks.length,cases:cases.length,samples:rows.length,traceBytes:trace.length,retainedAdverseOutcomes:report.retainedAdverseOutcomes}));

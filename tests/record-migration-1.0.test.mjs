@@ -11,10 +11,20 @@ assert.equal(replayEligibility(record).exact,false);assert.equal(replayEligibili
 const createSim=s=>new RoadsterSim(s.params,{world:s.worldType}),sim=createSim(record.initialSnapshot.physical);
 assert.throws(()=>prepareRecordedStateForCurrentModel(record,sim),/迁移器/);
 const mapped=prepareRecordedStateForCurrentModel(record,sim,{recompute:true});
-assert.deepEqual(mapped.compatibility.migration.changed,['modelVersion','params.liftOffBraking']);
-assert.deepEqual(mapped.compatibility.migration.addedDefaultState,[]);
-const {liftOffBraking,...originalParams}=mapped.physical.params;assert.equal(liftOffBraking,true);
-assert.deepEqual({...mapped.physical,params:originalParams,modelVersion:'3.24.0'},record.initialSnapshot.physical);
+const defaults={liftOffBraking:true,liftArmX:.59,liftArmZ:1.42,liftCantXDeg:0,liftCantZDeg:0,payloadKg:0,payloadArmX:.35,payloadArmZ:.65};
+const migration=mapped.compatibility.migration;
+assert.deepEqual(migration.geometryMapping.from,record.initialSnapshot.physical.geometryIdentity);
+assert.deepEqual(migration.geometryMapping.to,sim.exportState().geometryIdentity);
+assert.notEqual(migration.geometryMapping.from.signature,migration.geometryMapping.to.signature);
+assert.deepEqual(migration.changed,['modelVersion','geometryIdentity',...Object.keys(defaults).map(k=>'params.'+k)]);
+assert.deepEqual(migration.addedDefaultState,[]);
+assert.deepEqual(Object.keys(migration.parameterMapping),Object.keys(defaults));
+const originalParams={...mapped.physical.params};
+for(const [key,value]of Object.entries(defaults)){
+  assert.equal(originalParams[key],value);assert.equal(migration.parameterMapping[key].value,value);
+  assert.ok(migration.parameterMapping[key].meaning);delete originalParams[key];
+}
+assert.deepEqual({...mapped.physical,geometryIdentity:migration.geometryMapping.from,params:originalParams,modelVersion:'3.24.0'},record.initialSnapshot.physical);
 sim.importState(mapped.physical);
 const result=await executeExperiment(record,{createSim,recompute:true,yieldEvery:0});
 assert.equal(result.status,'completed');assert.equal(result.completedSteps,record.stepCount);

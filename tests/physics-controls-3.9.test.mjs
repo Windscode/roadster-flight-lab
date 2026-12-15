@@ -6,19 +6,68 @@ import {RoadsterSim,DEFAULT_PARAMS,PHYSICS_HZ} from '../dist/physics.js';
 import {roadWheelAngle,MODEL_VERSION,nozzleExhaustVelocity} from '../dist/vehicle-models.js';
 import {integrateWheel} from '../dist/tire-dynamics.js';
 import {Quaternion,Vec3} from '../dist/vendor/cannon-es.js';
-import {flatFixture,wheelBudgetFixture,steeringFixture,levelFixture,cityBendFixture,PHYSICS_39_BASE} from './physics-fixtures-3.9.mjs';
+import {WHEEL_LOCATIONS} from '../dist/resource-wheels.js';
+import {flatFixture,steeringFixture,levelFixture,cityBendFixture,PHYSICS_39_BASE} from './physics-fixtures-3.9.mjs';
 
 const dt=1/PHYSICS_HZ,checks=[],evidence={};
-const baseline=JSON.parse(readFileSync(new URL('../qa/physics-controls-3.9-baseline.json',import.meta.url)));
+// Values transcribed verbatim from v1.4.0:qa/physics-controls-3.9-baseline.json.
+// SHA-256 (LF) 5e91998042cfe38213bbf93bb0e5cbd48d61a80bea0d5b779a17a54091a96536.
+// Keep the small historical comparison independent of archived QA reports.
+const baseline={
+  sourceCommit:'a25b228a6d56f358cba24106ce897e1cb5c99bc1',
+  wheelBudgets:[[4,721373.010166619],[3,885719.1767803485],[2,1060920.7494797613]]
+    .map(([grounded,mechanicalPowerW])=>({grounded,mechanicalPowerW,tcs:true,speedMps:30})),
+  steering:[
+    [8,7.877656107671159,.878080971185896],
+    [15,25.954337428968696,.507442912580919],
+    [25,71.63876261322154,.2984582217564294],
+    [40,194.7208896994943,.18315783811674935]
+  ].map(([initialSpeedMps,radiusM,yawAtHalfSecondRadS])=>({initialSpeedMps,radiusM,yawAtHalfSecondRadS})),
+  cityBend:{maxCrossTrackErrorM:2.2454887955246576},
+  armedSuctionLevel:{after:{rollDeg:-39.672063134497556,stabilizationActive:false}}
+};
 assert.equal(baseline.sourceCommit,PHYSICS_39_BASE);
 const check=(name,fn)=>{fn();checks.push({name,status:'PASS'});console.log('PASS: '+name);};
 const close=(a,b,tol,label)=>assert.ok(Math.abs(a-b)<=tol,`${label}: ${a} vs ${b} (tolerance ${tol})`);
 const run=(sim,seconds,input={})=>{for(let i=0;i<Math.round(seconds*120);i++){sim._advance(dt,typeof input==='function'?input(i*dt,i):input);assert.equal(sim._fault,null);}return sim.telemetry();};
 const physical=sim=>JSON.stringify([sim.body.position,sim.body.velocity,sim.body.quaternion,sim.body.angularVelocity]);
 
+// A former fixture stubbed _raySurface, which the finite-radius tyre no longer
+// queries. Place actual isolated suspension supports and verify the load on
+// every wheel. This is a one-step motor test, not a balanced vehicle pose.
+function wheelBudgetFixture(Sim,{grounded,tcs,speed,throttle=1,dt=1/120,omegaScale=1}) {
+  const sim=new Sim({tractionAssist:tcs}),p=sim.params;
+  for(const b of [...sim.world.bodies])if(b!==sim.body)sim.world.removeBody(b);
+  sim.body.mass=2400;
+  sim.body.position.set(0,p.suspensionRest+p.wheelRadius-.06-6000/p.springRate,0);
+  sim.body.velocity.set(0,0,speed);
+  for(const w of sim.wheelStates)w.angularVelocityRadS=speed*omegaScale/p.wheelRadius;
+  for(let i=0;i<grounded;i++){
+    const [x,,z]=WHEEL_LOCATIONS[i];
+    sim._addBox('support-'+i,'test',[.6,.2,.65],[x,-.1,z]);
+  }
+  sim._wheels(dt,{throttle,brake:0,steer:0});
+  const accounting=sim._driveAccounting;
+  assert.equal(sim._contactCount,grounded);
+  const wheels=sim.wheelStates.map((w,i)=>{
+    assert.equal(w.contact,i<grounded);
+    close(w.normalLoadN,w.contact?6000:0,1e-8,'Measured support load');
+    if(w.contact)assert.equal(w.contactObjectId,'support-'+i);
+    close(accounting.shares[i],tcs?(w.contact?1/grounded:0):.25,1e-12,'Drive allocation');
+    return {contact:w.contact,requestedTorqueNm:w.requestedDriveTorqueNm,
+      actualTorqueNm:w.driveTorqueNm,normalLoadN:w.normalLoadN};
+  });
+  const power=sim._motorWork*.9/dt;
+  close(power,accounting.mechanicalPowerW,1e-8,'Power ledger');
+  close(wheels.reduce((sum,w)=>sum+Math.abs(w.actualTorqueNm),0),accounting.actualTorqueNm,1e-8,'Torque ledger');
+  if(grounded&&Math.abs(speed)===30&&omegaScale===1)assert.ok(power>0);
+  return {grounded,tcs,speedMps:speed,dt,omegaScale,electricalEnergyJ:sim._motorWork,
+    mechanicalPowerW:power,accounting,wheels};
+}
+
 check('One four-wheel drive budget survives partial contacts, TCS and actual substep mechanical-work limits',()=>{
   const rows=[];
-  for(const speed of [-30,0,.1,8,30,60])for(const grounded of [4,3,2,0])for(const tcs of [true,false]){
+  for(const speed of [-30,0,.1,8,30,60])for(const grounded of [4,3,2,1,0])for(const tcs of [true,false]){
     const row=wheelBudgetFixture(RoadsterSim,{speed,grounded,tcs,throttle:speed<0?-1:1});rows.push(row);
     const a=row.accounting;
     assert.ok(a.requestedTorqueNm<=a.torqueBudgetNm+1e-9,'Ground and airborne requests share the one declared vehicle budget');
@@ -31,12 +80,12 @@ check('One four-wheel drive budget survives partial contacts, TCS and actual sub
     if(!tcs)assert.ok(row.wheels.every(w=>Math.abs(w.requestedTorqueNm)>0),'No-TCS airborne spin consumes its own fixed share');
   }
   const stress=[];
-  for(const hz of [60,120,240])for(const grounded of [4,3,2,0])for(const omegaScale of [.1,3]){
+  for(const hz of [60,120,240])for(const grounded of [4,3,2,1,0])for(const omegaScale of [.1,3]){
     const row=wheelBudgetFixture(RoadsterSim,{speed:30,grounded,tcs:false,dt:1/hz,omegaScale});
     assert.ok(row.mechanicalPowerW<=700000+1e-8);stress.push({hz,grounded,omegaScale,powerW:row.mechanicalPowerW});
   }
   const reportedBefore=baseline.wheelBudgets.filter(r=>r.speedMps===30&&r.tcs&&r.grounded>0);
-  [721373.010166619,885719.1767803485,1060920.7494797613].forEach((v,i)=>close(reportedBefore[i].mechanicalPowerW,v,1e-6,'Independent 3.8 reproduction'));
+  assert.equal(reportedBefore.length,3);assert.ok(reportedBefore.every(r=>r.mechanicalPowerW>700000));
   evidence.driveBudget={before:reportedBefore,after:rows.filter(r=>r.speedMps===30&&r.tcs&&r.grounded>0),operatingCases:rows,physicalStepStress:stress,
     policy:'TCS on: normalized load shares, zero drive torque for unloaded wheels. TCS off: 25% torque and power per wheel, including airborne spin. No redistribution of unused power within a substep.',
     limiter:'Analytic conservative midpoint-work bound from spin inertia and friction-circle contact torque; a small amount of rated power may remain unused.'};
@@ -51,25 +100,39 @@ check('Mechanical/electrical accounting remains physical during free spin and co
     free.push({sign,hz,shaftWorkJ:r.driveWorkJ,wheelEnergyIncreaseJ:w.wheelEnergyJ-before,powerW:r.driveWorkJ*hz});
   }
   const sim=flatFixture(RoadsterSim);run(sim,.4,{throttle:.45});const startElectrical=sim._energyUsed*3.6e6;
-  let motorElectricalJ=0,shaftJ=0,maxPowerW=0,maxTorqueExcessNm=0;const contacts=[];
+  let motorElectricalJ=0,recoveredJ=0,shaftJ=0,maxPowerW=0,maxTorqueExcessNm=0;const contacts=[];
   run(sim,10,(time)=>({throttle:time<3?.4:0,lift:time<3?1:-1}),);
   // Replay the same maneuver from a fresh deterministic vehicle while keeping
   // the accounting of every real rigid-body step, including re-contact.
-  const trace=flatFixture(RoadsterSim);run(trace,.4,{throttle:.45});
+  // Account each refined slice, including electrical recovery on re-contact.
+  class MeteredSim extends RoadsterSim {
+    _advanceContactSlice(dt,raw,observe) {
+      super._advanceContactSlice(dt,raw,observe);
+      const a=this._driveAccounting;
+      motorElectricalJ+=a.electricalWorkJ;shaftJ+=a.mechanicalWorkJ;
+      recoveredJ+=a.electricalRecoveredWorkJ;
+      close(a.electricalRecoveredWorkJ,a.regenMechanicalWorkJ*this.params.regenEfficiency,1e-9,'Recovery conversion');
+      maxPowerW=Math.max(maxPowerW,a.mechanicalPowerW);
+      maxTorqueExcessNm=Math.max(maxTorqueExcessNm,a.actualTorqueNm-a.torqueBudgetNm);
+      assert.ok(a.mechanicalPowerW<=this.params.motorPower+1e-8);
+      assert.ok(a.actualTorqueNm<=a.torqueBudgetNm+1e-8);
+    }
+  }
+  const trace=flatFixture(MeteredSim);run(trace,.4,{throttle:.45});
+  motorElectricalJ=recoveredJ=shaftJ=maxPowerW=maxTorqueExcessNm=0;
   const before=trace._energyUsed*3.6e6;
   for(let i=0;i<1200;i++){
     trace._advance(dt,{throttle:i<360?.4:0,lift:i<360?1:-1});assert.equal(trace._fault,null);
-    const a=trace._driveAccounting;motorElectricalJ+=a.electricalWorkJ;shaftJ+=a.mechanicalWorkJ;
-    maxPowerW=Math.max(maxPowerW,a.mechanicalPowerW);maxTorqueExcessNm=Math.max(maxTorqueExcessNm,a.actualTorqueNm-a.torqueBudgetNm);
+
     if(contacts.at(-1)?.count!==trace._contactCount)contacts.push({timeS:(i+1)/120,count:trace._contactCount,wheelOmegaRadS:trace.wheelStates.map(w=>w.angularVelocityRadS)});
-    assert.ok(a.mechanicalPowerW<=trace.params.motorPower+1e-8);assert.ok(a.actualTorqueNm<=a.torqueBudgetNm+1e-8);
     assert.ok(trace.wheelStates.every(w=>Number.isFinite(w.angularVelocityRadS)&&w.gripUse<=1+1e-10));
   }
   assert.ok(contacts.some(c=>c.count===0)&&contacts.at(-1).count===4);assert.equal(trace.mode,'drive');assert.ok(trace._thrustN<.01);
-  close((trace._energyUsed*3.6e6-before)-800*10,motorElectricalJ,1e-7,'Battery ledger equals motor input plus existing 800 W auxiliaries');
+  assert.ok(recoveredJ>0&&recoveredJ<motorElectricalJ);
+  close((trace._energyUsed*3.6e6-before)-800*10,motorElectricalJ-recoveredJ,1e-7,'Battery ledger equals motor plus 800 W auxiliaries less recovery');
   close(motorElectricalJ*.9,shaftJ,1e-7,'Accumulated electrical / shaft energy');
   close(sim._energyUsed*3.6e6-startElectrical,trace._energyUsed*3.6e6-before,1e-8,'Repeated physical contact maneuver accounting');
-  evidence.contactAndEnergy={freeSpin:free,rigidBodyContactTransitions:contacts,maxMechanicalPowerW:maxPowerW,maxTorqueBudgetExcessNm:maxTorqueExcessNm,motorElectricalJ,shaftJ,auxiliaryPowerW:800,
+  evidence.contactAndEnergy={freeSpin:free,rigidBodyContactTransitions:contacts,maxMechanicalPowerW:maxPowerW,maxTorqueBudgetExcessNm:maxTorqueExcessNm,motorElectricalJ,recoveredJ,shaftJ,auxiliaryPowerW:800,
     limits:'The one-step partial-contact fixtures are deterministic load fixtures. This takeoff/landing trace is a separate full Cannon trajectory, not a curb-traversal claim. External gas compressor power is off-board.'};
 });
 
@@ -152,5 +215,5 @@ const maximumTrimAngle=axis=>{let lo=0,hi=90;for(let i=0;i<40;i++){const mid=(lo
 authoritySim.setSupplyMode('finite');
 evidence.thrustAuthority={...authority,gasInitialMassKg:authoritySim.gasInitialMass,dryMassKg:p.dryMass,gasTemperatureK:p.gasTemperatureK,exhaustVelocityMps:ve,hoverMassFlowKgS:authority.weightN/ve,allMainNozzlesFlowKgS:80000/ve,finiteHoverBudgetS:authoritySim.telemetry().hoverSecondsEstimate,staticPureRollLimitDeg:maximumTrimAngle(new Vec3(0,0,1)),staticPurePitchLimitDeg:maximumTrimAngle(new Vec3(1,0,0)),inertiaKgm2:{...authoritySim.body.inertia},ratedNozzles:authoritySim._nozzles.map(n=>({id:n.id,position:{...n.position},direction:{...n.direction},ratedForceN:n.kind==='lift'?p.liftNozzleMax:n.kind==='roll'?p.sideNozzleMax:p.axialNozzleMax})),classification:'All installed masses, inertias, nozzle layout and force ceilings are explicit engineering/playable-lab hypotheses. The gas law and nozzle thermodynamic relation are physics-based; no Tesla actuator calibration has been identified.'};
 
-const paths=['dist/physics.js','dist/vehicle-models.js','dist/tire-dynamics.js','dist/simulation-snapshot.js','dist/control-observation.js'];
+const paths=['dist/physics.js','dist/physics-kernel-319.js','dist/vehicle-momentum.js','dist/energy-model.js','dist/resource-wheels.js','dist/vehicle-models.js','dist/tire-dynamics.js','dist/simulation-snapshot.js','dist/control-observation.js'];
 writeFileSync(new URL(`../qa/physics-controls-${REPORT_VERSION}.json`,import.meta.url),JSON.stringify({status:'passed',modelVersion:MODEL_VERSION,generatedAt:new Date().toISOString(),baselineCommit:PHYSICS_39_BASE,sourceSha256:Object.fromEntries(paths.map(path=>[path,createHash('sha256').update(readFileSync(new URL('../'+path,import.meta.url))).digest('hex')])),checks,evidence,limits:['Numerical physics and control validation only; no GPU-rendered driving feel, visuals or device FPS claim.','Rated thrust is deliberately unchanged. Finite gas, valve lag, asymmetric actuator failure, unilateral lift and coupled allocation remain physical limitations.','ABS is not ESC. The drive-power repair does not retune ABS to guarantee universal shorter stopping distances.']},null,2)+'\n');

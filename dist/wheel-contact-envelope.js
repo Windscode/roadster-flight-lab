@@ -3,10 +3,10 @@ import {AABB,Vec3,Shape} from './vendor/cannon-es.js';
 // Continuous rounded tread support: a radius-R sphere clipped to the existing
 // axle half-width. The centre section retains the declared circular tyre
 // radius; the shoulders have radius sqrt(R² - x²). This explicit crown is an
-// engineering support approximation, not an OEM tyre profile or a replacement
-// for the independently retained 20-sided rigid wheel-stop collider.
+// engineering support approximation shared by the hard-stop collider.
 // Analytic face/edge contacts avoid choosing one of three flat width stations:
 // that old hard minimum jumped a whole half-width at arbitrarily small camber.
+export const WHEEL_HALF_WIDTH_M=.1325;
 const EDGES=[[0,1],[0,2],[0,4],[1,3],[1,5],[2,3],[2,6],[3,7],[4,5],[4,6],[5,7],[6,7]];
 const EPS=1e-8;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -40,7 +40,7 @@ function crownEdge(a,b,radius,halfWidth,accept){
   }
 }
 
-export function circularWheelSupport(world,{mount,up,forward,radius,halfWidth=.1325,minLength,maxLength},result){
+export function circularWheelSupport(world,{mount,up,forward,radius,halfWidth=WHEEL_HALF_WIDTH_M,minLength,maxLength},result){
   result.reset();result.wheelSupport=null;
   const right=up.cross(forward);right.normalize();
   const end=mount.vsub(up.scale(maxLength)),pad=radius+halfWidth;

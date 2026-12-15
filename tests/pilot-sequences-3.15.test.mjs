@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {RoadsterSim} from '../dist/physics.js';
 import {RoadsterSim as BeforeSim} from './fixtures/pilot-input-3.14-before/physics.js';
+import {matchedRatings, pilotBaseline, supportAtRest} from './paired-dynamics-2.0.mjs';
 import {driverAxes} from '../dist/controls.js';
 import {InputSession} from '../dist/input-session.js';
 import {getRuntimeIdentity} from '../dist/runtime-identity.js';
@@ -73,7 +74,7 @@ function fixture(Sim,config){
  for(const body of [...sim.world.bodies])if(body!==sim.body&&body.userData?.id!=='ground')sim.world.removeBody(body);
  sim.geometry=sim.geometry.filter(g=>g.id==='ground');sim.reset('free');
  sim.body.position.set(0,config.air?20:.62,-350);
- if(!config.air)for(let i=0;i<180;i++)sim.advanceFixed({brake:1},DT);
+ if(!config.air)supportAtRest(sim);
  else sim.setMode('hover');
  sim.setStabilizationMode(config.g?'level':'off');
  // These are pre-recording initial conditions, not controls or corrections.
@@ -139,13 +140,13 @@ function run(config,variant,Sim){
  traceRows.push(JSON.stringify({recordType:'case-end',caseId:config.id,variant,summary}));
  results.push(summary);ingress.close();return summary;
 }
-const baseline=JSON.parse(readFileSync(new URL('./fixtures/pilot-input-3.14-before/provenance.json',import.meta.url),'utf8'));
+const baseline=pilotBaseline();
 traceRows.push(JSON.stringify({recordType:'header',schema:'roadster-pilot-sequence-trace',version:1,identity:getRuntimeIdentity(),physicsHz:HZ,source:'Synthetic JSDOM KeyboardEvent dispatch, production InputSession and driverAxes, actual bounded 120 Hz solver',baseline,initialization:'All body position/velocity and wheel-speed assignments occur before InputSession creation. Each recorded interval receives only browser events and fixed-step inputs; no position/attitude corrections, reset, refill, X, or automatic maneuver commands.'}));
 for(const config of selections)for(const [variant,Sim]of [['before',BeforeSim],['after',RoadsterSim]])run(config,variant,Sim);
 const after=results.filter(r=>r.variant==='after'),before=results.filter(r=>r.variant==='before');
 const find=(id,variant='after')=>results.find(r=>r.id===id&&r.variant===variant);
 check('18 pairwise selections cover every ground/air x initial G x 0/20/50 km/h combination',new Set(selections.map(c=>[c.air,c.g,c.speedKmh].join(':'))).size===12&&selections.length===18);
-check('Before and after start with exactly matching declared physical conditions and fixture geometry',after.every(r=>r.initialPhysicalSHA256===find(r.id,'before').initialPhysicalSHA256&&r.initialGeometryId===find(r.id,'before').initialGeometryId&&JSON.stringify(r.initialParameters)===JSON.stringify(find(r.id,'before').initialParameters)));
+check('Before and after start with exactly matching declared physical conditions and fixture geometry',after.every(r=>r.initialPhysicalSHA256===find(r.id,'before').initialPhysicalSHA256&&r.initialGeometryId===find(r.id,'before').initialGeometryId&&r.fixtureGeometrySHA256===find(r.id,'before').fixtureGeometrySHA256&&matchedRatings(find(r.id,'before').initialParameters,r.initialParameters)));
 check('All initial translational speeds and all four wheel speeds match the prescribed rolling initial condition',results.every(r=>Math.abs(r.initial.velocity.z-r.configuration.speedKmh/3.6)<1e-12&&r.initial.wheels.every(w=>Math.abs(w.angularVelocityRadS-r.configuration.speedKmh/3.6/r.initialParameters.wheelRadius)<1e-12)));
 check('All keydown/keyup/repeat receipts are dispatched JSDOM KeyboardEvents, explicitly synthetic',results.every(r=>r.allReceiptsAreSyntheticKeyboardEvents&&r.invariants.allScheduledEventsReceived&&r.repeatCount>=2));
 check('InputSession records every one of the actual 120 Hz steps without journal eviction',results.every(r=>r.steps===STEPS&&r.journal.physicalStepCount===STEPS&&r.journal.droppedEvents===0));
@@ -160,10 +161,10 @@ check('All sequence integrations remain finite and commands/forces stay within a
 const comparisons=after.map(r=>{const old=find(r.id,'before');return{id:r.id,initialSpeedKmh:r.configuration.speedKmh,initialSupport:r.configuration.air?'airborne':'ground-supported',initialG:r.configuration.g,pressOrder:r.configuration.order,pressGapSteps:r.configuration.gap,releaseOrder:r.configuration.release,gToggleAt:r.configuration.toggleAt??null,before:{maxPitchWhileRequestedDeg:old.maxPitchWhileRequestedDeg,peakReferencePitchRateDegS:old.peakReferencePitchRateDegS,gSuppressedSteps:old.legacyGSuppressedSteps,hullContactSteps:old.hullContactSteps},after:{maxPitchWhileRequestedDeg:r.maxPitchWhileRequestedDeg,peakReferencePitchRateDegS:r.peakReferencePitchRateDegS,acceptedFlightPitchSteps:r.acceptedFlightPitchSteps,groundRestrictedSteps:r.groundPitchSteps,hullContactSteps:r.hullContactSteps},trajectoryChanged:r.physicalTrajectorySHA256!==old.physicalTrajectorySHA256};});
 const traceName=`pilot-sequences-${REPORT_VERSION}.ndjson.gz`,trace=gzipSync(Buffer.from(traceRows.join('\n')+'\n'),{level:9});
 writeFileSync(new URL('../qa/'+traceName,import.meta.url),trace);
-const sourcePaths=['dist/physics.js','dist/input-session.js','dist/controls.js','dist/pilot-input-intent.js','dist/main.js','dist/vehicle-models.js','dist/tire-dynamics.js','dist/control-observation.js','dist/simulation-safety.js','tests/pilot-sequences-3.15.test.mjs'];
+const sourcePaths=['tests/paired-dynamics-2.0.mjs','dist/physics-kernel-319.js','dist/resource-wheels.js','dist/vehicle-momentum.js','dist/physics.js','dist/input-session.js','dist/controls.js','dist/pilot-input-intent.js','dist/main.js','dist/vehicle-models.js','dist/tire-dynamics.js','dist/control-observation.js','dist/simulation-safety.js','tests/pilot-sequences-3.15.test.mjs'];
 const report={schema:'roadster-pilot-input-sequence-regression',version:1,createdAt:new Date().toISOString(),...getRuntimeIdentity(),physicsHz:HZ,status:checks.every(c=>c.passed)?'passed-with-retained-before-failures':'failed',baseline,
  environment:{keyboard:'JSDOM KeyboardEvent with isTrusted=false; synthetic event dispatch, not OS/hardware input',jsdomVersion:require(require.resolve('jsdom/package.json',{paths:[dirname(require.resolve(jsdomModule))]})).version,domAdapter:'Open, focused pilot surface only. Production InputSession and driverAxes are imported; G non-repeat action behavior is adapted from main.js. Full main/UI event routing is not executed.',solver:'Production current and immutable 3.14-physics fixture, each through public advanceFixed at 120 Hz; shared current helper dependencies as recorded in baseline provenance.',supplyMode:'bench',geometry:'Isolated original ground collider; no city obstacle or route acceptance.'},
- fixture:{groundHeightM:.62,airborneHeightM:20,positionZ:-350,groundSettlingSteps:180,initialSpeedsKmh:[0,20,50],wheelInitialization:'omega = initialSpeedMps / production wheelRadius for every wheel, after settling and before any journal event',mutationBoundary:'All fixture state assignments precede journal creation. No body, velocity, pose, mass, grip, thrust, wheel-state or source-parameter mutation during the recorded interval.',pressStep:FIRST_PRESS,releaseStep:FIRST_RELEASE,releaseGapSteps:RELEASE_GAP,wReleaseStep:W_RELEASE,recordedStepsPerCase:STEPS,statisticsHz:120,decimation:false},
+ fixture:{groundHeightM:after.find(r=>!r.configuration.air).initial.position.y,airborneHeightM:20,positionZ:-350,groundSettlingSteps:0,groundSupport:"Four measured wheel loads at analytical spring equilibrium, before journal creation",initialSpeedsKmh:[0,20,50],wheelInitialization:'omega = initialSpeedMps / production wheelRadius for every wheel, at the common initial condition before any journal event',mutationBoundary:'All fixture state assignments precede journal creation. No body, velocity, pose, mass, grip, thrust, wheel-state or source-parameter mutation during the recorded interval.',pressStep:FIRST_PRESS,releaseStep:FIRST_RELEASE,releaseGapSteps:RELEASE_GAP,wReleaseStep:W_RELEASE,recordedStepsPerCase:STEPS,statisticsHz:120,decimation:false},
  sourceHashes:Object.fromEntries(sourcePaths.map(path=>[path,sha(readFileSync(new URL('../'+path,import.meta.url)))])),checks,comparisons,cases:results,
  retainedBeforeFailures:before.filter(r=>r.legacyGSuppressedSteps>0).map(r=>({caseId:r.id,reason:'A received pitch=1 request was present in hover mode while the historical G level controller remained active; the recorded reference/motion is preserved, not replaced by a candidate diagnostic.',suppressedSteps:r.legacyGSuppressedSteps,first:r.firstLegacyGSuppression,trajectorySHA256:r.physicalTrajectorySHA256})),
  observedContactOutcomes:results.filter(r=>r.hullContactSteps>0).map(r=>({id:r.id,variant:r.variant,hullContactSteps:r.hullContactSteps,maximumPenetrationM:r.maximumContactPenetrationM,meaning:'Contact response is retained. Accepted pitch input does not certify successful takeoff, clearance, landing or recovery.'})),

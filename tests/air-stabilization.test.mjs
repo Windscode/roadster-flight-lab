@@ -1,7 +1,9 @@
 import {REPORT_VERSION} from '../scripts/qa-report-version.mjs';
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
-import {telemetryRow,TELEMETRY_COLUMNS} from '../dist/telemetry.js';
+import {ExperimentRecorder} from '../dist/experiment-records.js';
+import {buildTape} from '../dist/review-solver.js';
+import {alignmentCSV,compareClocks} from '../dist/review-tape.js';
 import {RoadsterSim,PHYSICS_HZ} from '../dist/physics.js';
 const dt=1/PHYSICS_HZ;
 const airborne=(roll=70,supplyMode='finite')=>{const s=new RoadsterSim({supplyMode});for(const b of [...s.world.bodies])if(b!==s.body&&b.userData?.id!=='ground')s.world.removeBody(b);s.reset('free');s.body.position.set(0,32,-350);s.body.previousPosition.copy(s.body.position);s.body.quaternion.setFromEuler(.25,0,roll*Math.PI/180,'YXZ');s.body.angularVelocity.set(.4,-.1,.5);s.body.velocity.set(2,-1,1);s.setAirStabilization(true);return s;};
@@ -34,7 +36,19 @@ console.log('PASS: Manual front/rear jet pairs override stabilization and automa
 console.log('PASS: Power loss and low tank pressure prevent unphysical stabilization or unlimited lift');
 
 {
- const s=new RoadsterSim();s.reset('free');s.setAirStabilization(true);s.setMode('hover');for(let k=0;k<360;k++)s.step(dt);const t=s.telemetry();assert.ok(t.heightWorld>3.8&&t.heightWorld<4.2);assert.equal(t.stabilizationActive,true);const row=telemetryRow(t);assert.equal(row.length,TELEMETRY_COLUMNS.length);assert.deepEqual(['air_stabilization_armed','air_stabilization_active'].map(name=>row[TELEMETRY_COLUMNS.indexOf(name)]),[1,1]);
+ const s=new RoadsterSim();s.reset('free');s.setAirStabilization(true);s.setMode('hover');
+ const rec=new ExperimentRecorder({getSim:()=>s});rec.start();
+ for(let k=0;k<360;k++){
+   rec.beforeStep({});const t=s.advanceFixed({},dt);rec.afterStep(t,t.driverInput);
+ }
+ const t=s.telemetry();assert.ok(t.heightWorld>3.8&&t.heightWorld<4.2);assert.equal(t.stabilizationActive,true);
+ const tape=buildTape(rec.finish());
+ assert.equal(tape.verdict.status,'matched');
+ const csv=alignmentCSV([tape],compareClocks([tape]),['airArmed','airActive'],1,360);
+ const [fields,...rows]=csv.trim().split('\r\n').map(line=>line.split(','));
+ assert.deepEqual(fields.slice(3),['A_airArmed','A_airActive']);
+ assert.deepEqual(rows[0].slice(3),['1','0']);
+ assert.deepEqual(rows.at(-1).slice(3),['1','1']);
 }
 console.log('PASS: Armed ground takeoff retains the hover target and CSV records both assistance states');
 

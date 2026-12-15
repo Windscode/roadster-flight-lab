@@ -8,7 +8,7 @@ export function getRuntimeIdentity(){
   const matches=deployment?.modelVersion===MODEL_VERSION&&deployment?.modelBuildId===MODEL_BUILD_ID;
   return{modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,
     sourceCommit:matches?deployment.sourceCommit:null,sourceTree:matches?deployment.sourceTree:null,
-    sourceIdentityStatus:matches?'matched-current-build':deployment?'deployment-build-mismatch':'not-available'};
+    sourceIdentityStatus:deployment?.preview&&matches?'local-preview':matches?'matched-current-build':deployment?'deployment-build-mismatch':'not-available'};
 }
 export function loadRuntimeIdentity(){
   if(!pending)pending=typeof window==='object'&&typeof fetch==='function'

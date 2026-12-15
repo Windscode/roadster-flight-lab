@@ -1,9 +1,16 @@
-# Working on Roadster Flight Lab
+# Roadster Flight Lab
 
-Use this Git repository and actual local source as the development baseline. Inspect status and remote history before updates; preserve user changes and recovered branches. Never force-push or substitute historical release descriptions for existing code.
+Read the current task, working tree, [development guide](docs/DEVELOPMENT.md) and [roadmap](docs/development-plan.md). Check the actual running build and relevant tests when historical notes disagree. Preserve unrelated edits, historical tags, recovery manifests and licenses.
 
-Runtime modules live in `dist/`; they are source, not disposable build output. Libraries and assets are vendored. Node 22+ is sufficient for serving and numerical tests. See `docs/development-plan.md` for current priorities and `docs/release-1.4.md` for the last change scope. `.gitattributes` deliberately preserves exact bytes: existing LF/CRLF conventions and archived evidence must not be normalized.
+## Development
 
-After source changes, run `node scripts/model-build.mjs` and relevant focused tests; `npm run test:release` runs the current release gate. The release gate requires DOM coverage: install pinned test dependencies with `npm ci --prefix tests/dom`, then set `JSDOM_MODULE_PATH` to its absolute `node_modules/jsdom/lib/api.js` path. Historical `validate.mjs` depends on archived fixtures; report unavailable inputs honestly. Preserve original versioned QA; new reports use the current version. Do not claim GPU/native/audio acceptance from numerical or DOM facades.
+- `dist/` contains hand-edited runtime source. Serve it with `npm run serve` on Node 22 or newer. No front-end build or runtime package installation is needed. Keep URLs relative for GitHub Pages.
+- Make the smallest coherent change that solves the problem. When replacing a workflow, remove superseded entry points and adjust its users. Keep public text in Chinese and English. Check keyboard, touch and the numerical path when applicable.
+- Use metres, seconds, kg, newtons and radians internally. The right-handed vehicle axes are +X left, +Y up, +Z forward. UI and data exports must identify units. The authoritative driver, simulations and replay run at 120 Hz. Do not use hidden pose correction, undeclared thrust or resource credit.
+- Physical state drives the renderers. Keep model assumptions, unmeasured parameters, collision approximations and limits visible. Attribute new third-party content. Asset recipes belong in `art/` or `scripts/`, working renders and large intermediate files in `.runtime/`.
+- Add a small reproducible case for regressions. Refresh runtime identity with `npm run model:build` after changing runtime code, styles, markup or assets. Use focused tests plus `npm test` and `npm run test:static`. Real graphics, audio, touch, performance and platform claims need corresponding native runs.
+- `.gitattributes` preserves exact bytes. Avoid unrelated line-ending or encoding rewrites. Keep pinned test dependencies out of runtime. Historical test filenames identify where a regression originated.
 
-For release: regenerate build identity, run current checks, run `node scripts/check-static.mjs`, commit intended runtime/evidence, then `node scripts/prepare-pages.mjs` into a fresh staging directory. It verifies committed bytes. Preserve the original 3.19 recovery manifests and existing Pages workflow permissions. Publish with a normal fast-forward update, then verify the new workflow and live deployment identity.
+## Publication
+
+For a release, follow [the validation guide](docs/validation.md). Full numerical and DOM checks, browser evidence and committed static contents must match the same build. Versioned QA is regenerated deliberately. Earlier archives remain at their tags. The Pages workflow verifies the committed bytes. Publish only when authorized, use fast-forward updates, and compare the live deployment identity and runtime to the intended commit.

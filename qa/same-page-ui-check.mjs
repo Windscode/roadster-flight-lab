@@ -23,7 +23,7 @@ const {JSDOM,VirtualConsole}=await import(pathToFileURL(jsdomPath));
 const jsdomVersion=JSON.parse(await readFile(resolve(dirname(jsdomPath),'../package.json'),'utf8')).version;
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),dist=resolve(root,'dist');
 const source=await readFile(resolve(dist,'index.html'),'utf8'),errors=[],checks=[],values={};
-const noGraphics=process.argv.includes('--graphics-unavailable'),workerRequests=[],expectedGraphicsErrors=[],deploymentRequests=[];
+const rendererError=process.argv.includes('--renderer-error'),noGraphics=rendererError||process.argv.includes('--graphics-unavailable'),workerRequests=[],expectedGraphicsErrors=[],deploymentRequests=[];
 const deploymentFixture={modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUILD_ID,sourceCommit:'fixture:dom-source-commit',sourceTree:'fixture:dom-source-tree',source:'same-page-ui deployment response fixture; not an actual Git commit or deployment'};
 const pngEncoderFixture={defer:false,calls:0,pending:[]};let lastBlob=null;const graphicsFailure=new Error('QA: WebGL context deliberately unavailable');
 const virtualConsole=new VirtualConsole();virtualConsole.on('jsdomError',error=>errors.push(error.message));
@@ -33,7 +33,8 @@ const $=id=>document.getElementById(id),q=selector=>document.querySelector(selec
 let nowMs=0,nextTimer=1,raf=[];const timers=new Map(),graphics={rendered:[],environments:[],cars:[],ao:[],composers:[]};
 const noop=()=>{};
 const canvasContext=canvas=>new Proxy({canvas,measureText:text=>({width:String(text).length*8}),createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop}),getImageData:()=>({data:new Uint8ClampedArray(4)})},{get:(target,key)=>key in target?target[key]:noop,set:(target,key,value)=>(target[key]=value,true)});
-window.HTMLCanvasElement.prototype.getContext=function(type){if(type!=='2d')throw new Error('GPU contexts are deliberately unavailable in DOM QA');return this._qaContext??=canvasContext(this);};
+const attempts=[];
+window.HTMLCanvasElement.prototype.getContext=function(type){if(type==='webgl2'){attempts.push('context');return noGraphics&&!rendererError?null:{canvas:this};}if(type!=='2d')throw new Error('GPU contexts are deliberately unavailable in DOM QA');return this._qaContext??=canvasContext(this);};
 window.HTMLCanvasElement.prototype.toBlob=function(callback){
   pngEncoderFixture.calls++;const finish=()=>callback(new globalThis.Blob(['DOM facade: no pixels'],{type:'image/png'}));
   if(pngEncoderFixture.defer)pngEncoderFixture.pending.push(finish);else finish();
@@ -43,6 +44,8 @@ window.HTMLElement.prototype.setPointerCapture=noop;
 window.HTMLElement.prototype.releasePointerCapture=noop;
 Object.defineProperty(window,'innerWidth',{value:1365,writable:true});Object.defineProperty(window,'innerHeight',{value:768,writable:true});
 Object.defineProperty(window,'devicePixelRatio',{value:1});Object.defineProperty(window.performance,'now',{value:()=>nowMs});
+// Set the intended initial locale explicitly. JSDOM otherwise defaults to en-US.
+Object.defineProperty(window.navigator,'language',{value:'zh-CN'});
 Object.defineProperty(window.navigator,'getGamepads',{value:()=>[]});
 window.requestAnimationFrame=callback=>{raf.push(callback);return raf.length;};window.cancelAnimationFrame=noop;
 window.setTimeout=(callback,delay=0)=>{const id=nextTimer++;timers.set(id,{callback,due:nowMs+delay});return id;};window.clearTimeout=id=>timers.delete(id);
@@ -64,7 +67,7 @@ window.Worker=class{
 };
 
 class MockRenderer{
-  constructor(){if(noGraphics)throw graphicsFailure;this.domElement=document.createElement('canvas');this.shadowMap={};this.debug={checkShaderErrors:true,onShaderError:null};this.properties={get:()=>({})};this.renderBufferDirect=()=>{};this.info={autoReset:false,render:{calls:0,triangles:0},programs:[],reset(){this.render.calls=0;this.render.triangles=0;}};this.ratio=1;}
+  constructor({canvas}){attempts.push('renderer');if(noGraphics)throw graphicsFailure;this.domElement=canvas;this.shadowMap={};this.debug={checkShaderErrors:true,onShaderError:null};this.properties={get:()=>({})};this.renderBufferDirect=()=>{};this.info={autoReset:false,render:{calls:0,triangles:0},programs:[],reset(){this.render.calls=0;this.render.triangles=0;}};this.ratio=1;}
   setPixelRatio(value){this.ratio=value;}getPixelRatio(){return this.ratio;}
   setSize(width,height){this.width=width;this.height=height;this.domElement.width=Math.floor(width*this.ratio);this.domElement.height=Math.floor(height*this.ratio);}
   getSize(value){return value.set(this.width,this.height);}getDrawingBufferSize(value){return value.set(this.domElement.width,this.domElement.height);}
@@ -87,7 +90,7 @@ class MockExhaust{
   reset(){this.particles.length=0;}setQuality(){}setDepth(){}setLighting(){}update(){}
 }
 function mockCar({quality}){
-  const car={group:new NativeThree.Group(),quality,setQuality(value){this.quality=value;},setLampMode(value){this.lampMode=value;},setInteriorView(value){this.interiorView=value;},setCutaway(value){this.cutaway=value;},setColor(value){this.color=value;},setViewBudget(camera,height,options){this.viewBudget={height,options};},update(){},getRenderCost(){return{scope:'graphics mock; no GPU or geometry budget measured'};}};
+  const car={group:new NativeThree.Group(),quality,setQuality(value){this.quality=value;},setLampMode(value){this.lampMode=value;},setInteriorView(value){this.interiorView=value;},setCutaway(value){this.cutaway=value;},setColor(value){this.color=value;},async setLivery(value){this.livery=value;},setViewBudget(camera,height,options){this.viewBudget={height,options};},update(){},getRenderCost(){return{scope:'graphics mock; no GPU or geometry budget measured'};}};
   graphics.cars.push(car);return car;
 }
 function mockEnvironment(kind,scene){
@@ -191,7 +194,7 @@ pass('Actual G event routing has only off/level states, and keyboard/numpad 1/2 
 key('KeyW');tick(3);tap('KeyR');
 assert.equal(state().paused,true);assert.equal(state().simTime,0);assert.equal($('drive-pause-hint').classList.contains('hidden'),false);assert.match($('drive-pause-hint').textContent,/P/);assert.match($('toast').textContent,/已复位并暂停.*P.*旧按键与阀门/);
 assert.equal(Object.keys(state().driverInput).length,0);assert.ok(state().nozzles.every(n=>n.command===0&&n.force===0));const resetState=numerical(state()),resetNotice=$('toast').textContent;tick(8);assert.equal(numerical(state()),resetState);
-tap('KeyP');tick(30);assert.equal(state().paused,false);assert.ok(state().simTime>0);assert.equal(state().driverInput.throttle,0,'R must clear the previously held W command before P resumes');assert.equal($('drive-pause-hint').classList.contains('hidden'),true);assert.equal($('launch-card').classList.contains('hidden'),true,'P after R must also dismiss the reset start card');assert.equal(document.body.classList.contains('body-running'),true,'Resume restores the ordinary driving HUD');key('KeyW',{type:'keyup'});
+tap('KeyP');tick(30);assert.equal(state().paused,false);assert.ok(state().simTime>0);assert.equal(state().driverInput.throttle,0,'R must clear the previously held W command before P resumes');assert.equal($('drive-pause-hint').classList.contains('hidden'),true);assert.equal(state().awaitingStart,false,'P after R must also dismiss the reset start card');assert.equal(document.body.classList.contains('body-running'),true,'Resume restores the ordinary driving HUD');key('KeyW',{type:'keyup'});
 values.resetPause={resetPaused:true,resetTimeS:0,notice:resetNotice,oldThrottleCleared:true,resumedThroughP:true};
 pass('Actual R resets and pauses with a visible P hint; P resumes without resurrecting old held input or valve commands');
 
@@ -204,14 +207,14 @@ click('#operation-pause');assert.equal(state().paused,true);assert.equal(operati
 const hudRelease=window.roadsterLab.getInputTimeline().events.filter(event=>event.sequence>pauseSequence&&event.type==='input-release'&&event.reason==='pause').at(-1);assert.ok(hudRelease);assert.equal(hudRelease.pause,true);assert.ok(hudRelease.released.includes('KeyW'));assert.equal(hudRelease.pressed.length,0);
 tick(20);assert.equal(numerical(state()),beforeHudPause,'Paused HUD observation must preserve physical pose, velocity, gas and simulation time');assert.equal(state().physicalStep,pauseStep);
 click('#operation-pause');assert.equal(state().paused,false);assert.equal(operationPause.textContent,'暂停');assert.equal(operationPause.getAttribute('aria-label'),'暂停仿真以观察');assert.equal(numerical(state()),beforeHudPause);tick(3);assert.equal(state().driverInput.throttle,0,'HUD resume must not resurrect W before its eventual keyup');key('KeyW',{type:'keyup'});
-tap('KeyR');const resetHudState=numerical(state());assert.equal(operationPause.textContent,'继续');click('#operation-pause');assert.equal(state().paused,false);assert.equal(numerical(state()),resetHudState);assert.equal($('launch-card').classList.contains('hidden'),true);assert.equal(document.body.classList.contains('body-running'),true);tick(30);
+tap('KeyR');const resetHudState=numerical(state());assert.equal(operationPause.textContent,'继续');click('#operation-pause');assert.equal(state().paused,false);assert.equal(numerical(state()),resetHudState);assert.equal(state().awaitingStart,false);assert.equal(document.body.classList.contains('body-running'),true);tick(30);
 values.operationPlayback={scope:'Actual main DOM callback and production solver; no native visibility or pixel claim',selector:'#operation-pause',outsideHiddenLegacyContainers:true,pausedPhysical:JSON.parse(beforeHudPause),physicalStep:pauseStep,heldInputRelease:hudRelease,pausedObservationFrames:20,oldThrottleNotRestored:true,resetResumedThroughStart:true};
 pass('The operation HUD pauses the actual solver in place, releases held W, resumes without stale input, and uses the existing start path after reset');
 
 click('[data-game-panel="parameters"]');assert.equal($('engineering-parameters').classList.contains('hidden'),false);assert.equal(state().paused,true);tick(20);
 const trimBefore=numerical(state());click('#trim-inspect');assert.equal(numerical(state()),trimBefore);assert.match($('trim-status').textContent,/存在静态配平解.*力残差.*力矩残差.*动态恢复未据此判定/);assert.equal($('trim-forces').querySelectorAll('tr').length,10);assert.equal($('trim-export').disabled,false);
 click('#trim-export');await awaitExport(document,{advance:exportTurn});const trimExport=JSON.parse(await lastBlob.text());assert.equal(trimExport.modelVersion,MODEL_VERSION);assert.equal(trimExport.modelBuildId,MODEL_BUILD_ID);assert.equal(trimExport.sourceIdentityStatus,'matched-current-build');assert.equal(trimExport.sourceCommit,deploymentFixture.sourceCommit);assert.equal(trimExport.sourceTree,deploymentFixture.sourceTree);assert.equal(trimExport.physical.schema,'roadster-sim-state');assert.equal(trimExport.trim.staticFeasible,true);assert.equal(trimExport.trim.dynamicRecovery,'not-evaluated');assert.ok(trimExport.trim.forceResidualN<=.05&&trimExport.trim.torqueResidualNm<=.05);assert.equal(numerical(state()),trimBefore);
-const clearance=JSON.parse($('hud-clearance').dataset.estimate);assert.equal(clearance.estimate,true);assert.equal(clearance.recoveryHeightM,null);assert.equal(clearance.rangeM,8);assert.ok(Math.abs(clearance.worldCgHeightM-state().heightWorld)<1e-9);assert.ok(clearance.hullDistances.down.distanceM>0);assert.ok(clearance.hullDistances.down.distanceM<clearance.centreDownDistanceM);assert.equal(clearance.distances.down.distanceM,0);assert.match($('hud-flight').textContent,/世界重心 H/);assert.ok($('hud-flight').textContent.includes(state().heightWorld.toFixed(1)));assert.match($('hud-clearance').textContent,/车壳下估计.*整车上方.*含轮胎下方/);assert.match($('hud-clearance').title,/不是可用恢复高度/);
+const clearance=JSON.parse($('hud-clearance').dataset.estimate);assert.equal(clearance.estimate,true);assert.equal(clearance.recoveryHeightM,null);assert.equal(clearance.rangeM,8);assert.ok(Math.abs(clearance.worldCgHeightM-state().heightWorld)<1e-9);assert.ok(clearance.hullDistances.down.distanceM>0);assert.ok(clearance.hullDistances.down.distanceM<clearance.centreDownDistanceM);assert.equal(clearance.distances.down.distanceM,0);assert.match($('hud-flight').textContent,/重心高度/);assert.ok($('hud-flight').textContent.includes(state().heightWorld.toFixed(1)));assert.match($('hud-clearance').textContent,/净空估计.*↑.*↓ 0.00 m/);assert.match($('hud-clearance').title,/可能漏过细小障碍.*车壳下方/);assert.equal($('hud-soc').textContent,'100%');assert.equal($('hud-gas').textContent,'∞');
 values.trimAndClearance={scope:'Actual main DOM and numerical API; no camera or pixel evidence',trimText:$('trim-status').textContent,forceResidualN:trimExport.trim.forceResidualN,torqueResidualNm:trimExport.trim.torqueResidualNm,rows:10,physicalStateUnchanged:true,exportContainsCompletePhysical:true,worldCgHeightM:clearance.worldCgHeightM,centreDownDistanceM:clearance.centreDownDistanceM,hullDownEstimateM:clearance.hullDistances.down.distanceM,includingTyresDownEstimateM:clearance.distances.down.distanceM,worldLabel:$('hud-flight').textContent,clearanceLabel:$('hud-clearance').textContent};
 tap('Escape');assert.equal(state().paused,true);tap('KeyP');assert.equal(state().paused,false);
 pass('Static trim inspect/export preserves physics, reports residuals and limited claims, while HUD separates world CG height from estimated hull and tyre clearance');
@@ -297,10 +300,10 @@ assert.equal(study().hidden,true);assert.equal(state().paused,false);assert.equa
 tick(1);assert.notEqual(numerical(state()),pausedNumerical);
 pass('Actual advanced-study DOM pauses the live vehicle, isolates form parameters and driving shortcuts, copies current parameters without mutation, then resumes exactly once on Escape');
 
-click('#pause-btn');assert.equal(state().paused,true);const alreadyPaused=numerical(state());
+click('#operation-pause');assert.equal(state().paused,true);const alreadyPaused=numerical(state());
 click('[data-study-panel]');await settle(()=>!study().hidden,'Study must open while the vehicle is already paused');tick(30);
 click('[data-study-id="study-close"]');assert.equal(state().paused,true);assert.equal(numerical(state()),alreadyPaused);
-click('#pause-btn');assert.equal(state().paused,false);
+click('#operation-pause');assert.equal(state().paused,false);
 click('[data-study-panel]');await settle(()=>!study().hidden,'Reused study panel must reopen');
 click('#context-switch');await renderingReady();assert.equal(state().context,'city');assert.equal(study().hidden,true);assert.equal(document.body.classList.contains('study-open'),false);assert.equal(state().paused,false);
 tick(1);assert.equal(graphics.rendered.at(-1),cityScene);assert.equal(document.querySelectorAll('#viewport canvas').length,1);assert.equal(window.location.href,urlBefore);
@@ -348,12 +351,12 @@ const readVisualConditions=async()=>{click('#visual-capture-metadata');await awa
 const mutationFingerprint=()=>JSON.stringify({numerical:numerical(state()),mode:state().mode,maneuver:state().maneuver,suctionEnabled:state().suctionEnabled,stabilizationMode:state().stabilizationMode,params:window.roadsterLab.getParameters()});
 async function checkProgramMatrix(label){
   const before=await readVisualConditions(),beforeFingerprint=mutationFingerprint(),qualityPreference=window.localStorage.getItem('roadster-quality'),menuBefore=document.body.classList.contains('body-menu');
-  const criticalControls=['pause-btn','operation-pause','reset-btn','context-switch','render-program-matrix','render-program-capture','render-program-driving'].map(id=>[id,$(id).disabled]);
+  const criticalControls=['operation-pause','reset-btn','context-switch','render-program-matrix','render-program-capture','render-program-driving'].map(id=>[id,$(id).disabled]);
   const startedAt=nowMs,wallStart=performance.now();lastBlob=null;click('#render-program-matrix');assert.equal($('render-program-matrix').disabled,true,'Matrix must enter its exclusive capture interval');
   let frames=0,attempts=0;
   const attemptMutations=()=>{
     for(const code of ['KeyP','KeyH','KeyX','KeyR','KeyG','KeyW','KeyE','KeyZ','Digit1','KeyC']){const event=key(code);assert.equal(event.defaultPrevented,true,'Capture did not intercept '+code);key(code,{type:'keyup'});attempts++;}
-    for(const id of ['pause-btn','operation-pause','reset-btn','roll-btn','refill-btn','suction-btn','context-switch']){const event=new window.MouseEvent('click',{bubbles:true,cancelable:true});$(id).dispatchEvent(event);assert.equal(event.defaultPrevented,true,'Capture-phase guard did not intercept '+id);attempts++;}
+    for(const id of ['operation-pause','reset-btn','roll-btn','refill-btn','suction-btn','context-switch']){const event=new window.MouseEvent('click',{bubbles:true,cancelable:true});$(id).dispatchEvent(event);assert.equal(event.defaultPrevented,true,'Capture-phase guard did not intercept '+id);attempts++;}
     for(const [id,type] of [['quality','change'],['vertical-speed-command','input']]){const event=new window.Event(type,{bubbles:true,cancelable:true});$(id).dispatchEvent(event);assert.equal(event.defaultPrevented,true);attempts++;}
     const pointer=new window.Event('pointerdown',{bubbles:true,cancelable:true});$('viewport').querySelector('canvas').dispatchEvent(pointer);assert.equal(pointer.defaultPrevented,true);attempts++;
     $('exposure-lock-value').dispatchEvent(new window.FocusEvent('focusin',{bubbles:true}));window.dispatchEvent(new window.Event('blur'));attempts+=2;
@@ -388,7 +391,7 @@ async function checkProgramMatrix(label){
 }
 $('exposure-lock-value').value='1.17';$('exposure-lock-value').dispatchEvent(new window.Event('change',{bubbles:true}));
 const fixedMatrix=await checkProgramMatrix('paused fixed camera with a custom exposure lock');
-click('#pause-btn');assert.equal(state().paused,false);if(state().stabilizationMode!=='off')tap('KeyG');
+click('#operation-pause');assert.equal(state().paused,false);assert.equal(state().cameraMode,'fixed','Resuming the parked route must preserve its selected camera');if(state().stabilizationMode!=='off')tap('KeyG');
 key('KeyE');tick(60);key('Digit1');tick(8);key('KeyE',{type:'keyup'});key('Digit1',{type:'keyup'});
 const airborneInputSnapshot=await readVisualConditions();
 assert.equal(state().mode,'hover');assert.equal(state().stabilizationMode,'off');assert.ok(state().position.y>1,'E/1 fixture must actually be airborne');
@@ -397,9 +400,9 @@ assert.notDeepEqual(airborneInputSnapshot.simState.state._manualQuaternionTarget
 const airborneMatrix=await checkProgramMatrix('airborne manual E/1 reference and nonzero last physical input');
 values.airborneMatrix={...airborneMatrix,inputBefore:airborneInputSnapshot.simState.state._lastInput,referenceBefore:airborneInputSnapshot.simState.state._manualQuaternionTarget};
 pass('Matrix preserves the complete airborne E/1 snapshot through focus, blur and hidden events, including accepted input and leading attitude reference');
-click('#pause-btn');assert.equal(state().paused,true);
+click('#operation-pause');assert.equal(state().paused,true);
 
-click('#pause-btn');assert.equal(state().paused,false);click('#camera-btn');assert.equal(state().cameraMode,'orbit');click('[data-research-console]');tick(2);
+click('#operation-pause');assert.equal(state().paused,false);click('#game-camera');assert.equal(state().cameraMode,'orbit');click('[data-research-console]');tick(2);
 const beforeOffsetMatrix=await readVisualConditions();assert.ok(beforeOffsetMatrix.camera.viewOffset?.enabled,'The actual open research sidebar must create the offset fixture');
 const offsetMatrix=await checkProgramMatrix('running orbit camera with the research sidebar offset');
 values.programMatrix={scope:'DOM state and negative gate semantics only; no WebGL implementation',runs:[fixedMatrix,airborneMatrix,offsetMatrix],mockDrawsNeverPass:true,originalPhysicalStatePreserved:true,keyboardAndCapturePhaseClickGuards:true};
@@ -409,9 +412,9 @@ pass('Actual GPU-matrix UI freezes real physics against P/H/X/R, driving and syn
 // first diagnostic draw and release the real UI/physics capture transaction.
 const cityEnvironment=graphics.environments.find(e=>e.scene.userData.qaContext==='city'),savedReady=cityEnvironment.ready;
 let finishPendingResources;
-if(!state().paused)click('#pause-btn');
+if(!state().paused)click('#operation-pause');
 const timeoutBefore=await readVisualConditions(),timeoutFingerprint=mutationFingerprint(),timeoutBlob=lastBlob;
-const timeoutControlStates=['pause-btn','operation-pause','reset-btn','context-switch','render-program-matrix','render-program-capture','render-program-driving'].map(id=>[id,$(id).disabled]);
+const timeoutControlStates=['operation-pause','reset-btn','context-switch','render-program-matrix','render-program-capture','render-program-driving'].map(id=>[id,$(id).disabled]);
 try{
   cityEnvironment.ready=new Promise(resolve=>{finishPendingResources=resolve;});click('#render-program-matrix');
   assert.equal($('render-program-matrix').disabled,true);assert.equal(state().paused,true);
@@ -444,7 +447,7 @@ pass('A genuinely pending resource wait exports an explicitly failed 0/14 ZIP wi
 // Hold a real main.js PNG callback across many rendered facade frames, then
 // cancel during the next callback. Only one request may be in flight and the
 // completed prefix must survive; stale callbacks cannot start another capture.
-const cancelBefore=await readVisualConditions(),cancelFingerprint=mutationFingerprint(),cancelControlStates=['pause-btn','operation-pause','reset-btn','context-switch','render-program-matrix','render-program-capture','render-program-driving'].map(id=>[id,$(id).disabled]);
+const cancelBefore=await readVisualConditions(),cancelFingerprint=mutationFingerprint(),cancelControlStates=['operation-pause','reset-btn','context-switch','render-program-matrix','render-program-capture','render-program-driving'].map(id=>[id,$(id).disabled]);
 const initialPngCalls=pngEncoderFixture.calls;pngEncoderFixture.defer=true;lastBlob=null;click('#render-program-matrix');
 for(let frame=0;frame<40&&!pngEncoderFixture.pending.length;frame++){tick(1,250);await new Promise(resolve=>setImmediate(resolve));}
 assert.equal(pngEncoderFixture.pending.length,1,'The first matrix PNG must be awaiting its deliberate callback');assert.equal(pngEncoderFixture.calls,initialPngCalls+1);assert.equal($('render-program-matrix').disabled,true);
@@ -465,7 +468,7 @@ values.programMatrix.cancelAndSlowPng={scope:'Actual matrix handlers with an int
 pass('Slow PNG callbacks stay single-flight; ESC retains a cancelled one-frame prefix, restores controls/physics and ignores a late encoder callback');
 
 // Return the established fixture used by the following recorder/replay checks.
-click('[data-rc-action="close"]');if(!state().paused)click('#pause-btn');
+click('[data-rc-action="close"]');if(!state().paused)click('#operation-pause');
 $('benchmark-camera').value='weave-entry';$('benchmark-camera').dispatchEvent(new window.Event('change',{bubbles:true}));click('#exposure-baseline-39');tick(2);
 
 await renderingReady();click('#record-btn');tick(60);assert.equal(state().research.experiment.recording,true);click('#record-btn');
@@ -531,10 +534,10 @@ assert.equal(state().paused,true);assert.ok(document.body.classList.contains('gr
 values.contextLoss={livePhysicsStopped:true,recordingStopped:true,remainingViewportCanvases:document.querySelectorAll('#viewport canvas').length};
 pass('A context-lost event stops live simulation and closes its recording while retaining the same application and local research history');
 }else{
-assert.equal(window.roadsterApp.getState().graphics.status,'unavailable');assert.equal(expectedGraphicsErrors.length,1);assert.equal(document.querySelectorAll('#viewport canvas').length,0);
+assert.equal(window.roadsterApp.getState().graphics.status,'unavailable');assert.equal(expectedGraphicsErrors.length,rendererError?1:0);assert.deepEqual(attempts,rendererError?['context','renderer']:['context']);assert.equal(document.querySelectorAll('#viewport canvas').length,0);
 await settle(()=>study()&&!study().hidden,'The ?view=lab entry must open numerical research after WebGL initialization fails');
-values.initializationFailure={shellReady:true,graphicsUnavailable:true,viewportCanvases:0,queryLabOpened:true};
-pass('Actual app.js initializes the research shell before a deliberately rejected WebGLRenderer and resolves ?view=lab to the same-page study');
+values.initializationFailure={attempts,shellReady:true,graphicsUnavailable:true,viewportCanvases:0,queryLabOpened:true};
+pass('The numerical shell opens ?view=lab after '+(rendererError?'a rejected WebGLRenderer':'a null WebGL2 context'));
 }
 
 assert.match($('render-stat-chip').textContent,/三维未运行/);assert.doesNotMatch($('render-stat-chip').textContent,/采样/);assert.match($('performance-label').textContent,/三维未运行/);
@@ -584,7 +587,7 @@ const report={status:'passed',modelVersion:MODEL_VERSION,modelBuildId:MODEL_BUIL
   environment:{node:process.version,jsdom:jsdomVersion,jsdomModule:jsdomPath,moduleEvaluation:'Actual app.js / app-shell.js / main.js and its non-visual dependency graph in vm.SourceTextModule',physics:'Actual RoadsterSim, no rigid-body/control mock',context:'JSDOM document only'},
   excluded:{browser:false,webgl:false,gpuTiming:false,pixelVisualQA:false,independentWorkerExecution:false,actualSolverThroughWorkerFacade:true},
   mocks:[...mocks.keys(),'deployment.json: explicit matching fixture','canvas.toBlob: fake bytes with optional deferred callback'],limits:'DOM interaction, controller integration and renderer/scene routing checks. Rendering, camera pixels, assets, shader execution, browser behavior, GPU performance and visual quality are not validated by these graphics mocks.'};
-await writeFile(resolve(root,noGraphics?`qa/no-webgl-research-${REPORT_VERSION}.json`:`qa/same-page-ui-${REPORT_VERSION}.json`),JSON.stringify(report,null,2)+'\n');
+await writeFile(resolve(root,rendererError?`qa/renderer-failure-${REPORT_VERSION}.json`:noGraphics?`qa/no-webgl-research-${REPORT_VERSION}.json`:`qa/same-page-ui-${REPORT_VERSION}.json`),JSON.stringify(report,null,2)+'\n');
 dom.window.close();console.log(`Same-page UI: ${checks.length} DOM integration groups passed; no browser or visual acceptance performed.`);
 
 dom.window.close();

@@ -34,3 +34,110 @@
 /* 3.18: the changed control target has the dominant chart, with legible axes. */
 .lr-wind-results canvas{max-height:none}.lr-matrix-plan{margin-top:12px}.lr-matrix-plan summary{cursor:pointer;color:#bdded5}.lr-matrix-plan button{width:100%;margin-top:6px}.lr-wind-matrix-results{border:1px solid #466f75;border-radius:7px;padding:14px;background:#10232d}.lr-wind-matrix-results table{table-layout:auto;font-size:11px;min-width:680px}.lr-wind-matrix-results th:first-child{width:auto}.lr-wind-matrix-results button{text-align:left;font-size:11px}.lr-wind-matrix-results .rc-record-details{font-size:10px;max-height:210px}
 @media(min-width:1100px){.research-console[data-workspace=analyze] .lr-wind-results{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}.research-console[data-workspace=analyze] [data-lr=wind-chart]{margin-top:0}}
+
+/* The fixed frame contains only navigation and status. Conditions, plots and
+   controls share one scroll area so warnings cannot shrink out of view. */
+.research-console{
+ --rc-accent:#75dfd8;--rc-border:#314355;
+ font:13px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;
+ background:#0d1724fa;border:1px solid #445466;color:#e5eef9;
+ border-radius:7px;isolation:isolate;overscroll-behavior:contain
+}
+.research-console[data-workspace=analyze]{background:#0c141ffd}
+.research-console>:is(.rc-workspaces,.rc-tabs,.rc-header,.rc-footer,.rc-message){flex:none}
+.research-console .rc-mark{width:37px;height:32px;fill:#ff6c37;stroke:none}
+.research-console .rc-header{background:#101b29;border-bottom-color:var(--rc-border);padding:12px 16px}
+.research-console .rc-header p{font:600 11px/1.1 Barlow,sans-serif;color:#b2c4d6;letter-spacing:.145em}
+.research-console .rc-header h2{font:600 18px/1.3 "Segoe UI","Microsoft YaHei UI",sans-serif;margin-top:4px}
+.research-console .rc-header .rc-close{min-width:34px;padding:0;font-size:25px}
+.research-console .rc-workspaces{background:#101b29;gap:5px;padding:6px 11px 9px}
+.research-console .rc-workspaces button{font-size:12px;font-weight:500;line-height:1.2;min-height:34px;padding:5px}
+.research-console .rc-workspaces button[aria-pressed=true]{background:#293f50;color:#b8faf5;border-color:#507276}
+.research-console .rc-tabs{display:flex;gap:4px;padding:0 12px;scrollbar-width:thin;scrollbar-color:#415468 #141e29;border-color:var(--rc-border)}
+.research-console .rc-tabs button{font-size:12px;min-width:0;min-height:41px;flex:1 0 auto;padding:7px 3px;border-radius:0;letter-spacing:0;color:#b8cad9}
+.research-console .rc-tabs button[aria-selected=true]{color:var(--rc-accent);border-color:var(--rc-accent)}
+.research-console[data-workspace=analyze] .rc-tabs button{flex:none;min-width:98px}
+.research-console .rc-conditions{padding:10px 12px;border:1px solid var(--rc-border);border-radius:5px;background:#132030;margin-bottom:15px}
+.research-console .rc-conditions .rc-context{font-size:13px;gap:9px;padding:0;color:#d8ebfa;background:none}
+.research-console .rc-conditions .rc-context button{font-size:12px;min-height:28px;white-space:nowrap;background:#203848;color:#c4e2f4}
+.research-console .rc-conditions [data-rc=space-warning]{color:#b7c9dd;margin:7px 0 0!important;line-height:1.55;overflow:visible;max-height:none}
+.research-console .rc-body{padding:14px 15px 20px;scrollbar-gutter:stable;scroll-padding-block:12px}
+.research-console .rc-body :is(.rc-help,.lr-help,.rc-grid label,.rc-target-line){font-size:12px!important;line-height:1.6;overflow-wrap:anywhere}
+.research-console .rc-body :is(input,select,button){font-size:12px;min-height:34px}
+.research-console .rc-body :is([type=range],[type=checkbox]){min-height:0}
+.research-console .rc-body h3{font-size:15px}
+.research-console .rc-body canvas{max-width:100%}
+.research-console .rc-footer{padding:9px 12px;gap:9px;background:#14202d;border-top-color:var(--rc-border)}
+.research-console .rc-footer .rc-button-row{margin:0;flex-wrap:wrap}
+.research-console .rc-footer button{font-size:11px;min-height:31px;white-space:normal}
+.research-console .rc-footer [data-rc-action=export-session]{color:#d1e7f7;white-space:nowrap}
+.research-console .rc-footer>span{font:11px/1.4 "Segoe UI","Microsoft YaHei UI",sans-serif;max-height:5em;overflow:auto;overflow-wrap:anywhere}
+.research-console>.rc-message{font-size:12px;max-height:16dvh;overflow:auto}
+@media(min-width:1100px) and (min-height:600px){
+ .research-console[data-workspace=operate]{width:398px}
+ body.research-open .speed-block{right:calc(422px + var(--pad,24px))}
+}
+@media(max-width:740px){
+ .research-console :is(.rc-header,.rc-tabs,.rc-body),.research-console[data-workspace=analyze] :is(.rc-header,.rc-tabs,.rc-body){padding-inline:11px}
+ .research-console .rc-tabs button{font-size:11.5px}
+ .research-console[data-workspace=analyze] .rc-workspaces{padding-inline:10px}
+ .research-console[data-workspace=analyze] .rc-workspaces button{min-width:0;flex:1}
+}
+@media(max-height:570px){
+ .research-console:not([hidden]){top:8px;bottom:8px;max-height:none}
+ .research-console[data-workspace] .rc-header{padding-block:5px}
+ .research-console[data-workspace] .rc-header p{display:none}
+ .research-console[data-workspace] .rc-header h2{font-size:15px;margin:0}
+ .research-console .rc-workspaces,.research-console .rc-footer{padding-block:4px}
+ .research-console .rc-tabs button{min-height:31px;padding-block:4px}
+ .research-console .rc-body{padding-block:8px}
+}
+
+
+@media(max-width:680px){
+ .research-console[data-workspace] .rc-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;padding-inline:6px}
+ .research-console[data-workspace] .rc-tabs button{white-space:normal;min-width:0;font-size:11px;padding:6px 2px;overflow-wrap:anywhere;line-height:1.25}
+}
+
+
+.rc-running-chip[data-receipt=true]{bottom:28px;max-width:calc(100vw - 28px);align-items:stretch;white-space:nowrap;background:#101d2af5;border:1px solid #556878}
+.rc-running-chip [data-rc-action=return-scene]{padding-inline:14px;background:#75dfd8;border-color:#75dfd8;font-weight:600;color:#101d24;font-size:13px}
+.rc-running-chip [data-rc-action=dismiss-replay]{font-size:19px;border:none}
+.rc-running-chip :is([data-rc-action=dismiss-replay],[data-rc-action=return-scene],[data-rc-action=stop])[hidden]{display:none!important}
+@media(max-width:610px),(max-height:480px){
+ .rc-running-chip[data-receipt=true]{width:calc(100vw - 24px);bottom:auto;top:60px;padding:6px;gap:5px}
+ .rc-running-chip[data-receipt=true] [data-rc-action=return-scene]{font-size:11px;padding-inline:6px}
+}
+
+
+/* While driving, keep the recording controls away from both thumbs.
+   The chip already reopens the console, so use its slot in the top row. */
+@media (pointer:coarse) and (min-width:721px){
+ body.body-running .rc-running-chip:not([data-receipt=true]){max-width:min(340px,calc(100vw - 372px))}
+ body.body-running .rc-running-chip [data-rc-action=stop]{min-height:42px;min-width:52px}
+}
+@media (max-width:720px){
+ body.body-running:has(.rc-running-chip:not([hidden],[data-receipt=true])) .game-tools :is(.context-switch,.research-tool){display:none}
+ body.body-running .rc-running-chip:not([data-receipt=true]){
+  inset:7px auto auto 10px;transform:none;width:calc(100vw - 159px);max-width:370px;height:40px;
+  align-items:stretch;box-sizing:border-box;gap:0;overflow:hidden;background:#0d232fee
+ }
+ body.body-running .rc-running-chip:not([data-receipt=true]) [data-rc-action=show-running]{
+  flex:1;gap:2px;align-items:stretch;justify-content:center;padding:4px 8px;overflow:hidden
+ }
+ body.body-running .rc-running-chip:not([data-receipt=true]) [data-rc-action=stop]{
+  font-size:12px;min-width:46px;padding:4px 7px;flex:none;color:#ffe1ca;background:#3a261fd6;border-left:1px solid #758a914d
+ }
+ body.body-running .rc-running-chip:not([data-receipt=true]) :is(b,span){
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;font-size:11px;letter-spacing:0
+ }
+ body.body-running .rc-running-chip:not([data-receipt=true]) b{color:#84cec9}
+}
+/* When the mini-map moves into the toolbar its icon takes another slot.
+   Sound is present at heights 511–560, even with the map in this row. */
+@media(max-width:439px),(max-width:470px) and (min-height:561px){
+ body.body-running .rc-running-chip:not([data-receipt=true]){width:calc(100vw - 108px)}
+}
+@media(min-width:440px) and (max-width:720px) and (max-height:560px){
+ body.body-running .rc-running-chip:not([data-receipt=true]){width:calc(100vw - 198px)}
+}

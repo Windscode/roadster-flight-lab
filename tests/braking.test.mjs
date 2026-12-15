@@ -9,7 +9,10 @@ function bodyContacts(sim){
   });
 }
 function stopRun({throttle=0,boost=false,batteryKWh=200,gas='full',speedKmh=100}={}){
-  const sim=new RoadsterSim({batteryKWh});sim.body.position.set(0,.62,-80);
+  const sim=new RoadsterSim();sim.body.position.set(0,.62,-80);
+  // Isolate the unpowered friction-brake case. Rolling wheels otherwise recharge the pack.
+  if(batteryKWh===0)sim.setParam('regenEnabled',false);
+  sim.prepareEnergy(batteryKWh);
   if(gas==='empty'){sim.gasMass=0;sim._updateMass(true);}
   for(let i=0;i<3*PHYSICS_HZ;i++)sim.step(dt,{});
   assert.equal(sim.telemetry().contactCount,4,'The stop must start on four loaded tires');

@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {RoadsterSim,DEFAULT_PARAMS} from '../dist/physics.js';
-import {RoadsterSim as BeforeSim} from './fixtures/physics-3.16-before/physics.js';
+import {rollBaseline} from './paired-dynamics-2.0.mjs';
 import {pitchManeuverProfile} from '../dist/pitch-maneuver.js';
 import {quickRollManeuverProfile} from '../dist/vehicle-models.js';
 import {solveStaticWrench} from '../dist/trim-feasibility.js';
@@ -45,8 +45,35 @@ function controlled({name='pitch',Sim=RoadsterSim,speed=0,supply='bench',pressur
   if(continuousW&&ok&&!s._maneuver){const before=s.body.velocity.z;for(let i=0;i<120;i++)s._advance(dt,{throttle:1});row.afterOneSecondW={mode:s.mode,contacts:s._contactCount,forwardVelocityMps:s.body.velocity.z,increasedForwardVelocity:s.body.velocity.z>before,forcedManeuver:s._maneuver?.name??null};}
   runs.push(row);return row;
 }
-const afterX=controlled({name:'roll',id:'current-X'}),beforeX=controlled({name:'roll',Sim:BeforeSim,id:'baseline-3.16-X'});
-check('Original X keeps quick rotation and low peak height; landing now confirms four-wheel load transfer',afterX.final.mode==='drive'&&afterX.final.contacts===4&&afterX.hullContactsAfterTakeoff===0&&afterX.elapsedS<4.5&&Math.abs(afterX.peakCgM-beforeX.peakCgM)<1e-8,{before:{elapsedS:beforeX.elapsedS,peakCgM:beforeX.peakCgM},after:{elapsedS:afterX.elapsedS,peakCgM:afterX.peakCgM},change:'3.18 intentionally replaces the horizontal-return landing bank and adds four-wheel load confirmation; historical whole-landing trajectory equality is no longer the product requirement. The 1.5 s rotation and peak-height contract remain.'});
+const history=rollBaseline();
+const oldX=history.summaries.find(r=>r.id==='3.13-bench-600-h0.62').metrics;
+const afterX=controlled({name:'roll',id:'current-X'});
+const repeatedX=controlled({name:'roll',id:'current-X-repeat'});
+assert.deepEqual({...repeatedX,id:afterX.id},afterX);
+const refinement=[60,120,240].map(hz=>{
+  const sim=flat();assert.equal(sim.startManeuver('roll'),true);
+  const profile=sim._maneuver.profile;let peakCgM=0,elapsedS=0;
+  for(let i=0;i<5*hz&&sim._maneuver;i++){
+    const t=sim.advanceFixed({},1/hz);assert.equal(t.fault,null);
+    assert.equal(t.integration.contactLedger?.hullEquations??0,0);
+    peakCgM=Math.max(peakCgM,t.heightWorld);elapsedS+=1/hz;
+  }
+  const t=sim.telemetry(),run=t.maneuverFeedback.lastRun;
+  assert.equal(run.state,'completed');assert.ok(run.actualRollTravelDeg>355&&run.actualRollTravelDeg<365);
+  assert.equal(profile.durationS,1.5);
+  assert.equal(t.mode,'drive');assert.equal(t.contactCount,4);
+  assert.ok(t.wheelStates.every(w=>w.normalLoadN>sim.body.mass*.0981));
+  assert.ok(t.nozzles.every(n=>n.command===0));
+  assert.ok(peakCgM<4.5&&elapsedS<4.5);
+  return {hz,peakCgM,elapsedS,rollTravelDeg:run.actualRollTravelDeg};
+});
+check('X preserves the short-turn envelope, exact current-model repeat and four-wheel load transfer',
+  afterX.final.mode==='drive'&&afterX.final.contacts===4&&afterX.hullContactsAfterTakeoff===0&&
+  afterX.elapsedS<4.5&&Math.abs(afterX.peakCgM-refinement[1].peakCgM)<1e-8&&
+  Math.abs(refinement[2].peakCgM-refinement[1].peakCgM)<Math.abs(refinement[1].peakCgM-refinement[0].peakCgM),
+  {source:history.source,sha256:history.sha256,oldPeakCgM:oldX.maxHeightM,
+    changeAt120HzM:afterX.peakCgM-oldX.maxHeightM,refinement,
+    scope:'The archived 3.13 trajectory predates integrated valve forces and different launch/arrest timing. Compare exact peaks only for matching solvers at matching dt. Test the existing 4.5 m/4.5 s roll envelope at all three rates.'});
 const moving=[];
 for(const g of [false,true])for(const speed of [0,10])moving.push(controlled({speed,g,continuousW:true,id:`pitch-W-${speed}-G${g}`}));
 moving.push(controlled({speed:18,id:'pitch-18mps'}));
@@ -81,7 +108,7 @@ comparison.pitch.staticCertificate=solveStaticWrench(authority._nozzles,authorit
 check('Pitch reference torque and its required companion lift are jointly reachable',comparison.pitch.staticCertificate.staticFeasible,{scope:'Static certificate only; complete dynamic tests above include valves, gas and landing.'});
 check('No nozzle capacity, mass, inertia law, manual rate or original X profile was increased',DEFAULT_PARAMS.liftNozzleMax===20000&&DEFAULT_PARAMS.sideNozzleMax===5500&&DEFAULT_PARAMS.axialNozzleMax===11000&&DEFAULT_PARAMS.dryMass===1950&&DEFAULT_PARAMS.pitchRateDegS===60&&quickRollManeuverProfile().durationS===1.5);
 const bytes=gzipSync(Buffer.from(trace.join('\n')+'\n'),{level:9});mkdirSync(new URL('../qa/',import.meta.url),{recursive:true});writeFileSync(new URL(`../qa/pitch-maneuver-${REPORT_VERSION}.ndjson.gz`,import.meta.url),bytes);
-const sourceFiles=['dist/physics.js','dist/pitch-maneuver.js','dist/contact-friction.js','dist/contact-ledger.js','dist/simulation-safety.js','dist/simulation-snapshot.js'];
+const sourceFiles=['dist/physics.js','tests/paired-dynamics-2.0.mjs','dist/physics-kernel-319.js','dist/vehicle-momentum.js','dist/nozzle-supply.js','dist/pitch-maneuver.js','dist/contact-friction.js','dist/contact-ledger.js','dist/simulation-safety.js','dist/simulation-snapshot.js'];
 const report={schema:'roadster-pitch-maneuver-evidence',version:1,createdAt:new Date().toISOString(),modelBuildId:MODEL_BUILD_ID,checks,comparison,runs,manualCases,manualBoundary:{failedAtOrBelowM:lo,passedAtOrAboveM:hi,bracketWidthM:hi-lo},sourceHashes:Object.fromEntries(sourceFiles.map(p=>[p,hash(readFileSync(new URL('../'+p,import.meta.url)))])),trace:{file:`pitch-maneuver-${REPORT_VERSION}.ndjson.gz`,samples:trace.length,bytes:bytes.length,sha256:hash(bytes)},limits:['Numerical continuous inputs are not browser trusted-key evidence.','U controlled pitch and manual E+1 retain different semantics. Manual ground cases remain failed.','Height bracket applies only to the declared continuous-input fixture and external supply.','Headroom preflight samples rays, not a continuous obstacle swept-volume certificate.']};
 writeFileSync(new URL(`../qa/pitch-maneuver-${REPORT_VERSION}.json`,import.meta.url),JSON.stringify(report,null,2)+'\n');
 assert.ok(checks.every(c=>c.passed),checks.filter(c=>!c.passed).map(c=>c.name).join('\n'));
